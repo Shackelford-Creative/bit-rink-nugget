@@ -18,8 +18,8 @@ Nugget Linux, in two emulated Macintosh Pluses. Nobody has played it on a real o
 
 | | |
 | --- | --- |
-| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime; pulling the goalie; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
-| Still to come | The shootout, broken sticks and glass, the fourteen teams and their crests, the box score and saved record, and the Apple Lisa |
+| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; pulling the goalie; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
+| Still to come | Broken sticks and glass, the fourteen teams and their crests, the box score and saved record, and the Apple Lisa |
 | Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. T in the menu measures it on yours |
 
 [PLAN.md](PLAN.md) is the whole plan, with the reasons.
@@ -49,6 +49,10 @@ keep it, drag Bit Rink into the Games folder on your hard disk: it is then in th
 | P | Pause |
 | T | In the menu: a one-minute speed test. On a real Mac, please send us a photo of the result |
 | Q | Quit: once to the menu, twice to the desktop |
+
+A game still tied after overtime goes to a shootout, which is also in the menu by itself: five tries each, then
+sudden death. You skate in by yourself. Hold Space and let go to shoot: steer left or right as you do to pick that
+corner, or neither to go between the goalie's pads. Then you're the goalie, and the arrows move you.
 
 ## Build it and test it
 

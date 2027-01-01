@@ -67,3 +67,58 @@ static struct input autopilot(struct auto_state *a, double *tx, double *ty)
 		in.call = !G.was_call;
 	return in;
 }
+
+/* the shootout's test player (Tools/Tests/shootout.swift): down a lane, sometimes
+ * across, at the open corner most of the time; in goal it plays the angle */
+struct so_player { u32 dice; double lane, from, wait; int cut, was; int taken; };
+
+static double so_rand(struct so_player *p) { return rnd(&p->dice) / 65536.0; }
+
+static void so_play(struct so_player *p)
+{
+	static struct so_test t;
+	double x = UX(G.pk), y = UY(G.pk);
+
+	shootout_test = &t;
+	t.shoot = 0;
+	if (G.so_you) {
+		double sy = UY(G.sk[0].p), r;
+		int way;
+
+		if (G.so_taken[YOU] != p->taken) {
+			p->taken = G.so_taken[YOU];
+			p->lane = 28 + 28 * so_rand(p), p->cut = so_rand(p) < .5, p->from = 26 + 14 * so_rand(p);
+		}
+		t.to.y = 0;
+		p->wait = 0;
+		if (G.phase != PH_ATTEMPT || G.so_shot)
+			return;
+		if (sy < p->from) {
+			r = so_rand(p);
+			way = shootout_gap() > FX(42) ? 1 : -1;
+			t.way = r < .7 ? way : r < .85 ? -way : 0;
+			t.shoot = 1;
+			return;
+		}
+		t.to.x = 256 * (p->cut && sy < p->from + 10 ? 84 - p->lane : p->lane);
+		t.to.y = 256 * (sy - 10);
+		return;
+	}
+	if (G.phase != PH_ATTEMPT) {
+		p->wait = 0;
+		t.to.x = G.go[YOU].t.x, t.to.y = G.go[YOU].t.y;
+		return;
+	}
+	if ((p->wait -= 1 / 60.) > 0)
+		return;
+	p->wait = .28;
+	t.to.y = 256 * 86.5;
+	if (G.so_shot && G.pv.y > VEL(5)) {
+		double d = UY(G.go[YOU].p) - y;
+
+		x += (double)G.pv.x / G.pv.y * (d > 0 ? d : 0);
+		t.to.y = G.go[YOU].p.y >> 16;
+	} else
+		x = 42 + (x - 42) * 3.5 / fmax(fabs(y - 90), 1);
+	t.to.x = 256 * (x + 3 * so_rand(p) - 1.5);
+}

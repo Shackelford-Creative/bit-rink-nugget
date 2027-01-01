@@ -75,7 +75,8 @@ static int menu(int *side, int *level)
 			draw_choices(*side, *level);
 		}
 		if (k & ~was & (K_UP | K_DOWN)) {
-			*side = 3 - *side;
+			/* (down goes 1 on 1, 2 on 2, shootout) */
+			*side = (*side + (k & K_UP ? 2 : 1)) % 3;
 			draw_choices(*side, *level);
 		}
 		was = k;

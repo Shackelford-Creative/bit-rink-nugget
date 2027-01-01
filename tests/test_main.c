@@ -52,6 +52,12 @@ static void the_menu(void)
 	hold(2, K_DOWN), hold(4, 0), hold(6, K_OK);
 	CHECK(menu(&side, &level) == 1 && side == 2 && level == PRO, "down is 2 on 2 again: %d", side);
 	begin();
+	hold(2, K_DOWN), hold(4, 0), hold(6, K_OK);
+	CHECK(menu(&side, &level) == 1 && side == 0, "and once more, the shootout: %d", side);
+	begin();
+	hold(2, K_UP), hold(4, 0), hold(6, K_OK);
+	CHECK(menu(&side, &level) == 1 && side == 2, "up from there is 2 on 2: %d", side);
+	begin();
 	hold(0, K_SHOOT), hold(10, 0), hold(12, K_QUIT);
 	CHECK(menu(&side, &level) == 0 && looks > 10, "a key held since before doesn't count");
 	begin();
@@ -231,10 +237,10 @@ static void a_game(void)
 	int side;
 
 	group = "a whole game";
-	for (side = 1; side <= 2; side++) {
+	for (side = 0; side <= 2; side++) {
 		begin();
 		CHECK(play(side, LEGEND) == 0 && closed, "waits at the end till it's closed");
-		CHECK(G.phase == PH_OVER && G.n == 2 * side, "the game is over: phase %d", G.phase);
+		CHECK(G.phase == PH_OVER && G.winner >= 0 && G.n == (G.so ? 1 : 2 * side), "the game is over: phase %d", G.phase);
 		CHECK(beeps > 5, "%d sounds", beeps);
 		CHECK(inside(), "drew off the page");
 	}

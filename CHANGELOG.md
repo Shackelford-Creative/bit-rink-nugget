@@ -11,6 +11,8 @@ The first version.
   and overtime.
 - Pulling the goalie: a side that's behind late in the 3rd can send its goalie off for an extra skater. G pulls
   yours.
+- The shootout: best of 5, then sudden death. It settles a game still tied after overtime, and can be played by
+  itself from the menu.
 - A floppy for Nugget Linux on a Macintosh Plus, SE or Classic with 4 MB. The game can be copied to a hard disk.
 - A one-disk version that starts the Mac straight into the game.
 - A speed test in the menu, for real machines.

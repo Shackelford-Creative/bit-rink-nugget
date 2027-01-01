@@ -7,6 +7,7 @@ this page says how the code does it today.
 
     main.c       the menu and the game loop
       |-- engine.c   the rules           (whole-number maths in fixed.c)
+      |     `-- shootout.c   the shootout's
       |-- draw.c     the screens         (players' pictures in art.h)
       `-- plat.h     what a machine does for the game
             `-- plat_mac.c   Mac Plus, SE and Classic, through Nugget Linux
@@ -14,6 +15,7 @@ this page says how the code does it today.
 | File | What it does | May use |
 | --- | --- | --- |
 | `src/engine.c`, `engine.h` | Skating, the puck, shots, passes, saves, face-offs, periods, the computer's skaters and goalies. All of its state is in one `struct game`, `G` | `fixed.h` only |
+| `src/shootout.c`, `rules.h` | The shootout: whose try it is, the shooter, the goalie, the count. It uses `G`'s own skater, goalies and puck, so the drawing needs little that's new. `rules.h` is what it shares with `engine.c` | `engine.h` |
 | `src/fixed.c`, `fixed.h` | Distances, speeds, directions, square roots and random numbers, in whole numbers | Nothing |
 | `src/draw.c`, `draw.h` | Draws `G` in black and white on a page of memory. It never changes `G` | `engine.h`, `plat.h` for memory and sizes |
 | `src/main.c` | Reads keys, runs the rules, asks for the drawing, and turns events into beeps | All of them |

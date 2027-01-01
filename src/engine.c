@@ -1,5 +1,5 @@
 /* engine.c: see engine.h */
-#include "engine.h"
+#include "rules.h"
 #include "tables_draw.h"
 
 struct game G;
@@ -7,19 +7,8 @@ struct game G;
 vec *engine_test_target;	/* the test player skates to a spot, as touch does */
 #endif
 
-#define PX(p)	((i16)((p).x >> 16))	/* a pos's x and y as fx */
-#define PY(p)	((i16)((p).y >> 16))
-
-#define BODY	FX(3.5)
 #define REACH	FX(4.5)
-#define PUCKR	FX(1.5)
 #define PLAYABLE	(REACH + PUCKR + FX(3.5))
-#define CREASE	FX(6)
-#define PUCKMAX	VEL(135)
-
-/* a chance, for rnd() < CH(x) */
-#define CH(x)	((u16)((x) * 65535))
-
 /* each level (Difficulty.swift): speeds as vel, distances as fx, times in steps */
 struct level {
 	i16 top, acc, think, aim, bias, look;
@@ -89,8 +78,7 @@ i16 board_distance(i16 x, i16 y)
 	return (qx > qy ? qx : qy) - FX(R_CORNER);
 }
 
-/* v, going into a wall whose way out is n at speed vn, comes back at bounce (256 = 1) */
-static void rebound(vec *v, const vec *n, i16 vn, i16 bounce)
+void rebound(vec *v, const vec *n, i16 vn, i16 bounce)
 {
 	i32 k = ((i32)vn * (256 + bounce)) >> 8;
 
@@ -310,31 +298,6 @@ static void aim_at(int i, i16 x, i16 y)
 }
 
 /* ---- skating ---- */
-
-/* toward t: speed in proportion to how far (gain in eighths), no faster than
- * top, changing by no more than acc */
-static FORCE void steer(const pos *p, vec *v, const vec *t, i16 top, i16 acc, i16 gain)
-{
-	vec d;
-
-	d.x = t->x - PX(*p);
-	d.y = t->y - PY(*p);
-	/* (far off it's flat out anyway; this keeps the sum in 16 bits) */
-	d.x = CLAMP(d.x, -FX(40), FX(40));
-	d.y = CLAMP(d.y, -FX(40), FX(40));
-	d.x = MUL(d.x, gain) >> 3;
-	d.y = MUL(d.y, gain) >> 3;
-	limit(&d, top);
-	d.x -= v->x;
-	d.y -= v->y;
-	limit(&d, acc);
-	v->x += d.x;
-	v->y += d.y;
-}
-
-/* a step's worth of a speed, as a pos */
-#define STEP(v)	((i32)(v) << 16 >> 4)
-#define MOVE(p, v)	((p).x += STEP((v).x), (p).y += STEP((v).y))
 
 /* out on the open ice, clear of the boards, the nets and the creases */
 #define OPEN_ICE(p, r)	(PX(p) >= FX(R_LEFT) + (r) && PX(p) <= FX(R_RIGHT) - (r) && \
@@ -2031,9 +1994,14 @@ static void line_up(void)
 
 static void finish(void)
 {
+	if (G.goals[YOU] == G.goals[CPU]) {
+		G.events |= EV_HORN;
+		shootout_start(1);
+		return;
+	}
 	G.phase = PH_OVER;
-	G.winner = G.goals[YOU] > G.goals[CPU] ? YOU : G.goals[CPU] > G.goals[YOU] ? CPU : -1;
-	G.events |= G.winner < 0 ? EV_HORN : EV_FINAL;
+	G.winner = G.goals[YOU] > G.goals[CPU] ? YOU : CPU;
+	G.events |= EV_FINAL;
 }
 
 static void end_period(void)
@@ -2220,6 +2188,10 @@ void engine_start(int level, int side, u32 seed)
 		s->p.x = i == FIRST(s->side) ? POS(R_CX) : s->side ? POS(R_CX + 20) : POS(R_CX - 20);
 		s->p.y = i == FIRST(s->side) ? (s->side ? POS(R_CY - 10) : POS(R_CY + 10)) : s->side ? POS(R_CY - 14) : POS(R_CY + 14);
 	}
+	if (!side) {
+		shootout_start(0);
+		return;
+	}
 	faceoff(SECS(3.6));
 	line_up();
 }
@@ -2238,6 +2210,11 @@ void engine_step(const struct input *in)
 	DOWN(G.hit_gap);
 	DOWN(G.check_gap);
 	DOWN(G.poke_wait);
+	if (G.so) {
+		shootout_step(in);
+		G.was_down = in->shoot;
+		return;
+	}
 	/* every tap pulls at the draw; the pull fades */
 	G.pull -= (u32)G.pull * 3048 >> 16;
 	if (in->shoot && !G.was_down) {

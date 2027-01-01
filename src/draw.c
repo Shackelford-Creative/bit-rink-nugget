@@ -249,6 +249,8 @@ static void key(u8 *p, int y, const char *k, const char *does)
 	text(p, 403, y + 15, does, 1, 0);
 }
 
+static const char *const game_name[] = { "SHOOTOUT", "1 ON 1", "2 ON 2" };
+
 void draw_rink(void)
 {
 	static const i8 spot[4][2] = { { 22, 24 }, { 62, 24 }, { 22, 80 }, { 62, 80 } };
@@ -293,14 +295,14 @@ void draw_rink(void)
 	rect(bg, 14, 96, 116, 97, 0);
 	rect(bg, 14, 150, 116, 151, 0);
 	rect(bg, 14, 218, 116, 219, 0);
-	centered(bg, 65, 228, G.side > 1 ? "2 ON 2" : "1 ON 1", 1, 0);
+	centered(bg, 65, 228, game_name[G.side], 1, 0);
 	centered(bg, 65, 242, levels[G.level], 1, 0);
 	i = G.side > 1 ? 262 : 228;
 	frame(bg, 388, 40, 506, i, 1, 0);
 	frame(bg, 391, 43, 503, i - 3, 1, 0);
 	centered(bg, 447, 52, "KEYS", 1, 0);
 	key(bg, 68, "ARROWS", "SKATE");
-	key(bg, 98, "SPACE", "SHOOT/POKE");
+	key(bg, 98, "SPACE", G.side ? "SHOOT/POKE" : "SHOOT");
 	if (G.side > 1) {
 		key(bg, 128, "X", "PASS");
 		key(bg, 158, "C", "PASS BACK");
@@ -310,8 +312,8 @@ void draw_rink(void)
 	}
 	key(bg, 128, "P", "PAUSE");
 	key(bg, 158, "Q", "QUIT");
-	centered(bg, 447, 198, "HOLD SPACE FOR", 1, 0);
-	centered(bg, 447, 210, "A SLAP SHOT", 1, 0);
+	centered(bg, 447, 198, G.side ? "HOLD SPACE FOR" : "STEER TO PICK", 1, 0);
+	centered(bg, 447, 210, G.side ? "A SLAP SHOT" : "A CORNER", 1, 0);
 }
 
 /* ---- what moves ---- */
@@ -560,13 +562,14 @@ static struct was {
 	u8 latest;
 	u8 n, goals[2], period, secs, msg, on, pull;	/* (on: who's on the ice) */
 	char clock[4];
+	u16 tries;
 	i16 my, mh;
 } was[2];
 
 /* ---- messages over the ice ---- */
 
-enum { M_NONE, M_PERIOD, M_DRAW, M_GOAL, M_BREAK, M_OVER };
-static const char *const period_name[] = { "", "1ST PERIOD", "2ND PERIOD", "3RD PERIOD", "OVERTIME" };
+enum { M_NONE, M_PERIOD, M_DRAW, M_GOAL, M_BREAK, M_OVER, M_READY, M_TRIED };
+static const char *const period_name[] = { "", "1ST PERIOD", "2ND PERIOD", "3RD PERIOD", "OVERTIME", "" };
 
 static int message(void)
 {
@@ -581,6 +584,10 @@ static int message(void)
 		return M_BREAK;
 	case PH_OVER:
 		return M_OVER;
+	case PH_READY:
+		return M_READY;
+	case PH_TRIED:
+		return M_TRIED;
 	}
 	return M_NONE;
 }
@@ -619,22 +626,59 @@ static void letter(int msg, int h)
 		centered(sign, cx, 43, G.period < 3 ? "SPACE TO SKIP" : "SUDDEN DEATH OVERTIME", 1, 0);
 		break;
 	case M_OVER:
-		centered(sign, cx, 11, G.winner == YOU ? "YOU WIN!" : G.winner == CPU ? "CPU WINS" : "A TIE", 3, 0);
+		centered(sign, cx, 11, G.winner == YOU ? "YOU WIN!" : "CPU WINS", 3, 0);
 		centered(sign, cx, 43, "SPACE: PLAY AGAIN   Q: QUIT", 1, 0);
+		break;
+	case M_READY:
+		if (!G.so_taken[YOU])
+			centered(sign, cx, 6, "SHOOTOUT!", 3, 0);
+		else if (G.so_taken[CPU] >= ROUNDS)
+			centered(sign, cx, 13, "SUDDEN DEATH", 2, 0);
+		else {
+			static char round[] = "ROUND 1";
+
+			round[6] = '1' + G.so_taken[CPU];
+			centered(sign, cx, 13, round, 2, 0);
+		}
+		if (!G.so_taken[YOU])
+			centered(sign, cx, 33, G.so == 1 ? "BEST OF 5" : "STILL TIED: BEST OF 5", 1, 0);
+		centered(sign, cx, 46, G.so_you ? "YOU SHOOT" : "YOU ARE IN GOAL", 1, 0);
+		break;
+	case M_TRIED:
+		centered(sign, cx, 14, G.so_out == SO_GOAL ? "GOAL!" : G.so_out == SO_SAVE ? "SAVE!" : "MISS", 5, 0);
 		break;
 	}
 }
 
-static void say(u8 *p, int msg, struct was *w)
+/* which one of a message it is: a number for each that looks different */
+static APART int which(int msg)
+{
+	switch (msg) {
+	case M_DRAW:
+		return (G.phase == PH_DRAW) + (G.sweep ? 2 + 2 * G.sweep_by : 0);
+	case M_GOAL:
+		return G.events_goal + 2 * G.into_empty;
+	case M_READY:
+		return (G.so_taken[CPU] << 1 | G.so_you) + (G.so << 9);
+	case M_TRIED:
+		return G.so_out;
+	case M_OVER:
+		return G.winner;
+	}
+	return G.period;
+}
+
+static APART void say(u8 *p, int msg, struct was *w)
 {
 	static int drawn;
-	int is = msg << 4 | (msg == M_DRAW ? (G.phase == PH_DRAW) + (G.sweep ? 2 + 2 * G.sweep_by : 0) : msg == M_GOAL ? G.events_goal + 2 * G.into_empty : G.period);
+	int is = msg << 11 | which(msg);
 	const int cx = SIGN_X + SIGN_W / 2;
 	const u32 *s = (const u32 *)(sign + SIGN_X / 8);
 	u32 *d;
 	i16 h;
 
-	w->my = msg == M_DRAW ? 226 : 74;
+	/* (a shootout's are out of the way of the puck) */
+	w->my = msg == M_DRAW ? 226 : msg >= M_READY && G.so_you ? 214 : msg == M_READY ? 166 : 74;
 	w->mh = msg == M_DRAW ? 50 : SIGN_H;
 	if (is != drawn)
 		letter(msg, w->mh), drawn = is;
@@ -663,6 +707,33 @@ static void number(char *s, int n)
 	*s = 0;
 }
 
+/* a shootout, where the clock was: a box for a goal, a cross for none, and an
+ * empty box still to come. In sudden death, the latest four and the next */
+static APART void tries(u8 *page)
+{
+	int side, i, k;
+
+	rect(page, 14, 158, 116, 192, 1);
+	for (side = 0; side < 2; side++) {
+		const int n = G.so_taken[side], y = 161 + side * 16, first = n < ROUNDS ? 0 : n - (ROUNDS - 1);
+
+		text(page, 18, y + 2, side ? "CPU" : "YOU", 1, 0);
+		for (i = 0; i < ROUNDS; i++) {
+			const int x = 42 + i * 14, try = first + i;
+
+			if (try >= n)
+				frame(page, x, y, x + 11, y + 11, 1, 0);
+			else if (G.so_marks[side] >> (n - 1 - try) & 1)
+				rect(page, x, y, x + 11, y + 11, 0);
+			else
+				for (k = 0; k < 10; k++) {
+					rect(page, x + k, y + k, x + k + 2, y + k + 1, 0);
+					rect(page, x + 9 - k, y + k, x + 11 - k, y + k + 1, 0);
+				}
+		}
+	}
+}
+
 static void score(u8 *page, struct was *w)
 {
 	char s[8];
@@ -675,7 +746,10 @@ static void score(u8 *page, struct was *w)
 			number(s, G.goals[i]);
 			lamps(page, 65, 62 + i * 54, s);
 		}
-	if (w->secs != secs) {
+	if (G.so) {
+		if (w->tries != 1 + G.so_taken[YOU] + G.so_taken[CPU])
+			w->tries = 1 + G.so_taken[YOU] + G.so_taken[CPU], tries(page);
+	} else if (w->secs != secs) {
 		w->secs = secs;
 		s[0] = '0' + (secs >= 60), s[1] = ':';
 		i = secs >= 60 ? 0 : secs;
@@ -691,7 +765,7 @@ static void score(u8 *page, struct was *w)
 		w->period = G.period;
 		rect(page, 18, 196, 112, 212, 1);
 		s[0] = 'P', s[1] = '0' + G.period, s[2] = 0;
-		centered(page, 65, 196, G.period >= OVERTIME ? "OT" : s, 2, 0);
+		centered(page, 65, 196, G.so ? "SO" : G.period >= OVERTIME ? "OT" : s, 2, 0);
 	}
 }
 
@@ -754,7 +828,7 @@ void draw_game(int pg)
 	static u8 order[NSPR];		/* (kept: it hardly changes) */
 	u8 how[NSPR];
 	int i, j, n = 0, msg = message();
-	const int arrow = G.side > 1;	/* (the arrow, always last) */
+	const int arrow = G.side > 1 && !G.so;	/* (the arrow, always last) */
 	const int on = G.n << 2 | (G.net[YOU] == ON_BENCH) << 1 | (G.net[CPU] == ON_BENCH);
 
 	/* (the same ones in the same order, till a goalie's pulled or comes back:
@@ -861,7 +935,7 @@ void draw_page(int pg)
 
 	for (i = 0; i < STRIDE * SH / 4; i++)
 		*d++ = *s++;
-	w->n = w->msg = w->pull = 0;
+	w->n = w->msg = w->pull = w->tries = 0;
 	w->goals[0] = w->goals[1] = w->secs = w->period = 255;
 	for (i = 0; i < 4; i++)
 		w->clock[i] = 0;
@@ -873,17 +947,17 @@ void draw_choices(int side, int level)
 	int i, pg;
 
 	for (pg = 0; pg < 2; pg++) {
-		for (i = 1; i < 3; i++) {
-			int x = 112 + (i - 1) * 147;
+		for (i = 0; i < 3; i++) {
+			const int x = i == 2 ? 259 : 112, end = i == 1 ? 253 : 400, y = i ? 124 : 153;
 
-			frame(plat_page(pg), x, 134, x + 141, 166, i != side, 0);
-			centered(plat_page(pg), x + 70, 143, i == 1 ? "1 ON 1" : "2 ON 2", 2, i == side);
+			frame(plat_page(pg), x, y, end, y + 26, i != side, 0);
+			centered(plat_page(pg), (x + end) >> 1, y + 6, game_name[i], 2, i == side);
 		}
 		for (i = 0; i < 3; i++) {
 			int x = 112 + i * 98;
 
-			frame(plat_page(pg), x, 172, x + 92, 204, i != level, 0);
-			centered(plat_page(pg), x + 46, 181, names[i], 2, i == level);
+			frame(plat_page(pg), x, 188, x + 92, 214, i != level, 0);
+			centered(plat_page(pg), x + 46, 194, names[i], 2, i == level);
 		}
 	}
 }
@@ -898,8 +972,8 @@ void draw_menu(int side, int level)
 	centered(bg, 256, 52, "BIT RINK", 5, 0);
 	centered(bg, 256, 94, "A RETRO HOCKEY GAME", 1, 0);
 	frame(bg, 96, 118, 416, 250, 1, 0);
-	centered(bg, 256, 216, "ARROWS TO CHOOSE, SPACE TO PLAY", 1, 0);
-	centered(bg, 256, 232, "T: SPEED TEST    Q: QUIT    V" VERSION, 1, 0);
+	centered(bg, 256, 221, "ARROWS TO CHOOSE, SPACE TO PLAY", 1, 0);
+	centered(bg, 256, 235, "T: SPEED TEST    Q: QUIT    V" VERSION, 1, 0);
 	for (pg = 0; pg < 2; pg++)
 		draw_page(pg);
 	draw_choices(side, level);

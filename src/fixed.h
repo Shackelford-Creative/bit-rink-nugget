@@ -65,6 +65,8 @@ i16 rnd_in(u32 *s, i16 lo, i16 hi);
 
 /* worth its room where it's called from: a call costs a 68000 about 100 cycles */
 #define FORCE	inline __attribute__((always_inline))
+/* not every picture or step: kept out of the function that is, which gets slower around it */
+#define APART	__attribute__((noinline))
 
 #define CLAMP(v, lo, hi)	((v) < (lo) ? (lo) : (v) > (hi) ? (hi) : (v))
 #define ABS(v)	((v) < 0 ? -(v) : (v))

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build
 CC="${CC:-cc} -std=gnu99 -O2 -g -Wall -Wextra -DTESTING $SANITIZE"
-RULES="src/engine.c src/fixed.c"
+RULES="src/engine.c src/shootout.c src/fixed.c"
 bad=0
 tests/version.sh || bad=1
 t() {	# name, sources and options

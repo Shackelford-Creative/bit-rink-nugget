@@ -25,7 +25,7 @@ You need git and a C compiler (`cc`).
 
 That builds and runs the unit tests in a few seconds. Most changes need nothing more.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where everything is. In short: `src/engine.c` is the rules,
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where everything is. In short: `src/engine.c` is the rules (`src/shootout.c` the shootout's),
 `src/draw.c` the screens, `src/main.c` the menu and the loop, and `src/plat_mac.c` the Macintosh.
 
 ## Go further
@@ -62,7 +62,7 @@ the screens for you to download.
   Versions follow SemVer: [RELEASING.md](RELEASING.md) says which number goes up.
 - **Whole numbers only,** and no division or 32-bit multiplication in anything that runs every frame. A 68000 is
   slow at both.
-- **The rules never touch the machine.** `engine.c` knows nothing of screens, keys or sound.
+- **The rules never touch the machine.** `engine.c` and `shootout.c` know nothing of screens, keys or sound.
 - **Never add a ROM file, or a disk image with someone else's software on it.**
 - **Only send what you may give away.** Code is published under the [GPL version 2](LICENSE), and pictures and
   screen designs on the terms in [NAME-AND-LOOK.md](NAME-AND-LOOK.md).

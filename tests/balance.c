@@ -19,7 +19,7 @@ int main(int c, char **v)
 			struct auto_state a = { 7919u * (n + 1), 0, 0, 0, 0 };
 
 			engine_start(level, side, 2654435761u * (n + 1));
-			while (G.phase != PH_OVER) {
+			while (G.phase != PH_OVER && !G.so) {	/* (a tie is one after overtime) */
 				double tx, ty;
 				struct input in = autopilot(&a, &tx, &ty);
 				vec tv = { tx * 256, ty * 256 };

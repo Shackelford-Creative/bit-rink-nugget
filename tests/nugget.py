@@ -2,9 +2,8 @@
 """nugget.py IMAGE.bin DISK.dsk [OUTDIR]: the game on Nugget Linux itself.
 
 Starts Nugget's desktop in the Macintosh Plus stand-in (tools/plus), opens the
-floppy, its Games folder and Bit Rink, plays 2 on 2 on each level and 1 on 1 on
-the hardest for a minute and a half, quits to
-the desktop, and starts and quits it again. Then it drags the game to a hard
+floppy, its Games folder and Bit Rink, plays 2 on 2 on each level, 1 on 1 on the
+hardest and a shootout for a minute and a half each, quits to the desktop, and starts and quits it again. Then it drags the game to a hard
 disk, starts again with no floppy and opens it from the Apps menu. It fails if the game isn't on the
 screen when it should be, if the desktop isn't back after, or if play averages
 under LEAST frames a second. OUTDIR keeps the screens. MAC=build/snowplus
@@ -17,17 +16,18 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'plus'))
 import mkhd
 
-# frames a second, by skaters a side. PLAN.md's goal is 30; 2 on 2 is at 28 to 30
+# frames a second, by skaters a side (0: a shootout). PLAN.md's goal is 30; 2 on 2 is at 28 to 30
 # so far, so this only keeps it from getting slower
-LEAST = {1: 30, 2: 27}
+LEAST = {0: 30, 1: 30, 2: 27}
 MAC = os.environ.get('MAC') or os.path.join(os.path.dirname(__file__), '..', 'build', 'plus')
 SNOW = 'snowplus' in MAC
 if SNOW:  # (it counts only pictures that differ, and is a little slower)
-    LEAST = {1: 30, 2: 20}
+    LEAST = {0: 0, 1: 30, 2: 20}	# (and a shootout stands still between tries)
 # (the desktop's there at about 50 seconds: the kernel looks for SCSI devices first)
 OPEN = ['60 move 467 158', '60.5 dbl', '68 move 66 68', '68.5 dbl', '76 move 82 88', '76.5 dbl']
 
@@ -80,14 +80,20 @@ def check(ok, what):
 def main():
     image, disk = sys.argv[1:3]
     top = sys.argv[3] if len(sys.argv) > 3 else tempfile.mkdtemp()
-    for side, level in ((2, 0), (2, 1), (2, 2), (1, 2)):
-        name = f'{side} on {side}, {("Rookie", "Pro", "Legend")[level]}'
+    games = []
+    for side, level in ((2, 0), (2, 1), (2, 2), (1, 2), (0, 1)):
+        name = f'{f"{side} on {side}" if side else "Shootout"}, {("Rookie", "Pro", "Legend")[level]}'
         out = os.path.join(top, name.lower().replace(', ', '-').replace(' ', '-'))
-        picks = ['UP'] * (side == 1) + ['RIGHT'] * level	# (the menu starts on 2 on 2, Rookie)
+        # (the menu starts on 2 on 2, Rookie)
+        picks = ['UP'] * (side == 1) + ['DOWN'] * (side == 0) + ['RIGHT'] * level
         t = 94 + len(picks)
         lines = OPEN + [f'{94 + i} key {k} .1' for i, k in enumerate(picks)]
         lines += [f'{t} key SPACE .1', f'{t + 4} mark PLAY', *play(t + 4, t + 94), f'{t + 95} mark AFTER']
-        said = run(image, disk, lines, t + 96, out)
+        games.append((side, name, out, t, lines))
+    # (each on a Mac of its own, as many at once as there are processors)
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        said = list(pool.map(lambda g: run(image, disk, g[4], g[3] + 96, g[2]), games))
+    for (side, name, out, t, _), said in zip(games, said):
         check(shows(out, 58) == 'desktop', f'{name}: the desktop starts')
         check(shows(out, 92) == 'game', f'{name}: the game opens from the floppy')
         check(shows(out, t + 90) == 'game', f'{name}: still playing after a period')

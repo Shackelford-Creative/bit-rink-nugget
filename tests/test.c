@@ -227,7 +227,7 @@ static void whole_games(void)
 
 				engine_test_target = &tv;
 				engine_step(&in);
-				if (G.period != was)
+				if (!G.so && G.period != was)
 					periods++, was = G.period;
 				for (i = 0; i < G.n; i++)
 					if (board_distance(G.sk[i].p.x >> 16, G.sk[i].p.y >> 16) > -FX(3.2)) {	/* (a net squeezes them .2 into the boards, as in the original) */
@@ -249,8 +249,9 @@ out:
 			CHECK(periods == 3 || periods == 4, "%d periods", periods);
 			CHECK(G.shots[YOU] == G.goals[YOU] + G.saves[CPU] && G.shots[CPU] == G.goals[CPU] + G.saves[YOU],
 			      "shots are goals and saves");
-			CHECK((G.winner < 0) == (G.goals[0] == G.goals[1]), "the winner has more");
-			CHECK(G.winner >= 0 || periods == 4, "a tie only after overtime");
+			CHECK(G.winner >= 0 && !!G.so == (G.goals[0] == G.goals[1]), "there's always a winner, by a shootout if it's tied");
+			CHECK(G.so ? G.so_goals[G.winner] > G.so_goals[!G.winner] : G.goals[G.winner] > G.goals[!G.winner], "who has more");
+			CHECK(!G.so || (periods == 4 && G.so == 2), "a shootout only after overtime");
 			CHECK(periods == 3 || abs(G.goals[0] - G.goals[1]) <= 1, "overtime is sudden death");
 		}
 }
@@ -632,6 +633,124 @@ out:
 	CHECK(extra > 2000, "the extra skater plays: %d steps with the puck", extra);
 }
 
+/* ---- the shootout ---- */
+
+/* to your try, or the CPU's */
+static void try_it(int level, int you)
+{
+	engine_start(level, 0, 42);
+	while (!(G.phase == PH_ATTEMPT && G.so_you == you) && G.now < 2000)
+		engine_step(&none);
+}
+
+static void shootout(void)
+{
+	static const struct { i8 dx, dy; double x; } aims[] = { { -1, 0, 37.6 }, { 1, 0, 46.4 }, { 0, 0, 42 } };
+	int i, held, level, goal;
+	double y, x;
+
+	group = "shootout";
+	engine_start(PRO, 0, 42);
+	CHECK(G.so == 1 && G.phase == PH_READY && G.so_you && G.n == 1 && G.period == SHOOTOUT, "you shoot first");
+	CHECK(G.net[CPU] == IN_NET && G.net[YOU] == ON_BENCH, "at their goalie");
+	try_it(PRO, 1);
+	y = UY(G.sk[0].p);
+	CHECK(fabs(y - 58) < .5, "from center ice: %f", y);
+	for (i = 0; i < 60; i++)
+		engine_step(&none);
+	CHECK(y - UY(G.sk[0].p) > 10 && y - UY(G.sk[0].p) < 15, "you drift in by yourself: %f", y - UY(G.sk[0].p));
+	CHECK(fabs(UX(G.pk) - UX(G.sk[0].p) - 3.2) < .1, "with the puck");
+	for (i = 0; i < 600 && !G.so_shot; i++)
+		engine_step(&none);
+	CHECK(G.so_shot && UY(G.sk[0].p) < 25, "and at the net it goes by itself");
+	/* the way you're steering is the corner it goes for */
+	for (i = 0; i < 3; i++)
+		for (held = 1; held <= 40; held += 39) {
+			struct input in = { aims[i].dx, 0, 1, 0, 0, 0 };
+			int k;
+
+			try_it(PRO, 1);
+			for (k = 0; k < held; k++)
+				engine_step(&in);
+			CHECK(!G.so_shot, "winding up");
+			in.shoot = 0;
+			engine_step(&in);
+			CHECK(G.so_shot && (G.events & EV_SHOT), "let go, it's off");
+			x = UX(G.pk) + (double)G.pv.x / G.pv.y * (13 - UY(G.pk));
+			CHECK(fabs(x - aims[i].x) < .7, "aimed at %f, not %f", x, aims[i].x);
+			y = hypot(G.pv.x, G.pv.y) * 60 / 4096;
+			CHECK(fabs(y - (held > 30 ? 134 : 132)) < 2, "at %f", y);
+		}
+	/* in goal, the arrows move your goalie, and no farther than its crease */
+	try_it(PRO, 0);
+	CHECK(G.sk[0].side == CPU && G.net[YOU] == IN_NET && G.net[CPU] == ON_BENCH, "then you're in goal");
+	for (i = 0; i < 20; i++) {
+		struct input in = { 1, 0, 0, 0, 0, 0 };
+		engine_step(&in);
+	}
+	CHECK(UX(G.go[YOU].p) > 46 && UX(G.go[YOU].p) < 47.1, "over to the right: %f", UX(G.go[YOU].p));
+	/* whole ones */
+	for (level = 0; level < 3; level++)
+		for (i = 0; i < 300; i++) {
+			int n, tries = 0, fresh = 1;
+
+			engine_start(level, 0, 7919u * (i + 1));
+			while (G.phase != PH_OVER && G.now < 60 * 600) {
+				struct input in = { (i >> 1) % 3 - 1, 0, G.now >> 3 & 1, 0, 0, 0 };
+
+				goal = G.so_goals[YOU] + G.so_goals[CPU];
+				engine_step(&in);
+				if (G.so_goals[YOU] + G.so_goals[CPU] > goal)
+					CHECK(fabs(UX(G.pk) - 42) < 6 && (G.so_you ? UY(G.pk) < 13 : UY(G.pk) > 91), "in the net: %f %f", UX(G.pk), UY(G.pk));
+				if (board_distance(G.pk.x >> 16, G.pk.y >> 16) > -FX(1.3) || board_distance(G.sk[0].p.x >> 16, G.sk[0].p.y >> 16) > -FX(3.2)) {
+					CHECK(0, "off the ice");
+					break;
+				}
+				if (G.phase == PH_TRIED && fresh) {
+					tries++;
+					CHECK(G.so_taken[YOU] + G.so_taken[CPU] == tries, "counted");
+				}
+				fresh = G.phase != PH_TRIED;
+			}
+			n = G.so_taken[YOU];
+			CHECK(G.phase == PH_OVER && G.winner >= 0 && G.so_goals[G.winner] > G.so_goals[!G.winner], "someone wins");
+			CHECK(n >= 3 && n - G.so_taken[CPU] >= 0 && n - G.so_taken[CPU] <= 1, "%d tries and %d", n, G.so_taken[CPU]);
+			CHECK(n <= ROUNDS || n == G.so_taken[CPU], "sudden death in whole rounds");
+			CHECK(G.goals[YOU] == G.so_goals[YOU] && G.goals[CPU] == G.so_goals[CPU], "on the scoreboard");
+		}
+}
+
+/* as often as in Bit Rink's own (tests/README.md), by the same test player */
+static void shootout_scores(void)
+{
+	static const double want[3][2] = { { 58.1, 13.8 }, { 30.3, 49.4 }, { 22.2, 56.6 } };
+	int level, i;
+
+	group = "shootout scores";
+	for (level = 0; level < 3; level++) {
+		int taken[2] = { 0, 0 }, in[2] = { 0, 0 }, won = 0;
+
+		for (i = 0; i < 1500; i++) {
+			struct so_player p = { 7919u * (i + 1), 0, 0, 0, 0, 0, -1 };
+
+			engine_start(level, 0, 2654435761u * (i + 1));
+			while (G.phase != PH_OVER)
+				so_play(&p), engine_step(&none);
+			taken[0] += G.so_taken[0], taken[1] += G.so_taken[1];
+			in[0] += G.so_goals[0], in[1] += G.so_goals[1];
+			won += G.winner == YOU;
+		}
+		shootout_test = 0;
+		for (i = 0; i < 2; i++) {
+			double pc = 100. * in[i] / taken[i];
+
+			printf("shootout level %d, %s: %.1f%% go in (Bit Rink %.1f%%)%s", level, i ? "the CPU" : "you", pc, want[level][i], i ? "" : "\n");
+			CHECK(fabs(pc - want[level][i]) < 4, "%.1f%%, not %.1f%%", pc, want[level][i]);
+		}
+		printf(", you win %.1f%%\n", won / 15.);
+	}
+}
+
 int main(void)
 {
 	maths();
@@ -644,6 +763,8 @@ int main(void)
 	same_again();
 	pulling();
 	late_games();
+	shootout();
+	shootout_scores();
 	side = 2;
 	passing();
 	together();

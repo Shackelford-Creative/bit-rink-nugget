@@ -13,7 +13,7 @@ static void fresh(void)
 	draw_page(1);
 }
 
-static int side = 1;	/* skaters a side */
+static int side = 1;	/* skaters a side, or 0 for a shootout */
 
 static void start(int level)
 {
@@ -28,20 +28,20 @@ static void menu_screen(void)
 	int level, i, n;
 
 	group = "menu";
-	for (n = 1; n <= 2; n++)
+	for (n = 0; n <= 2; n++)
 		for (level = ROOKIE; level <= LEGEND; level++) {
 			draw_menu(n, level);
 			CHECK(!memcmp(plat_page(0), plat_page(1), PAGE), "both pages the same");
 			/* (the one picked is white, just inside its frame) */
 			for (i = 0; i < 3; i++) {
-				int b = ink(0, 114 + i * 98, 174, 200 + i * 98, 178);
+				int b = ink(0, 114 + i * 98, 190, 200 + i * 98, 193);
 
-				CHECK(i == level ? b == 0 : b == 86 * 4, "level %d, box %d: %d", level, i, b);
+				CHECK(i == level ? b == 0 : b == 86 * 3, "level %d, box %d: %d", level, i, b);
 			}
-			for (i = 1; i <= 2; i++) {
-				int b = ink(0, 114 + (i - 1) * 147, 136, 250 + (i - 1) * 147, 140);
+			for (i = 0; i <= 2; i++) {
+				int x = i == 2 ? 261 : 114, y = i ? 126 : 155, b = ink(0, x, y, x + 136, y + 3);
 
-				CHECK(i == n ? b == 0 : b == 136 * 4, "%d a side, box %d: %d", n, i, b);
+				CHECK(i == n ? b == 0 : b == 136 * 3, "%d a side, box %d: %d", n, i, b);
 			}
 		}
 	memcpy(want, plat_page(0), PAGE);
@@ -69,17 +69,20 @@ static void rink_shape(void)
 
 /* what's put back and drawn a bit at a time must be what a clean drawing is:
  * any trail, missed corner or stale number shows here */
-static void no_trails(void)
+/* tied: from the last second of a tied overtime, so into the shootout */
+static void no_trails(int tied)
 {
 	int level, i, bad = 0, seen = 0, phase = -1, called = 0;
 
-	group = side == 1 ? "trails" : "trails, 2 on 2";
+	group = tied ? "trails, tiebreaker" : !side ? "trails, shootout" : side == 1 ? "trails" : "trails, 2 on 2";
 	for (level = ROOKIE; level <= LEGEND; level++) {
 		static unsigned char kept[PAGE];
 		int period, pg = 0;
 		u32 r = 77 + level;
 
 		start(level);
+		if (tied)
+			G.period = OVERTIME, G.clock = SECS(1), fresh();
 		period = G.period;
 		for (i = 0; i < 9000 && G.phase != PH_OVER; i++) {
 			struct input in = { rnd(&r) % 3 - 1, rnd(&r) % 3 - 1, (i >> 2) & 1, (i >> 5) & 1, (i >> 7) & 1, (i >> 4) & 1 };
@@ -108,8 +111,8 @@ static void no_trails(void)
 	}
 	CHECK(!bad, "%d frames were not what a clean drawing is", bad);
 	draw_game(0);
-	CHECK(side == 1 ? !called : called > 100, "calling for the puck: %d", called);
-	CHECK((seen & 31) == 31, "every kind of moment came up: %x", seen);
+	CHECK(side < 2 ? !called : tied || called > 100, "calling for the puck: %d", called);
+	CHECK(side && !tied ? (seen & 31) == 31 : seen >> PH_OVER == 15, "every kind of moment came up: %x", seen);
 	CHECK(inside(), "drew off the page");
 }
 
@@ -274,6 +277,29 @@ static void bench(void)
 	CHECK(inside(), "drew off the page");
 }
 
+/* the tries, where the clock was */
+static void marks(void)
+{
+	static const struct { u8 taken; u32 marks; int box[5]; } is[] = {	/* (2 a goal, 1 none, 0 to come) */
+		{ 0, 0, { 0, 0, 0, 0, 0 } }, { 3, 5, { 2, 1, 2, 0, 0 } }, { 5, 0x11, { 1, 1, 1, 2, 0 } }, { 9, 0x106, { 1, 2, 2, 1, 0 } },
+	};
+	int i, k;
+
+	group = "tries";
+	engine_start(PRO, 0, 5);
+	draw_rink();
+	fresh();
+	for (i = 0; i < 4; i++) {
+		G.so_taken[YOU] = is[i].taken, G.so_marks[YOU] = is[i].marks;
+		draw_game(0);
+		for (k = 0; k < 5; k++) {
+			int lit = 121 - ink(0, 42 + k * 14, 161, 53 + k * 14, 172), what = lit == 121 ? 2 : lit == 40 ? 0 : 1;
+
+			CHECK(what == is[i].box[k], "%d tries, box %d: %d lit", is[i].taken, k, lit);
+		}
+	}
+}
+
 static void numbers(void)
 {
 	int n, base, was[13];
@@ -328,14 +354,18 @@ int main(void)
 	}
 	menu_screen();
 	rink_shape();
-	no_trails();
+	no_trails(0);
 	everywhere();
 	places();
 	shifts();
 	numbers();
 	bench();
+	marks();
+	side = 0;
+	no_trails(0);
 	side = 2;
-	no_trails();
+	no_trails(1);
+	no_trails(0);
 	everywhere();
 	marker();
 	bench();

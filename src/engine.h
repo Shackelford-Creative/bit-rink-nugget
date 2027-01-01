@@ -7,7 +7,7 @@
  * pulls its goalie gets an extra skater, who is always the last one.
  *
  * So far: 1-on-1 and 2-on-2, with goalies, passing, faceoffs, periods,
- * overtime and pulling the goalie. The rules come from Bit Rink's GameEngine.swift, CPUBrain.swift,
+ * overtime and pulling the goalie; then the shootout (shootout.c). The rules come from Bit Rink's GameEngine.swift, CPUBrain.swift,
  * Teamwork.swift and Difficulty.swift.
  */
 #ifndef ENGINE_H
@@ -30,11 +30,14 @@
 
 enum { ROOKIE, PRO, LEGEND };
 enum { YOU, CPU };		/* the two sides */
-enum { PH_FACEOFF, PH_DRAW, PH_LIVE, PH_GOAL, PH_BREAK, PH_OVER };
+enum { PH_FACEOFF, PH_DRAW, PH_LIVE, PH_GOAL, PH_BREAK, PH_OVER,
+	PH_READY, PH_ATTEMPT, PH_TRIED };	/* (a shootout's: before a try, it, and how it went) */
 
 #define NSKATERS	5	/* the most there are; G.n play */
 #define PERIOD		3600	/* a minute, in steps */
 #define OVERTIME	4	/* the period after the third */
+#define SHOOTOUT	5	/* ... and after that */
+#define ROUNDS		5	/* a shootout's, before sudden death */
 #define PULL_WINDOW	1800	/* a goalie can be pulled in the third's last half minute */
 
 enum {
@@ -48,6 +51,8 @@ enum {
 /* where a goalie is: in the net, skating to the bench, on it (with an extra
  * skater on instead), or skating back */
 enum { IN_NET, TO_BENCH, ON_BENCH, TO_NET };
+
+enum { SO_GOAL, SO_SAVE, SO_MISS };
 
 struct input {
 	i8 dx, dy;		/* -1, 0, 1: the way you skate */
@@ -105,7 +110,7 @@ struct game {
 	u32 now;		/* steps since the start */
 	u32 events;		/* in the last step */
 	u8 events_goal;		/* whose the latest goal was */
-	i8 winner;		/* when over: YOU, CPU, or -1 for a tie */
+	i8 winner;		/* when over: YOU or CPU (-1 till then) */
 	u32 seed;
 	vec dot;		/* the faceoff dot, fx */
 
@@ -140,11 +145,21 @@ struct game {
 
 	/* your teammate */
 	i16 waiting;		/* holding your call's pass back for a clear lane */
+
+	/* the shootout */
+	u8 so;			/* 0 none, 1 by itself, 2 after a tied game */
+	u8 so_you;		/* you're shooting (or in goal) */
+	u8 so_shot, so_saved, so_five, so_held;	/* it's off; off the goalie; between the pads; an arrow was down */
+	u8 so_out;		/* how the latest try went */
+	u8 so_taken[2], so_goals[2];
+	u32 so_marks[2];	/* each try, 1 a goal, the latest the lowest bit */
+	i16 so_time;		/* steps since the try began, or the shot */
+	i16 so_lane, so_cut, so_cut_at, so_from;	/* what the CPU's shooter has in mind, fx */
 };
 
 extern struct game G;
 
-/* side: skaters a side, 1 or 2 */
+/* side: skaters a side, 1 or 2, or 0 for just a shootout */
 void engine_start(int level, int side, u32 seed);
 void engine_step(const struct input *in);
 
@@ -157,6 +172,9 @@ int charge_level(void);
 int can_pull(void);
 
 /* for the tests */
+struct so_test { vec to; i8 way; u8 shoot; };
+extern const struct so_test *shootout_test;
+i16 shootout_gap(void);
 i16 board_distance(i16 x, i16 y);
 i16 hit_boards(pos *p, vec *v, i16 r, i16 bounce);
 i16 hit_net(int top, pos *p, vec *v, i16 r, int open, i16 bounce);

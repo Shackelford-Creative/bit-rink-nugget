@@ -41,8 +41,20 @@ the puck still moves 60 times a second.
 
 Both tables include pulled goalies. This test player never pulls its own, and the CPU does.
 
-Not in the C rules yet: the shootout after a tied overtime, broken sticks, and the puck
-leaving the ice (broken glass, over the boards).
+"Tied" is after overtime, before the shootout that settles it. The shootout, with the test players of Bit Rink's
+own shootout test on your side (`ShootoutEngine.swift`, 2,000 a level; here 1,500, in `tests/run.sh` every time,
+which fails if the goals are 4 points off):
+
+| Level | | Your tries that score | The CPU's | You win |
+| --- | --- | --- | --- | --- |
+| Rookie | Bit Rink | 58.1% | 13.8% | 97.1% |
+| | This one | 57.8% | 12.5% | 97.0% |
+| Pro | Bit Rink | 30.3% | 49.4% | 23.5% |
+| | This one | 30.6% | 49.9% | 22.6% |
+| Legend | Bit Rink | 22.2% | 56.6% | 9.1% |
+| | This one | 22.4% | 57.8% | 7.7% |
+
+Not in the C rules yet: broken sticks, and the puck leaving the ice (broken glass, over the boards).
 
 GitHub Actions runs all of these on every push (`.github/workflows/tests.yml`), with five simulated minutes a
 level on the 68000 (`tools/sim`), which fails under 30 frames a second.
@@ -52,7 +64,7 @@ level on the 68000 (`tools/sim`), which fails under 30 frames a second.
     tests/nugget.py IMAGE.bin build/bit-rink.dsk SCREENS
 
 plays the game on Nugget Linux in our small Macintosh Plus ([tools/plus](../tools/plus/README.md)): opened from its
-floppy, 2-on-2 on each level and 1-on-1 on Legend, quit and started again, then dragged to a hard disk and opened
+floppy, 2-on-2 on each level, 1-on-1 on Legend and a shootout on Pro, quit and started again, then dragged to a hard disk and opened
 from Nugget's Apps menu with no floppy in. It keeps the screens, and fails if the game isn't there when it should
 be or gets slower than it is now. With `MAC=build/snowplus` it plays on [Snow's](../tools/snow/README.md) instead,
 without the hard disk.
