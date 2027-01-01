@@ -1,12 +1,21 @@
 /* fixed.h: whole-number maths for the rules. No floating point, no machine.
  *
- * pos   a place on the rink, 16.16: whole rink units in the top half
- * fx    a distance in 1/256 rink unit (a pos shifted down by 8)
+ * fx    a distance in 1/256 rink unit
+ * pos   a place on the rink, finer: an fx in its top half. (The top half, so that
+ *       reading it is a word read at an even address. A shift by 8 instead, and
+ *       gcc reads a word at an odd one, which a 68000 can't.)
  * vel   a speed in 1/4096 rink unit a step (60 steps a second)
  * unit  a direction, 1 = 16384
  */
 #ifndef FIXED_H
 #define FIXED_H
+
+/* gcc joins two byte writes into a word, at an odd address too, which stops a
+ * 68000 dead; Nugget's own kernel is built without this for the same reason.
+ * Every file includes this one. */
+#ifdef __m68k__
+#pragma GCC optimize ("no-store-merging")
+#endif
 
 typedef signed char i8;
 typedef unsigned char u8;
@@ -20,7 +29,7 @@ typedef struct { i16 x, y; } vec;	/* fx, vel or unit, by use */
 
 /* constants written in rink units, and rink units a second */
 #define FX(u)	((i16)((u) * 256 + ((u) < 0 ? -.5 : .5)))
-#define POS(u)	((i32)((u) * 65536))
+#define POS(u)	((i32)((u) * 16777216.))
 #define VEL(u)	((i16)((u) * 4096 / 60 + .5))
 #define ACC(u)	((i16)((u) * 4096 / 3600 + .5))
 #define SECS(s)	((i16)((s) * 60 + .5))

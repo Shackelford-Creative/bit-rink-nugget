@@ -8,8 +8,8 @@ struct auto_state { u32 dice; double next, gap; int t, was; };
 
 static double ap_rand(struct auto_state *a) { return rnd(&a->dice) / 65536.0; }
 
-static double UX(pos p) { return p.x / 65536.0; }
-static double UY(pos p) { return p.y / 65536.0; }
+static double UX(pos p) { return p.x / 16777216.0; }
+static double UY(pos p) { return p.y / 16777216.0; }
 
 /* the controls for this step, and where to skate (fx) in *tx, *ty: the test
  * player steers to a spot, as touch does, not by the eight ways of the keys */

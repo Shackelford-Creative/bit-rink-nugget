@@ -26,7 +26,7 @@ static void live(int level)
 	G.poke_wait = 0;
 }
 
-static void put(pos *p, double x, double y) { p->x = x * 65536; p->y = y * 65536; }
+static void put(pos *p, double x, double y) { p->x = x * 16777216; p->y = y * 16777216; }
 
 static void maths(void)
 {
@@ -233,11 +233,11 @@ static void whole_games(void)
 				if (G.period != was)
 					periods++, was = G.period;
 				for (i = 0; i < 2; i++)
-					if (board_distance(G.sk[i].p.x >> 8, G.sk[i].p.y >> 8) > -FX(3.2)) {	/* (a net squeezes them .2 into the boards, as in the original) */
+					if (board_distance(G.sk[i].p.x >> 16, G.sk[i].p.y >> 16) > -FX(3.2)) {	/* (a net squeezes them .2 into the boards, as in the original) */
 						CHECK(0, "skater %d off the ice at %f %f", i, UX(G.sk[i].p), UY(G.sk[i].p));
 						goto out;
 					}
-				if (board_distance(G.pk.x >> 8, G.pk.y >> 8) > -FX(1.3)) {
+				if (board_distance(G.pk.x >> 16, G.pk.y >> 16) > -FX(1.3)) {
 					CHECK(0, "the puck's off the ice at %f %f", UX(G.pk), UY(G.pk));
 					goto out;
 				}

@@ -1,0 +1,24 @@
+/* plat_sim.c: the machine part for tools/sim/sim.c, a 68000 with a Mac Plus's
+ * screen, clock and speed but none of its ROM, and no Nugget Linux. */
+#include "../../src/plat.h"
+
+#define REG(n)	(*(volatile unsigned long *)(0xF00000 + (n)))
+static int shown;
+static unsigned long flipped;
+static char *heap = (char *)0x60000;
+
+int plat_open(void) { return 1; }
+void plat_close(void) { REG(12) = 1; }
+unsigned char *plat_page(int i) { return (unsigned char *)(i ? 0x48000 : 0x40000); }
+int plat_back(void) { return !shown; }
+void plat_flip(void) { shown = !shown; flipped = REG(0); REG(4) = shown; }
+void plat_wait(void) { REG(16) = 1; while (REG(0) == flipped) ; REG(16) = 0; }
+unsigned long plat_ticks(void) { return REG(0); }
+unsigned plat_keys(void) { return REG(8); }
+int plat_closed(void) { return 0; }
+void plat_beep(int hz, int ms) { REG(20) = (unsigned long)hz << 16 | ms; }
+void *plat_mem(unsigned long n) { void *p = heap; heap += (n + 3) & ~3UL; return p; }
+
+/* (what the compiler may ask for) */
+void *memcpy(void *d, const void *s, unsigned long n) { char *a = d; const char *b = s; while (n--) *a++ = *b++; return d; }
+void *memset(void *d, int c, unsigned long n) { char *a = d; while (n--) *a++ = c; return d; }

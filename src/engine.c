@@ -7,8 +7,8 @@ struct game G;
 vec *engine_test_target;	/* the test player skates to a spot, as touch does */
 #endif
 
-#define PX(p)	((i16)((p).x >> 8))	/* a pos's x and y as fx */
-#define PY(p)	((i16)((p).y >> 8))
+#define PX(p)	((i16)((p).x >> 16))	/* a pos's x and y as fx */
+#define PY(p)	((i16)((p).y >> 16))
 
 #define BODY	FX(3.5)
 #define REACH	FX(4.5)
@@ -82,8 +82,8 @@ i16 hit_boards(pos *p, vec *v, i16 r, i16 bounce)
 
 		if (norm(x - cx, y - cy, &n) <= m)
 			return 0;
-		p->x = ((i32)cx << 8) + (MUL(n.x, m) >> 6);
-		p->y = ((i32)cy << 8) + (MUL(n.y, m) >> 6);
+		p->x = ((i32)cx << 16) + (MUL(n.x, m) << 2);
+		p->y = ((i32)cy << 16) + (MUL(n.y, m) << 2);
 		vn = DOT(v->x, v->y, n);
 		if (vn > 0) {
 			rebound(v, &n, vn, bounce);
@@ -92,23 +92,23 @@ i16 hit_boards(pos *p, vec *v, i16 r, i16 bounce)
 		return hit;
 	}
 	if (x < FX(R_LEFT) + r) {
-		p->x = (i32)(FX(R_LEFT) + r) << 8;
+		p->x = (i32)(FX(R_LEFT) + r) << 16;
 		if (v->x < 0)
 			hit = -v->x, v->x = MUL(hit, bounce) >> 8;
 	} else if (x > FX(R_RIGHT) - r) {
-		p->x = (i32)(FX(R_RIGHT) - r) << 8;
+		p->x = (i32)(FX(R_RIGHT) - r) << 16;
 		if (v->x > 0)
 			hit = v->x, v->x = -(MUL(hit, bounce) >> 8);
 	}
 	if (y < FX(R_TOP) + r) {
-		p->y = (i32)(FX(R_TOP) + r) << 8;
+		p->y = (i32)(FX(R_TOP) + r) << 16;
 		if (v->y < 0) {
 			if (-v->y > hit)
 				hit = -v->y;
 			v->y = MUL(-v->y, bounce) >> 8;
 		}
 	} else if (y > FX(R_BOTTOM) - r) {
-		p->y = (i32)(FX(R_BOTTOM) - r) << 8;
+		p->y = (i32)(FX(R_BOTTOM) - r) << 16;
 		if (v->y > 0) {
 			if (v->y > hit)
 				hit = v->y;
@@ -139,19 +139,19 @@ i16 hit_net(int top, pos *p, vec *v, i16 r, int open, i16 bounce)
 
 		n.x = n.y = 0;
 		if (a <= b && a <= c && a <= e)
-			n.x = -ONE, p->x = (i32)(x0 - r) << 8;
+			n.x = -ONE, p->x = (i32)(x0 - r) << 16;
 		else if (b <= c && b <= e)
-			n.x = ONE, p->x = (i32)(x1 + r) << 8;
+			n.x = ONE, p->x = (i32)(x1 + r) << 16;
 		else if (c <= e)
-			n.y = -ONE, p->y = (i32)(y0 - r) << 8;
+			n.y = -ONE, p->y = (i32)(y0 - r) << 16;
 		else
-			n.y = ONE, p->y = (i32)(y1 + r) << 8;
+			n.y = ONE, p->y = (i32)(y1 + r) << 16;
 	} else {
 		d = norm(x - qx, y - qy, &n);
 		if (d >= r)
 			return 0;
-		p->x = ((i32)qx << 8) + (MUL(n.x, r) >> 6);
-		p->y = ((i32)qy << 8) + (MUL(n.y, r) >> 6);
+		p->x = ((i32)qx << 16) + (MUL(n.x, r) << 2);
+		p->y = ((i32)qy << 16) + (MUL(n.y, r) << 2);
 	}
 	vn = DOT(v->x, v->y, n);
 	if (vn >= 0)
@@ -174,8 +174,8 @@ i16 hit_posts(int top, pos *p, vec *v, i16 r)
 		d = norm(dx, dy, &n);
 		if (d >= m || !d)
 			continue;
-		p->x = ((i32)px << 8) + (MUL(n.x, m) >> 6);
-		p->y = ((i32)line << 8) + (MUL(n.y, m) >> 6);
+		p->x = ((i32)px << 16) + (MUL(n.x, m) << 2);
+		p->y = ((i32)line << 16) + (MUL(n.y, m) << 2);
 		vn = DOT(v->x, v->y, n);
 		if (vn < 0) {
 			rebound(v, &n, vn, 218);	/* (.85) */
@@ -258,8 +258,9 @@ static void steer(const pos *p, vec *v, const vec *t, i16 top, i16 acc, i16 gain
 	v->y += d.y;
 }
 
-/* (positions are 16 finer than speeds) */
-#define MOVE(p, v)	((p).x += (i32)(v).x << 4, (p).y += (i32)(v).y << 4)
+/* a step's worth of a speed, as a pos */
+#define STEP(v)	((i32)(v) << 16 >> 4)
+#define MOVE(p, v)	((p).x += STEP((v).x), (p).y += STEP((v).y))
 
 static void move_skater(struct skater *s)
 {
@@ -276,8 +277,8 @@ static void move_skater(struct skater *s)
 	dx = PX(s->p) - FX(R_CX);
 	dy = PY(s->p) - line;
 	if ((s->side == YOU ? dy > 0 : dy < 0) && ABS(dx) < m && ABS(dy) < m && norm(dx, dy, &n) < m) {
-		s->p.x = POS(R_CX) + (MUL(n.x, m) >> 6);
-		s->p.y = ((i32)line << 8) + (MUL(n.y, m) >> 6);
+		s->p.x = POS(R_CX) + (MUL(n.x, m) << 2);
+		s->p.y = ((i32)line << 16) + (MUL(n.y, m) << 2);
 		vn = DOT(s->v.x, s->v.y, n);
 		if (vn < 0)
 			rebound(&s->v, &n, vn, 0);
@@ -298,10 +299,10 @@ static void collide(struct skater *a, struct skater *b)
 	if (!d)
 		n.y = -ONE;
 	o = (2 * BODY - d) >> 1;
-	a->p.x -= (o * n.x) >> 6;
-	a->p.y -= (o * n.y) >> 6;
-	b->p.x += (o * n.x) >> 6;
-	b->p.y += (o * n.y) >> 6;
+	a->p.x -= (o * n.x) << 2;
+	a->p.y -= (o * n.y) << 2;
+	b->p.x += (o * n.x) << 2;
+	b->p.y += (o * n.y) << 2;
 	rel = DOT(b->v.x - a->v.x, b->v.y - a->v.y, n);
 	if (rel < 0) {
 		i32 k = (-(i32)rel * 3) >> 2;
@@ -340,8 +341,8 @@ static int path_blocked(i16 *x, i16 *y)
 		pos p;
 		vec v;
 
-		p.x = (i32)qx << 8;
-		p.y = (i32)qy << 8;
+		p.x = (i32)qx << 16;
+		p.y = (i32)qy << 16;
 		v.x = v.y = 0;
 		hit_posts(top, &p, &v, PUCKR);
 		hit_net(top, &p, &v, PUCKR, 1, 0);
@@ -363,8 +364,8 @@ static void puck_to_front(int i, const vec *n)
 	i16 y = PY(G.sk[i].p) + (MUL(n->y, REACH + PUCKR) >> 14);
 
 	if (board_distance(x, y) < -PUCKR && !path_blocked(&x, &y)) {
-		G.pk.x = (i32)x << 8;
-		G.pk.y = (i32)y << 8;
+		G.pk.x = (i32)x << 16;
+		G.pk.y = (i32)y << 16;
 	}
 }
 
@@ -448,8 +449,8 @@ static void hit_puck(int i)
 	x = PX(s->p) + (MUL(n.x, m) >> 14);
 	y = PY(s->p) + (MUL(n.y, m) >> 14);
 	path_blocked(&x, &y);
-	G.pk.x = (i32)x << 8;
-	G.pk.y = (i32)y << 8;
+	G.pk.x = (i32)x << 16;
+	G.pk.y = (i32)y << 16;
 	rel = DOT(G.pv.x - s->v.x, G.pv.y - s->v.y, n);
 	if (rel >= 0)
 		return;
@@ -531,7 +532,7 @@ static void stop_shot(int k, const vec *n, i16 rel)
 		i16 kick = (i32)speed * rnd_in(&G.seed, 77, 115) >> 8;
 
 		kick = CLAMP(kick, VEL(26), VEL(48));
-		G.pk.y = g->p.y + out * ((i32)(PAD + FX(.2)) << 8);
+		G.pk.y = g->p.y + out * ((i32)(PAD + FX(.2)) << 16);
 		G.pv.x = MUL(isin(a), kick) >> 14;
 		G.pv.y = out * (MUL(icos(a), kick) >> 14);
 		G.rebound_age = 0;
@@ -575,8 +576,8 @@ static void goalie_block(int k)
 			if (!q.x)
 				n.x = 0, n.y = ONE * out;
 		}
-		G.pk.x = g->p.x + ((i32)pads[j] << 8) + (MUL(n.x, PAD) >> 6);
-		G.pk.y = g->p.y + (MUL(n.y, PAD) >> 6);
+		G.pk.x = g->p.x + ((i32)pads[j] << 16) + (MUL(n.x, PAD) << 2);
+		G.pk.y = g->p.y + (MUL(n.y, PAD) << 2);
 		if (G.charge)
 			G.blocked = 1;
 		rel = DOT(G.pv.x - g->v.x, G.pv.y - g->v.y, n);
@@ -885,8 +886,8 @@ static void cradle(void)
 		return;
 	if (norm(PX(G.pk) - PX(s->p), PY(G.pk) - PY(s->p), &n) <= FX(.5))
 		n.x = 0, n.y = -ONE;
-	G.pk.x = s->p.x + (MUL(n.x, REACH + PUCKR - FX(.5)) >> 6);
-	G.pk.y = s->p.y + (MUL(n.y, REACH + PUCKR - FX(.5)) >> 6);
+	G.pk.x = s->p.x + (MUL(n.x, REACH + PUCKR - FX(.5)) << 2);
+	G.pk.y = s->p.y + (MUL(n.y, REACH + PUCKR - FX(.5)) << 2);
 	G.pv = s->v;
 	hit_boards(&G.pk, &G.pv, PUCKR, 0);
 	G.cradled = 1;
@@ -980,8 +981,8 @@ static void settle_draw(int you)
 	G.draws_won += you;
 	if (G.poke_wait < 60)
 		G.poke_wait = 60;
-	G.pk.x = (i32)G.dot.x << 8;
-	G.pk.y = (i32)(G.dot.y + back * FX(2)) << 8;
+	G.pk.x = (i32)G.dot.x << 16;
+	G.pk.y = (i32)(G.dot.y + back * FX(2)) << 16;
 	G.pv.x = MUL(isin(a), VEL(40)) >> 14;
 	G.pv.y = back * (MUL(icos(a), VEL(40)) >> 14);
 	G.touch = G.control = you ? YOU : CPU;
@@ -1049,14 +1050,14 @@ static void line_up(void)
 		i16 ty = G.dot.y + (s->side == YOU ? FX(10) : -FX(10));
 
 		/* (a tenth of the way there each step) */
-		s->p.x += MUL(G.dot.x - PX(s->p), 26);
-		s->p.y += MUL(ty - PY(s->p), 26);
+		s->p.x += MUL(G.dot.x - PX(s->p), 26) << 8;
+		s->p.y += MUL(ty - PY(s->p), 26) << 8;
 		s->v.x = s->v.y = 0;
 		s->t.x = PX(s->p);
 		s->t.y = PY(s->p);
 	}
-	G.pk.x = (i32)G.dot.x << 8;
-	G.pk.y = (i32)G.dot.y << 8;
+	G.pk.x = (i32)G.dot.x << 16;
+	G.pk.y = (i32)G.dot.y << 16;
 	G.pv.x = G.pv.y = 0;
 	G.pass_to = G.held_by = G.shot_by = -1;
 	G.rebound_age = 32000;
@@ -1095,6 +1096,7 @@ static void scored(int side)
 	cancel_charge();
 	G.phase = PH_GOAL;
 	G.left = SECS(2.8);
+	G.events_goal = side;
 	G.events |= side == YOU ? EV_GOAL_YOU : EV_GOAL_CPU;
 }
 
@@ -1105,8 +1107,8 @@ static void move_puck(void)
 	i16 hit, x, y;
 
 	while (n--) {
-		G.pk.x += ((i32)G.pv.x << 4) >> half;
-		G.pk.y += ((i32)G.pv.y << 4) >> half;
+		G.pk.x += STEP(G.pv.x) >> half;
+		G.pk.y += STEP(G.pv.y) >> half;
 		/* sticks first; then the boards and nets have the last word */
 		for (i = 0; i < NSKATERS; i++)
 			hit_puck(i);

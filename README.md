@@ -3,10 +3,10 @@
 A black and white version of [Bit Rink](https://bitrinkhockey.com), the retro hockey game, for very old
 computers running [Nugget Linux](https://github.com/ActionRetro/nugget-linux).
 
-**Status: planning. There is no playable game here yet.** The plan is in [PLAN.md](PLAN.md). What exists
-today is a speed test and mockups.
+**Status: being built. There is no disk to download yet.** 1-on-1 works, from the menu to the final horn, on
+a simulated 68000 processor. It has not run on Nugget Linux yet. The plan is in [PLAN.md](PLAN.md).
 
-![Mockups beside the current game](design/mockups/mockups-beside-current-game.png)
+![Four screens of the game so far](design/screens/first-playable.png)
 
 ## What it will be
 
@@ -34,6 +34,12 @@ the same on all of them.
 | Path | What it is |
 | --- | --- |
 | [PLAN.md](PLAN.md) | The plan and design |
+| `src/engine.c`, `src/fixed.c` | The rules, which know nothing of the machine |
+| `src/draw.c`, `src/main.c` | The screens, and the game from the menu to the final horn |
+| `src/plat.h`, `src/plat_mac.c` | What a machine does for the game, and the Mac Plus's part (not run yet) |
+| `tests/` | The rules' tests, and how they compare with Bit Rink's |
+| `tools/sim/` | Runs the game on a simulated 68000 and measures it |
+| `tools/art/` | Makes the players' pictures (`src/art.h`) from Bit Rink's shapes |
 | `design/mockups/` | Mockups of the main menu and a game on a Mac Plus, beside the current game |
 | `design/tools/` | The scripts that made the mockups |
 | `tools/speedtest/` | A tiny rink test that counts 68000 processor cycles per frame |

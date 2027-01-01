@@ -1,0 +1,150 @@
+/* plat_mac.c: the Macintosh Plus, SE and Classic, on Nugget Linux's desktop
+ *
+ * The whole screen, borrowed from the desktop, with the Plus's two pages: one
+ * drawn on while the other shows, changed over at the vertical blank. After
+ * Nugget's own sdk/template/game.c.
+ */
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/ioctl.h>
+#include <linux/fb.h>
+#include <linux/input.h>
+#include "nugapp.h"
+#include "plat.h"
+
+#define MACPLUSFB_PAGE		_IOW('F', 0x90, int)		/* show page 0 or 1 */
+#define MACPLUSFB_VBLS		_IOR('F', 0x91, unsigned long)	/* blanks so far */
+#define MACPLUSFB_ALT		_IOR('F', 0x92, unsigned long)	/* the second page's address */
+#define MACPLUSFB_WAITVBL	_IOW('F', 0x93, unsigned long)	/* sleep till a blank after n */
+#define MACPLUSFB_VBLADDR	_IOR('F', 0x95, unsigned long)	/* the blank counter's address */
+
+static unsigned char *page[2];
+static int back = 1, fbfd = -1, kfd = -1, full;
+static unsigned long flipped;		/* the count when the pages last changed */
+static volatile unsigned long *count;	/* the kernel's blank counter, read in place */
+static unsigned held, tapped;
+
+unsigned long plat_ticks(void)
+{
+	unsigned long v = 0;
+
+	if (count)
+		return *count & 0x7fffffff;
+	ioctl(fbfd, MACPLUSFB_VBLS, &v);	/* (an older kernel) */
+	return v & 0x7fffffff;
+}
+
+int plat_open(void)
+{
+	struct fb_fix_screeninfo fix;
+	unsigned long alt = 0, a = 0;
+
+	if (nug_init() < 0)
+		return 0;
+	nug_about("Bit Rink\nA retro hockey game. Arrows skate, Space shoots, P pauses, Q quits.");
+	/* (a window first: the desktop's "Opening..." box goes then) */
+	if (nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, "Bit Rink") < 0)
+		return 0;
+	fbfd = open("/dev/fb0", O_RDWR);
+	if (fbfd < 0 || ioctl(fbfd, FBIOGET_FSCREENINFO, &fix) ||
+	    ioctl(fbfd, MACPLUSFB_ALT, &alt) || !alt)
+		return 0;		/* (no second page: not one of these Macs) */
+	if (!nug_fullscreen(1))
+		return 0;
+	full = 1;
+	page[0] = (unsigned char *)fix.smem_start;
+	page[1] = (unsigned char *)alt;
+	if (ioctl(fbfd, MACPLUSFB_VBLADDR, &a) == 0 && a)
+		count = (volatile unsigned long *)a;
+	flipped = plat_ticks() - 1;
+	kfd = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
+	if (kfd < 0) {			/* (no keys, no way out: give it all back) */
+		plat_close();
+		return 0;
+	}
+	ioctl(kfd, EVIOCGRAB, 1);	/* (the keys ours, not the desktop's) */
+	return 1;
+}
+
+void plat_close(void)
+{
+	if (kfd >= 0)
+		ioctl(kfd, EVIOCGRAB, 0);
+	if (full) {
+		if (back == 0)		/* (the desktop's page is the first) */
+			plat_flip();
+		nug_fullscreen(0);
+	}
+	full = 0;
+}
+
+unsigned char *plat_page(int i) { return page[i]; }
+int plat_back(void) { return back; }
+
+void plat_flip(void)
+{
+	flipped = ioctl(fbfd, MACPLUSFB_PAGE, back) & 0x7fffffff;
+	back ^= 1;
+}
+
+void plat_wait(void)
+{
+	if (!count)
+		ioctl(fbfd, MACPLUSFB_WAITVBL, flipped);
+	else
+		while (plat_ticks() == flipped)
+			;
+}
+
+static unsigned key(int code)
+{
+	switch (code) {
+	case KEY_UP: case KEY_W:	return K_UP;
+	case KEY_DOWN: case KEY_S:	return K_DOWN;
+	case KEY_LEFT: case KEY_A:	return K_LEFT;
+	case KEY_RIGHT: case KEY_D:	return K_RIGHT;
+	case KEY_SPACE:			return K_SHOOT;
+	case KEY_P:			return K_PAUSE;
+	case KEY_Q: case KEY_ESC:	return K_QUIT;
+	case KEY_ENTER: case KEY_KPENTER: return K_OK;
+	}
+	return 0;
+}
+
+unsigned plat_keys(void)
+{
+	struct input_event ev[16];
+	unsigned now;
+	int n, i;
+
+	while ((n = read(kfd, ev, sizeof ev)) > 0)
+		for (i = 0; i < n / (int)sizeof ev[0]; i++)
+			if (ev[i].type == EV_KEY) {
+				unsigned k = key(ev[i].code);
+
+				if (ev[i].value)
+					held |= k, tapped |= k;
+				else
+					held &= ~k;
+			}
+	now = held | tapped;
+	tapped = 0;
+	return now;
+}
+
+int plat_closed(void)
+{
+	static int look, closed;
+	struct nug_event e;
+
+	if (!(++look & 7))
+		while (nug_event(&e, 0) > 0)
+			if (e.type == NUG_CLOSED)
+				closed = 1;
+	return closed;
+}
+
+void plat_beep(int hz, int ms) { nug_tone(hz, ms); }
+void *plat_mem(unsigned long n) { return malloc(n); }

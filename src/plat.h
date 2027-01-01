@@ -1,0 +1,26 @@
+/* plat.h: what each machine does for the game (plat_mac.c; plat_lisa.c later) */
+#ifndef PLAT_H
+#define PLAT_H
+
+#define SW	512		/* the screen: a bit a pixel, 1 black */
+#define SH	342
+#define STRIDE	64
+
+enum {	/* keys, held down */
+	K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8, K_SHOOT = 16,
+	K_PAUSE = 32, K_QUIT = 64, K_OK = 128
+};
+
+int plat_open(void);			/* 0 if the screen can't be had */
+void plat_close(void);
+unsigned char *plat_page(int i);	/* the two pages */
+int plat_back(void);			/* the one that isn't shown: 0 or 1 */
+void plat_flip(void);			/* show it from the next blank */
+void plat_wait(void);			/* till the page not shown is free to draw on */
+unsigned long plat_ticks(void);		/* blanks so far, 60 a second */
+unsigned plat_keys(void);		/* what's held; a tap between reads counts */
+int plat_closed(void);			/* the desktop wants us gone */
+void plat_beep(int hz, int ms);
+void *plat_mem(unsigned long n);
+
+#endif

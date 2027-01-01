@@ -70,6 +70,7 @@ struct game {
 	u8 goals[2], shots[2], saves[2], draws, draws_won;
 	u32 now;		/* steps since the start */
 	u16 events;		/* in the last step */
+	u8 events_goal;		/* whose the latest goal was */
 	i8 winner;		/* when over: YOU, CPU, or -1 for a tie */
 	u32 seed;
 	vec dot;		/* the faceoff dot, fx */
