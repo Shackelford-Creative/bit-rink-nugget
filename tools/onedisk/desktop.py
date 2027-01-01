@@ -22,6 +22,7 @@ CHANGES = [
 
 
 def main():
+    """makes every change, each in the one place it belongs"""
     with open(sys.argv[1]) as f:
         s = f.read()
     for old, new in CHANGES:

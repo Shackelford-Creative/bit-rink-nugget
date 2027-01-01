@@ -14,6 +14,7 @@ static int lines;
 /* from the nth look on, these keys; the last line quits if the test doesn't */
 static void hold(int at, unsigned k) { script[lines].at = at, script[lines++].keys = k; }
 
+/* (each_frame: what is held at this look) */
 static void play_script(void)
 {
 	int i;
@@ -26,6 +27,7 @@ static void play_script(void)
 		closed = 1;
 }
 
+/* a clean start for a test */
 static void begin(void)
 {
 	lines = looks = opens = closes = beeps = flips = closed = 0;
@@ -48,6 +50,7 @@ static int press(const unsigned *k, int n, unsigned last)
 
 #define PRESS(...)	press((const unsigned[]){ __VA_ARGS__ }, sizeof (const unsigned[]){ __VA_ARGS__ } / sizeof(unsigned), K_SHOOT)
 
+/* the arrows, and what each pick starts */
 static void the_menu(void)
 {
 	int i;
@@ -130,6 +133,7 @@ static void kept(void)
 	nsaved = 0, memset(record, 0, sizeof record);
 }
 
+/* the whole program, from opening to closing */
 static void whole(void)
 {
 	group = "start to end";
@@ -148,6 +152,7 @@ static i16 clock_was;
 static u32 now_was;
 static int phase_was;
 
+/* (each_frame: how far the game got while paused) */
 static void pause_watch(void)
 {
 	play_script();
@@ -157,6 +162,7 @@ static void pause_watch(void)
 		clock_was = (i16)(G.now - now_was);
 }
 
+/* P stops everything, and starts it again */
 static void pausing(void)
 {
 	group = "pause";
@@ -169,6 +175,7 @@ static void pausing(void)
 }
 
 static int blanks_a_frame;
+/* (each_frame: T, and then a key at the results) */
 static void finish_test(void)
 {
 	play_script();
@@ -178,6 +185,7 @@ static void finish_test(void)
 		keys = looks & 64 ? K_QUIT : 0;
 }
 
+/* it measures what it should, and plays the same game each time */
 static void the_speed_test(void)
 {
 	int a, b;
@@ -206,6 +214,7 @@ static void the_speed_test(void)
 	CHECK(inside(), "the results fit");
 }
 
+/* the game goes as fast whatever the picture rate */
 static void speed(void)
 {
 	static const int each[] = { 1, 2, 3, 6, 60 };
@@ -232,6 +241,7 @@ static void speed(void)
 static double went;
 static pos from;
 
+/* (each_frame: you, alone on the ice, and how far you went) */
 static void push_watch(void)
 {
 	play_script();
@@ -248,6 +258,7 @@ static void push_watch(void)
 		went = (G.sk[0].p.y - from.y) / 16777216.;
 }
 
+/* up is toward their net on the screen, whichever end that is */
 static void other_way_up(void)
 {
 	group = "ends";
@@ -263,6 +274,7 @@ static void other_way_up(void)
 /* in 2-on-2: X passes and, without the puck, calls for it, as C does */
 static int passes, calls, give;
 
+/* (each_frame: you with the puck, or without, and what was called) */
 static void pass_watch(void)
 {
 	play_script();
@@ -279,6 +291,7 @@ static void pass_watch(void)
 	calls += G.call > 0;
 }
 
+/* X passes and C calls, in either order */
 static void passing(void)
 {
 	static const unsigned press[2] = { K_PASS, K_CALL };
@@ -298,6 +311,7 @@ static void passing(void)
 
 /* nobody at the keys: it must still get to the end, and wait there */
 static unsigned at_end;
+/* (each_frame: still tapping as the game ends, and then a key) */
 static void tap_at_end(void)
 {
 	static int since;
@@ -313,6 +327,7 @@ static void tap_at_end(void)
 		closed = 1;
 }
 
+/* whole games with no one at the keys: an end, a record, sounds */
 static void a_game(void)
 {
 	int side;

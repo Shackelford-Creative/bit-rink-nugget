@@ -21,7 +21,7 @@
 
 #define RX	130		/* the rink on the screen: 3 pixels to a rink unit */
 #define RY	15
-#define RW	252
+#define RW	252		/* (84 units by 104) */
 #define RH	312
 
 /* the pictures: not in the program, but read with it (plat_art; mkart.py has
@@ -60,12 +60,13 @@ static int art_open(void)
 	return crests + TEAMS * CREST <= a + n;
 }
 
-u8 *bg;
+u8 *bg;				/* the screen without anything that moves (paint.h) */
 static u8 *sign;		/* the message over the ice, ready to copy */
 #define SIGN_H	62
 
 /* ---- plain drawing, for what's drawn once ---- */
 
+/* one pixel, if it is on the screen */
 static void dot(u8 *p, int x, int y, int v)
 {
 	u8 b = 0x80 >> (x & 7);
@@ -93,7 +94,7 @@ static void fill(u8 *q, i16 n, u8 ink)
 		*q++ = ink;
 }
 
-/* x0..x1-1, y0..y1-1; v: 0 white, 1 black, 2 a dot pattern */
+/* (paint.h says what these draw.) x0..x1-1, y0..y1-1; v: 0 white, 1 black, 2 a dot pattern */
 void rect(u8 *p, int x0, int y0, int x1, int y1, int v)
 {
 	int y, b0 = x0 >> 3, b1 = (x1 - 1) >> 3;
@@ -112,6 +113,7 @@ void rect(u8 *p, int x0, int y0, int x1, int y1, int v)
 	}
 }
 
+/* a box of in with a line one pixel wide around it, of edge */
 void frame(u8 *p, int x0, int y0, int x1, int y1, int in, int edge)
 {
 	rect(p, x0, y0, x1, y1, edge);
@@ -145,6 +147,7 @@ void text(u8 *p, int x, int y, const char *s, int size, int v)
 	}
 }
 
+/* how wide text makes that, in pixels */
 static int width(const char *s, int size)
 {
 	int n = 0;
@@ -154,6 +157,7 @@ static int width(const char *s, int size)
 	return n - size;
 }
 
+/* text, its middle at cx */
 void centered(u8 *p, int cx, int y, const char *s, int size, int v)
 {
 	text(p, cx - (width(s, size) >> 1), y, s, size, v);
@@ -184,6 +188,7 @@ static void lamp(u8 *p, int x, int y, char ch)
 	}
 }
 
+/* a few numerals, their middle at cx */
 static void lamps(u8 *p, int cx, int y, const char *s)
 {
 	int x = cx - (width(s, 4) >> 1);
@@ -252,6 +257,8 @@ void crest(u8 *p, int x, int y, int team, int size, int mark)
 
 /* ---- the rink ---- */
 
+/* the stands: black, with a white dot two pixels square for about one seat in six. Always the same
+ * ones, as the dice start from the same number */
 void crowd(u8 *p)
 {
 	i16 x, y;
@@ -296,6 +303,7 @@ static void boards(int mx, int my, int r, int v)
 	}
 }
 
+/* a net: mesh, two posts and the bar at the back */
 static void net(int top)
 {
 	int x0 = RX + NET_L * 3, x1 = RX + NET_R * 3, x, y;
@@ -312,6 +320,7 @@ static void net(int top)
 	rect(bg, x0, y, x1, y + 2, 1);
 }
 
+/* a key and what it does, in the panel on the right */
 static void key(u8 *p, int y, const char *k, const char *does)
 {
 	frame(p, 398, y, 496, y + 26, 1, 0);
@@ -329,6 +338,8 @@ static int turned;			/* the ends are switched */
 static u8 pane_was[PANE_H][PANE_N];	/* what a broken one's gap is drawn over */
 static u8 *pane_at;			/* ... and where, or 0 */
 
+/* the broken pane behind a net, if there is one: what was there goes back first, so it can be called
+ * again at any time */
 void draw_pane(void)
 {
 	static const u8 edge[PANE_H] = { 0, 0, 3, 1, 5, 2, 6, 3, 1, 4, 0, 0 };
@@ -359,6 +370,7 @@ void draw_pane(void)
 	}
 }
 
+/* the whole screen of a game but what moves, into bg */
 void draw_rink(void)
 {
 	static const i8 spot[4][2] = { { 22, 24 }, { 62, 24 }, { 22, 80 }, { 62, 80 } };
@@ -429,22 +441,24 @@ void draw_rink(void)
 /* ---- what moves ---- */
 
 enum { NSPR = NSKATERS + 6 };	/* and two goalies, the puck, a broken stick, and a bubble and the arrow over heads */
+/* the slots pictures are kept ready in: four for skaters (a side's two strides), then these */
 enum { S_GOALIE = 4, S_PUCK = 6, S_ARROW, S_HEY, S_BITS, S_BARE, SLOTS };
 static const u8 pics_for[2][6] = {	/* (in order: you x 2, the CPU x 2, your goalie, theirs) */
 	{ 0, 1, 6, 7, 8, 11 }, { 2, 3, 4, 5, 9, 10 }
 };
 #ifdef SMALL
-#define PLACES	8
+#define PLACES	8		/* how many places each picture is kept ready at */
 #else
 #define PLACES	16
 #endif
 static u8 *ready[SLOTS];		/* the pictures in use, each at all its places */
-static u16 ready_size[SLOTS];
-static i16 ready_words[SLOTS];
-static const struct pic *who[SLOTS];
+static u16 ready_size[SLOTS];		/* the bytes of one place */
+static i16 ready_words[SLOTS];		/* ... and the words across it */
+static const struct pic *who[SLOTS];	/* which picture it is */
 
 /* words across a picture, wherever in its first one it starts */
 static u16 pic_words(const struct pic *p) { return (p->nb * 8 + PLACES - 1 + 15) >> 4; }
+/* bytes for a picture at one place: a mask and a black word for each word across */
 static u16 pic_size(const struct pic *p) { return (u16)p->h * pic_words(p) * 4; }
 
 /* a picture at each of its places. Each row goes two words at a time (one at
@@ -516,6 +530,8 @@ static int ready_open(void)
 	return 1;
 }
 
+/* the pictures for these ends: you skate away from the camera in the odd periods, and toward it in the
+ * even ones */
 void draw_sides(int switched)
 {
 	int i;
@@ -532,7 +548,11 @@ void draw_sides(int switched)
 /* The rows, where most of a frame's time goes: for each width there is, h rows
  * from f to q through a picture at d, or from s to d as they are. The C is the
  * same thing, for other computers; the 68000's own compiler makes a third more
- * work of it. */
+ * work of it.
+ *
+ * ROWS is the loop: a row's moves, then on to the next row, h times. STAMP and
+ * COPY give it its registers. L_ and W_ put a picture's two words, or one, over
+ * what's there (the mask keeps, the black adds); CL_ and CW_ only copy. */
 #ifdef __m68k__
 #define ROWS(h, one, a, b, ...) do { \
 	i16 h_ = (h) - 1, skip_ = STRIDE - 2 * (one); \
@@ -554,6 +574,7 @@ void draw_sides(int switched)
 #define COPY3(h, s, d)	COPY(h, 3, s, d, CL_ CW_)
 #define COPY4(h, s, d)	COPY(h, 4, s, d, CL_ CL_)
 #else
+/* STAMP in C: h rows of n words */
 static void stamp_rows(i16 h, i16 n, const u8 *f, u8 *q, const u8 *d)
 {
 	for (; h; h--, f += STRIDE - 2 * n, q += STRIDE - 2 * n) {
@@ -565,6 +586,7 @@ static void stamp_rows(i16 h, i16 n, const u8 *f, u8 *q, const u8 *d)
 			*(u16 *)q = (*(const u16 *)f & *(const u16 *)d) | *(const u16 *)(d + 2), f += 2, q += 2, d += 4;
 	}
 }
+/* ... and COPY */
 static void copy_rows(i16 h, i16 n, const u16 *s, u16 *d)
 {
 	i16 k;
@@ -666,20 +688,28 @@ static void restore(u8 *page, i16 col, i16 n, i16 y, i16 end)
 
 /* a picture in its place: the 16-pixel columns it's in, and its rows */
 struct at { i16 x, y, end, col, end_col, cols, slot, spare; };	/* (16 bytes: quick to count by) */
+/* what each of the two pages has on it now, so that only what's different is drawn */
 static struct was {
 	struct at at[2][NSPR];	/* the latest, and the ones before */
-	u8 latest;
-	u8 n, goals[2], period, secs, msg, on, pull;	/* (on: who's on the ice) */
-	char clock[4];
-	u16 tries;
-	i16 my, mh;
+	u8 latest;		/* which of those two is the latest */
+	u8 n;			/* how many pictures; 0 for a clean page */
+	u8 goals[2], period, secs;	/* the scoreboard, as it shows it */
+	u8 msg;			/* the message over the ice */
+	u8 on;			/* who's on the ice (see draw_game) */
+	u8 pull;		/* the PULL GOALIE key is there */
+	char clock[4];		/* each of the clock's numerals */
+	u16 tries;		/* 1 + a shootout's tries so far */
+	i16 my, mh;		/* the message's first row, and how many */
 } was[2];
 
 /* ---- messages over the ice ---- */
 
+/* (from M_OUT on, they go in the middle; say has where the rest do) */
 enum { M_NONE, M_PERIOD, M_DRAW, M_GOAL, M_BREAK, M_OVER, M_READY, M_TRIED, M_OUT, M_REPAIR };
+/* (by G.period) */
 static const char *const period_name[] = { "", "1ST PERIOD", "2ND PERIOD", "3RD PERIOD", "OVERTIME", "" };
 
+/* which message the game calls for now */
 static int message(void)
 {
 	switch (G.phase) {
@@ -792,9 +822,11 @@ static APART int which(int msg)
 	return G.period;
 }
 
+/* a message onto page p. It's drawn into sign only when it changes, and copied from there; the draw's
+ * marker and a goal's flashing go on top */
 static APART void say(u8 *p, int msg, struct was *w)
 {
-	static int drawn;
+	static int drawn;	/* (the message that's in sign) */
 	int is = msg << 11 | which(msg);
 	const int cx = SIGN_X + SIGN_W / 2;
 	const u32 *s = (const u32 *)(sign + SIGN_X / 8);
@@ -824,6 +856,7 @@ static APART void say(u8 *p, int msg, struct was *w)
 
 /* ---- the scoreboard ---- */
 
+/* 0 to 99 as text */
 void number(char *s, int n)
 {
 	if (n > 9)
@@ -859,6 +892,7 @@ static APART void tries(u8 *page)
 	}
 }
 
+/* the scoreboard: only what is different from what this page shows */
 static void score(u8 *page, struct was *w)
 {
 	char s[8];
@@ -897,9 +931,11 @@ static void score(u8 *page, struct was *w)
 
 /* ---- a frame ---- */
 
-static u8 stride_of[NSKATERS];
-static pos last_at[NSKATERS];
+static u8 stride_of[NSKATERS];		/* which of its two pictures each skater is on */
+static pos last_at[NSKATERS];		/* ... and where it was when that changed */
 
+/* where a thing at p on the rink goes on the screen: fills in a. lift moves it down by that many
+ * pixels */
 static inline __attribute__((always_inline)) void put(struct at *a, int slot, const pos *p, int lift)
 {
 	const struct pic *c = who[slot];
@@ -921,6 +957,7 @@ static inline __attribute__((always_inline)) void put(struct at *a, int slot, co
 	a->end_col = a->col + a->cols;
 }
 
+/* two pictures share some of the screen (by whole 16-pixel columns) */
 static inline __attribute__((always_inline)) int meet(const struct at *a, const struct at *b)
 {
 	return a->y < b->end && b->y < a->end && a->col < b->end_col && b->col < a->end_col;
@@ -945,6 +982,9 @@ static void leave(u8 *page, const struct at *o, const struct at *a)
 		restore(page, a->col + a->cols, right, y, end);
 }
 
+/* one picture of the game on page pg, in this order: where everything is now; who is in front; what
+ * each leaves behind, put back from bg; everything that moved, drawn; then the message and the
+ * scoreboard. Both pages take turns, so "where it was" means two pictures ago */
 void draw_game(int pg)
 {
 	u8 *page = plat_page(pg);
@@ -1063,6 +1103,7 @@ void draw_game(int pg)
 	}
 }
 
+/* bg onto a page, all of it, and nothing remembered of what was there */
 void draw_page(int pg)
 {
 	struct was *w = &was[pg];
@@ -1078,6 +1119,7 @@ void draw_page(int pg)
 		w->clock[i] = 0;
 }
 
+/* (once, at the start) */
 int draw_open(void)
 {
 	if (!art_open())

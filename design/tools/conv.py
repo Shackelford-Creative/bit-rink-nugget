@@ -1,4 +1,5 @@
-# Turns the current game's own picture (native pixels) into a black and white one at 1.5x.
+"""conv.py: turns the current game's own picture (native pixels) into black, white and dots at 1.5x,
+for the mockups (a record)."""
 from PIL import Image
 import numpy as np
 WHITE,DITH,BLACK,LDITH=0,1,2,3

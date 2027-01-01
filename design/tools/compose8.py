@@ -1,4 +1,4 @@
-# Mac Plus mockups (512 x 342, 1 bit) made from Bit Rink's 8-bit look.
+"""compose8.py: the same mockups from the 8-bit look, which wasn't the one picked (a record)."""
 import sys
 sys.path.insert(0,'/home/user/nugget/mock')
 exec(open('/home/user/nugget/mock/compose.py').read().split('# ================= game screen')[0])

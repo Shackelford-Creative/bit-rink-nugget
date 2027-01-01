@@ -9,6 +9,7 @@ found by matching its code: the 64 KB with the most time above the kernel.
 import bisect, collections, sys
 
 def syms(name, low=0):
+    """[(address, name)] of the functions, from what nm printed"""
     out = []
     for line in open(name):
         p = line.split()

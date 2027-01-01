@@ -31,6 +31,8 @@ OUTLINE = Kit(jersey=(WHITE, WHITE), trim=(BLACK, BLACK), helmet=(WHITE, LDOTS),
 SKIN = (WHITE, WHITE); BOOT = (BLACK, BLACK); STEEL = (BLACK, BLACK); CAGE = (WHITE, LDOTS)
 
 class Canvas:
+    """a picture being drawn: what ink each pixel has. Places are in the standard look's units;
+    mirror turns it left to right"""
     def __init__(s, w, h, mirror):
         s.uw, s.w, s.h, s.mirror = w, math.ceil(w * SX) + 2, math.ceil(h * SY) + 2, mirror
         s.p = [[CLEAR] * s.w for _ in range(s.h)]
@@ -38,6 +40,8 @@ class Canvas:
     def set(s, i, j, c):
         if 0 <= i < s.w and 0 <= j < s.h: s.p[j][i] = c
     def ink(s, c, nx, ny):
+        """a part's plain ink, or its shaded one where it faces away from the light, up and to the
+        left"""
         lit = -.6 * nx - .8 * ny
         return c[1] if lit < -.32 else c[0]
     def each(s, x0, y0, x1, y1):
@@ -47,11 +51,13 @@ class Canvas:
                 u, v = (i - .5) / SX, (j - .5) / SY
                 if x0 <= u <= x1 and y0 <= v <= y1: yield i, j, u, v
     def blob(s, x, y, rx, ry, c, band=None, bc=None):
+        """an ellipse of a part, and where band says so, of another (a stripe)"""
         x = s.X(x)
         for i, j, u, v in s.each(x - rx, y - ry, x + rx, y + ry):
             nx, ny = (u - x) / rx, (v - y) / ry
             if nx * nx + ny * ny <= 1: s.set(i, j, s.ink(bc if band and band(nx, ny) else c, nx, ny))
     def box(s, x0, y0, x1, y1, c, band=None, bc=None):
+        """... and a box with its corners off"""
         a, b = sorted((s.X(x0), s.X(x1))); cx, cy, hw, hh = (a + b) / 2, (y0 + y1) / 2, (b - a) / 2, (y1 - y0) / 2
         for i, j, u, v in s.each(a, y0, b, y1):
             nx, ny = (u - cx) / hw, (v - cy) / hh
@@ -72,6 +78,7 @@ class Canvas:
 DIGITS = {'4': ('#.#', '#.#', '###', '..#', '..#'), '0': ('###', '#.#', '#.#', '#.#', '###')}
 
 def number(c, text, x, y, ink):
+    """a jersey number with its middle at x"""
     left = round(c.X(x) * SX) - (len(text) * 4 - 1) // 2
     for n, ch in enumerate(text):
         for r, row in enumerate(DIGITS[ch]):
@@ -79,6 +86,7 @@ def number(c, text, x, y, ink):
                 if b == '#': c.set(left + n * 4 + k, round(y * SY) + r, ink)
 
 def skater(k, back, frame):
+    """kit k, from behind or in front, in one of two strides; with it, where the feet are"""
     c = Canvas(18, 28, not back)
     def stick():
         c.line(14.9, 13.5, 16.7, 24.8, BLACK)
@@ -107,6 +115,7 @@ def skater(k, back, frame):
     return c, (c.X(9), 25)
 
 def goalie(k, back):
+    """the same for a goalie, who has one pose"""
     c = Canvas(24, 26, not back)
     band = lambda _, n: -.45 < n < -.2 or .35 < n < .55
     for x0 in (4.6, 13.4):
@@ -210,6 +219,7 @@ def crests():
     return [(rows[i + 1:i + 17], rows[i + 18:i + 25]) for i, r in enumerate(rows) if r.startswith('team ')]
 
 def main():
+    """writes the file, and with --preview a grey sheet of all of them"""
     pics = []
     for name, (c, (ax, ay)) in PICS:
         # (trimmed to what's drawn)

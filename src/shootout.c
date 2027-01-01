@@ -12,9 +12,11 @@
 #define GLIDE	60		/* you drift up the ice by yourself, 14 a second (fx a step) */
 
 struct shooting {		/* by level (Difficulty.swift) */
-	i16 track, lunge, react, error, out, angle;	/* their goalie (react: whole steps, rounded up;
-						 * out: 16ths of a unit; angle: 256 = 1) */
-	i16 top, shot, aim;	/* their shooter */
+	/* their goalie: its speed following you, and going for a shot; how often it looks (whole
+	 * steps, rounded up); how far off it is; how far out it stands (16ths of a unit); and how
+	 * much it comes across to cut the angle (256 = all the way) */
+	i16 track, lunge, react, error, out, angle;
+	i16 top, shot, aim;	/* their shooter: its speed, its shot's, and how far off it is */
 	u16 reads, dekes;	/* shoots for the bigger gap; cuts across first */
 	i16 from, to;		/* how deep it goes before it shoots */
 };
@@ -23,10 +25,10 @@ static const struct shooting shooting[3] = {
 	{ VEL(25), VEL(52), 9, FX(1.15), 56, 256, VEL(49), VEL(119), FX(1.35), CH(.85), CH(.6), FX(69), FX(77) },
 	{ VEL(28), VEL(60), 8, FX(1), 56, 256, VEL(52), VEL(125), FX(1), CH(.95), CH(.7), FX(70), FX(79) },
 };
-#define S	(&shooting[G.level])
+#define S	(&shooting[G.level])		/* the one being played */
 
 #define NET	(G.so_you ? CPU : YOU)		/* whose goalie's in */
-#define GOAL	(G.so_you ? FX(LINE_TOP) : FX(LINE_BOT))
+#define GOAL	(G.so_you ? FX(LINE_TOP) : FX(LINE_BOT))	/* that net's line */
 #define OUT	(G.so_you ? 1 : -1)		/* out of that net */
 
 /* the shooter's kept on the ice and out of the crease, and in front of the net */
@@ -65,6 +67,8 @@ static void carry(void)
 	G.pv = s->v;
 }
 
+/* the next try: the shooter back up the ice with the puck, a goalie in the net, and what the CPU means
+ * to do picked now. It begins after wait */
 static void set_up(i16 wait)
 {
 	struct skater *s = &G.sk[0];
@@ -97,6 +101,7 @@ static void set_up(i16 wait)
 	G.left = wait;
 }
 
+/* (a tied game's score stays in G.goals, and the tries are counted in so_goals) */
 void shootout_start(int tiebreak)
 {
 	G.so = 1 + tiebreak;
@@ -113,6 +118,8 @@ void shootout_start(int tiebreak)
 	set_up(SECS(2.2));
 }
 
+/* it's over: in the first five each, once one side can't catch up; after that, when both have shot and
+ * one is ahead */
 static int decided(void)
 {
 	const int you = G.so_goals[YOU], cpu = G.so_goals[CPU], n = G.so_taken[YOU], m = G.so_taken[CPU];
@@ -166,6 +173,7 @@ static void over(int in)
 	G.left = SECS(1.7);
 }
 
+/* a step for the shooter and the goalie, each kept where they belong */
 static void move_all(void)
 {
 	struct skater *s = &G.sk[0];
@@ -245,6 +253,8 @@ static void move_puck(int live)
 		over(0);
 }
 
+/* the CPU's goalie looks again every so often, as in a game: across for a shot, or out to cut the
+ * angle */
 static void think_goalie(void)
 {
 	struct goalie *g = &G.go[CPU];
@@ -293,6 +303,8 @@ i16 shootout_gap(void)
 	return ((r > lo ? r : lo) + hi) >> 1;
 }
 
+/* the CPU's shooter: down its lane, maybe across to another, and a shot from as deep as it picked (or
+ * after six seconds) */
 static void think_shooter(void)
 {
 	struct skater *s = &G.sk[0];
@@ -350,6 +362,7 @@ static void controls(const struct input *in)
 /* the test player: where it steers, and its shot */
 const struct so_test *shootout_test;
 
+/* the test player's turn, in place of controls */
 static void test_controls(void)
 {
 	vec t = shootout_test->to;
@@ -368,6 +381,7 @@ static void test_controls(void)
 }
 #endif
 
+/* one 60th of a second: getting ready, the try, or how it went */
 void shootout_step(const struct input *in)
 {
 	switch (G.phase) {

@@ -13,19 +13,24 @@
 #include <string.h>
 #include "m68k.h"
 
-static unsigned char mem[1 << 20];
-static unsigned long long done, flips, wait_from, waited, last_flip, worst, from;
-static unsigned shown, beeps, overlong;
+static unsigned char mem[1 << 20];	/* the program at 1000 (hex), its stack below 40000, two pages, the rest */
+static unsigned long long done;		/* cycles so far, but for the slice that's running */
+static unsigned long long flips;	/* pictures shown */
+static unsigned long long wait_from, waited;	/* since when it's been waiting for a blank, and for how long */
+static unsigned long long last_flip;	/* when the latest picture was shown */
+static unsigned long long worst, from;	/* the most work in one picture; when the measuring began */
+static unsigned shown, beeps, overlong;	/* the page that shows; sounds; pictures over a 30th of a second */
 static double hz = 7833600;
-static int level, every = 60, over;
+static int level, every = 60, over;	/* the level to play; save each so manyth picture; the game's done */
 static unsigned start, cost[8];	/* when the menu came up; frames by 60ths taken */
 static unsigned *prof;			/* PROF=file: where the time goes, by address */
 static const char *dir;
 
+/* cycles so far, and the blanks that makes */
 static unsigned long long now(void) { return done + m68k_cycles_run(); }
 static unsigned ticks(void) { return now() / (hz / 60.15); }
 /* a 68000 stops on a word at an odd address, or code gone astray: say where */
-static size_t code;
+static size_t code;		/* where the program's code ends: nothing should write below */
 static void stop(const char *why, unsigned a)
 {
 	unsigned sp = m68k_get_reg(0, M68K_REG_A7), i;
@@ -38,6 +43,7 @@ static void stop(const char *why, unsigned a)
 	puts("");
 	exit(1);
 }
+/* a byte of memory */
 static unsigned rd8(unsigned a) { a &= 0xFFFFFF; return a < sizeof mem ? mem[a] : 0; }
 
 /* to the level on the menu, space; then skating about, tapping and shooting */
@@ -64,6 +70,7 @@ static unsigned keys(void)
 	return k;
 }
 
+/* what the 68000 reads and writes: Musashi calls these. Memory, and plat_sim.c's few addresses */
 unsigned m68k_read_memory_8(unsigned a) { return rd8(a); }
 unsigned m68k_read_memory_16(unsigned a) { if (a & 1) { stop("odd word read", a); } return rd8(a) << 8 | rd8(a + 1); }
 unsigned m68k_read_memory_32(unsigned a)
@@ -77,6 +84,7 @@ unsigned m68k_read_disassembler_16(unsigned a) { return rd8(a) << 8 | rd8(a + 1)
 unsigned m68k_read_disassembler_32(unsigned a) { return m68k_read_disassembler_16(a) << 16 | m68k_read_disassembler_16(a + 2); }
 void m68k_write_memory_8(unsigned a, unsigned v) { a &= 0xFFFFFF; if (a < code) { stop("write on the program", a); } if (a < sizeof mem) mem[a] = v; else { stop("write off the end", a); } }
 void m68k_write_memory_16(unsigned a, unsigned v) { if (a & 1) { stop("odd word write", a); } m68k_write_memory_8(a, v >> 8 & 255); m68k_write_memory_8(a + 1, v & 255); }
+/* the page that shows, as a file */
 static void picture(void)
 {
 	char n[300];
@@ -92,7 +100,7 @@ void m68k_write_memory_32(unsigned a, unsigned v)
 {
 	a &= 0xFFFFFF;
 	switch (a) {
-	case 0xF00004:
+	case 0xF00004:		/* a new picture: how long the one before took, once play has settled */
 		shown = v;
 		if (!start) start = ticks();
 		if (ticks() - start > 400) {

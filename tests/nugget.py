@@ -52,6 +52,8 @@ def play(t, end):
 
 
 def run(image, disk, lines, secs, out, hard=None):
+    """a Mac of its own, doing the script's lines for secs seconds; its screens and what it said go
+    to out"""
     os.makedirs(out, exist_ok=True)
     script = os.path.join(out, 'script.txt')
     with open(script, 'w') as f:
@@ -75,6 +77,7 @@ def shows(out, secs):
 
 
 def white(out, secs, x0, y0, x1, y1):
+    """nothing black in that part of the screen, at that second"""
     with open(os.path.join(out, f'f{round(secs * 60.15 / 60) * 60:06d}.pbm'), 'rb') as f:
         bits = f.read()[-64 * 342:]
     return not any(bits[y * 64 + x // 8] >> (7 - x % 8) & 1 for y in range(y0, y1) for x in range(x0, x1))
@@ -89,12 +92,14 @@ bad = 0
 
 
 def check(ok, what):
+    """a line for each thing that should be so; bad counts those that are not"""
     global bad
     print('ok  ' if ok else 'FAIL', what, flush=True)
     bad += not ok
 
 
 def main():
+    """five games at once for their speed, then quitting, and then the install and a whole shootout"""
     image, disk = sys.argv[1:3]
     top = sys.argv[3] if len(sys.argv) > 3 else tempfile.mkdtemp()
     games = []

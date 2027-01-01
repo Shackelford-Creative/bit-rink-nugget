@@ -3,6 +3,7 @@
 """mktables.py: writes src/tables.h, the lookup tables of fixed.c and engine.c."""
 import math, os
 def arr(name, t, vals):
+    """the numbers as an array of C, twelve a line"""
     out = 'static const %s %s[%d] = {\n' % (t, name, len(vals))
     for i in range(0, len(vals), 12):
         out += '\t' + ' '.join('%d,' % v for v in vals[i:i + 12]) + '\n'

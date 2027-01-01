@@ -18,11 +18,13 @@ START = 96
 
 
 def entry(first, size, name, kind):
+    """one 512-byte entry of the partition map"""
     e = struct.pack('>2sHIII32s32sIII', b'PM', 0, 2, first, size, name, kind, 0, size, 0x37)
     return e.ljust(512, b'\0')
 
 
 def make(image, out):
+    """the disk, with the system from image on it"""
     vol = machfs.Volume()
     vol.name = 'Nugget HD'
     f = machfs.File()
@@ -47,6 +49,7 @@ def volume(data):
 
 
 def files(hda):
+    """what's on such a disk: as volume has it"""
     with open(hda, 'rb') as g:
         return volume(g.read()[START * 512:])
 

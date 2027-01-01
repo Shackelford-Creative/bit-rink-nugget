@@ -6,17 +6,21 @@
 #include "../src/game.h"
 
 #define PAGE	(STRIDE * SH)
-#define GUARD	256
-#define MARK	0xA5
+#define GUARD	256		/* bytes before and after everything, */
+#define MARK	0xA5		/* ... full of this */
 
 static unsigned char paper[2][GUARD + PAGE + GUARD] __attribute__((aligned(8)));
+/* what plat_mem gave out */
 static struct { unsigned char *p; unsigned long n; } blocks[80];
-static int nblocks, shown, flips, opens, closes, beeps, no_memory;
-static unsigned long ticks, flipped_at, frame_ticks = 2;
-static unsigned keys;
-static int closed;
+static int nblocks, shown, flips, opens, closes, beeps;	/* (how often each was called) */
+static int no_memory;		/* the test wants plat_mem to fail */
+static unsigned long ticks, flipped_at;	/* the clock, and when the page last changed */
+static unsigned long frame_ticks = 2;	/* how many blanks each wait takes */
+static unsigned keys;		/* what's held, K_ bits */
+static int closed;		/* the desktop wants the game gone */
 static void (*each_frame)(void);	/* called before the keys are read */
 
+/* (src/plat.h says what each is for) */
 int plat_open(const char *self) { (void)self; opens++; return 1; }
 
 /* the pictures, as they are in art/ (the tests run from the repository's top);
@@ -46,6 +50,7 @@ unsigned plat_keys(void) { if (each_frame) each_frame(); return keys; }
 int plat_closed(void) { return closed; }
 void plat_beep(int hz, int ms) { beeps++; (void)hz; (void)ms; }
 
+/* what the game keeps from one time to the next */
 static unsigned char saved[64];
 static int nsaved, saves;
 void plat_save(const void *from, int n) { memcpy(saved, from, nsaved = n); saves++; }
@@ -63,6 +68,7 @@ void *plat_mem(unsigned long n)
 	return p + GUARD;
 }
 
+/* a guard is as it was */
 static int marked(const unsigned char *p)
 {
 	int i;
@@ -73,6 +79,7 @@ static int marked(const unsigned char *p)
 	return 1;
 }
 
+/* (before the first drawing) */
 static void guard_pages(void)
 {
 	int i;
@@ -95,6 +102,7 @@ static int inside(void)
 	return ok;
 }
 
+/* the pixel at (x, y) is black */
 static int black(int page, int x, int y) { return plat_page(page)[y * STRIDE + x / 8] >> (7 - x % 8) & 1; }
 
 /* the black pixels in a part of a page */

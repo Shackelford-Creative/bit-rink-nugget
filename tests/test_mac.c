@@ -31,10 +31,11 @@ static int fake_close(int fd);
 #include <stdarg.h>
 
 static unsigned char screens[2][STRIDE * SH];
-static unsigned long blanks;
-static int page_shown, grabbed, lent, windows, notes, old_kernel, not_a_plus, busy, no_keyboard;
-static struct input_event queue[64];
-static int queued, events[8], nevents;
+static unsigned long blanks;			/* the kernel's count of them */
+static int page_shown, grabbed, lent, windows, notes;	/* what the game has done or holds */
+static int old_kernel, not_a_plus, busy, no_keyboard;	/* what the test wants to go wrong */
+static struct input_event queue[64];		/* key events waiting, */
+static int queued, events[8], nevents;		/* ... and the desktop's */
 
 int nug_init(void) { return 0; }
 void nug_about(const char *t) { (void)t; }
@@ -69,6 +70,7 @@ static long fake_write(int fd, const void *from, unsigned long n)
 	return n;
 }
 
+/* the desktop's disk work: copying each way, the folder, and writing it all out */
 int nug_disk(const char *req, void (*k)(const char *, void *), void *ctx)
 {
 	(void)k, (void)ctx;
@@ -94,6 +96,7 @@ int nug_disk(const char *req, void (*k)(const char *, void *), void *ctx)
 	return 0;
 }
 
+/* the screen is 10, the keyboard 11, the program itself 12 and the file in memory 13 */
 static int fake_open(const char *name, int flags, ...)
 {
 	if (!strcmp(name, "/tmp/.bitrink")) {
@@ -110,6 +113,7 @@ static int fake_open(const char *name, int flags, ...)
 	return !strcmp(name, "/dev/input/event0") && !no_keyboard ? 11 : -1;
 }
 
+/* ... and each gives what the test put there */
 static long fake_read(int fd, void *to, unsigned long n)
 {
 	int k = n / sizeof queue[0];
@@ -135,6 +139,7 @@ static long fake_read(int fd, void *to, unsigned long n)
 	return k * sizeof queue[0];
 }
 
+/* what the game asks of the screen and the keyboard, and each way that can be refused */
 static int fake_ioctl(int fd, unsigned long what, ...)
 {
 	va_list a;
@@ -172,6 +177,7 @@ static int fake_ioctl(int fd, unsigned long what, ...)
 	return 0;
 }
 
+/* an event for the game to find */
 static void key_goes(int code, int down)
 {
 	memset(&queue[queued], 0, sizeof queue[0]);
@@ -189,6 +195,7 @@ static void again(void)
 	old_kernel = not_a_plus = busy = no_keyboard = 0;
 }
 
+/* it opens, flips, waits and gives everything back */
 static void screen(void)
 {
 	group = "screen";
@@ -205,6 +212,7 @@ static void screen(void)
 	CHECK(!lent && !grabbed, "gives the screen and the keys back");
 }
 
+/* the pictures at the end of the program's file, whole or spoiled */
 static void pictures(void)
 {
 	unsigned long n;
@@ -227,6 +235,7 @@ static void pictures(void)
 	CHECK(!plat_open(0) && !plat_open("nothing"), "no file");
 }
 
+/* the record, to the disk and back, and with a locked disk */
 static void keeping(void)
 {
 	unsigned char b[33], got[33];
@@ -251,6 +260,7 @@ static void keeping(void)
 	plat_close();
 }
 
+/* the kernel's count going past its end */
 static void wraps(void)
 {
 	group = "the count of blanks";
@@ -265,6 +275,7 @@ static void wraps(void)
 	plat_close();
 }
 
+/* what's missing or busy: the game doesn't start, and keeps nothing it took */
 static void refusals(void)
 {
 	group = "refusals";
@@ -283,6 +294,7 @@ static void refusals(void)
 	plat_close();
 }
 
+/* each key does its one thing */
 static void the_keys(void)
 {
 	static const struct { int code; unsigned k; } all[] = {
@@ -319,6 +331,7 @@ static void the_keys(void)
 	plat_close();
 }
 
+/* the desktop's word that it's over */
 static void closing(void)
 {
 	int i, n = 0;

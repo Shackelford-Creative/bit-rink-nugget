@@ -7,15 +7,15 @@
 #define PX(p)	((i16)((p).x >> 16))	/* a pos's x and y as fx */
 #define PY(p)	((i16)((p).y >> 16))
 
-#define BODY	FX(3.5)
-#define PUCKR	FX(1.5)
-#define CREASE	FX(6)
-#define PUCKMAX	VEL(135)
+#define BODY	FX(3.5)		/* a skater is a circle this big (radius) */
+#define PUCKR	FX(1.5)		/* ... and the puck */
+#define CREASE	FX(6)		/* the half circle in front of a net: the other side keeps out */
+#define PUCKMAX	VEL(135)	/* as fast as a puck goes */
 
 /* a chance, for rnd() < CH(x) */
 #define CH(x)	((u16)((x) * 65535))
 
-/* a step's worth of a speed, as a pos */
+/* a step's worth of a speed, as a pos; and moving by it */
 #define STEP(v)	((i32)(v) << 16 >> 4)
 #define MOVE(p, v)	((p).x += STEP((v).x), (p).y += STEP((v).y))
 
@@ -45,6 +45,7 @@ static FORCE void steer(const pos *p, vec *v, const vec *t, i16 top, i16 acc, i1
 
 /* a shootout begins: of its own, or to settle a tied game */
 void shootout_start(int tiebreak);
+/* ... and its steps, in place of the game's */
 void shootout_step(const struct input *in);
 
 #endif

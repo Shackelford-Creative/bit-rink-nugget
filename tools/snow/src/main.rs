@@ -45,6 +45,7 @@ fn rom() -> Vec<u8> {
     r
 }
 
+/// A key's number on a Mac, by the name or letter the script has
 fn key_code(name: &str) -> Option<u8> {
     const LETTERS: &[u8] = b"asdfhgzxcv\x01bqweryt123465=97-80]ou[ip\nlj'k;\\,/nm.\t `";
     Some(match name {
@@ -65,6 +66,7 @@ fn key_code(name: &str) -> Option<u8> {
     })
 }
 
+/// One thing to do. Key: its number, and whether it goes up
 enum Do {
     Key(u8, bool),
     Move(u16, u16),
@@ -106,6 +108,7 @@ fn script(name: &str) -> Result<BTreeMap<(u64, usize), Do>> {
     Ok(all)
 }
 
+/// The frame rate since a mark, as tools/plus prints it
 fn tell(name: &str, lasted: &[u32; 7], secs: f64) {
     let n: u32 = lasted.iter().sum();
     eprint!("{name}: {:.1} frames a second; up for 1, 2, 3, 4, 5 and more blanks:", f64::from(n) / secs);
@@ -113,6 +116,8 @@ fn tell(name: &str, lasted: &[u32; 7], secs: f64) {
     eprintln!();
 }
 
+/// Sets the Mac up, starts Nugget in it, and then goes from one interrupt to the next: keys and the
+/// mouse as the script says, and each picture looked at as it's shown
 fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {

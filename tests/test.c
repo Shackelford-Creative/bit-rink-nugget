@@ -3,8 +3,9 @@
 #include "check.h"
 #include "autopilot.h"
 
-extern vec *engine_test_target;
+extern vec *engine_test_target;	/* where you skate to, in place of the keys (engine.c) */
 
+/* no keys; up; Space; X; C */
 static struct input none, fwd = { 0, -1, 0, 0, 0, 0 }, press = { 0, 0, 1, 0, 0, 0 },
 		    pass = { 0, 0, 0, 1, 0, 0 }, call = { 0, 0, 0, 0, 1, 0 };
 
@@ -26,6 +27,7 @@ static void live(int level)
 
 static void put(pos *p, double x, double y) { p->x = x * 16777216; p->y = y * 16777216; }
 
+/* the whole-number maths against the computer's own */
 static void maths(void)
 {
 	double worst = 0, worstl = 0;
@@ -61,6 +63,7 @@ static void maths(void)
 	CHECK(seen == 127, "every value comes up: %x", seen);
 }
 
+/* boards, corners, and what bounces off them */
 static void shapes(void)
 {
 	pos p;
@@ -87,6 +90,7 @@ static void shapes(void)
 	CHECK(hit_posts(1, &p, &v, FX(1.5)) > 0 && v.y > 0, "off the post");
 }
 
+/* what counts as a goal, and what follows one */
 static void goals(void)
 {
 	group = "goals";
@@ -116,6 +120,7 @@ static void goals(void)
 	CHECK(G.goals[YOU] == 0, "not through the back");
 }
 
+/* getting up to speed and stopping */
 static void skating(void)
 {
 	int i;
@@ -146,6 +151,7 @@ static void skating(void)
 	CHECK(UY(G.sk[0].p) > 14 + 7.4, "stopped at the crease: %f", UY(G.sk[0].p));
 }
 
+/* winding up, letting go, and how hard */
 static void shots(void)
 {
 	int i;
@@ -189,6 +195,7 @@ static void shots(void)
 	CHECK(G.poke_wait, "and not again at once");
 }
 
+/* a goalie saves most of the same shot, and not all */
 static void saves(void)
 {
 	int n, saved = 0, in = 0;
@@ -209,6 +216,7 @@ static void saves(void)
 	CHECK(saved > 20 && in > 20, "some are stopped (%d) and some go in (%d)", saved, in);
 }
 
+/* full games by the test player: they end, and everything adds up */
 static void whole_games(void)
 {
 	int level, n, assists = 0;
@@ -269,6 +277,7 @@ out:
 	CHECK(side == 1 || assists > 60, "passes lead to goals: %d assists in 180 games", assists);
 }
 
+/* the same start and keys make the same game, to the last byte */
 static void same_again(void)
 {
 	struct game one;
@@ -321,6 +330,7 @@ static void tap_in(int who, int i, int feeder)
 		engine_step(&none);
 }
 
+/* whose goal and whose assist it was */
 static void box_score(void)
 {
 	int i;
@@ -378,6 +388,7 @@ static void box_score(void)
 	side = 1;
 }
 
+/* yours, your teammate's and theirs */
 static void passing(void)
 {
 	int i, n, got, over;
@@ -469,6 +480,7 @@ static void passing(void)
 	side = 2;
 }
 
+/* where a teammate goes, with the puck and without */
 static void together(void)
 {
 	int i, n, level, steps = 0, close = 0, far, open = 0;
@@ -555,6 +567,7 @@ static void still(double x, double y)
 
 static struct input bench = { 0, 0, 0, 0, 0, 1 };
 
+/* the empty net: who can, when, and the way back */
 static void pulling(void)
 {
 	static const double when[3][2] = { { 10, 15 }, { 13, 20 }, { 20, 28 } };
@@ -737,6 +750,7 @@ static void again(double x, double y, double vx, double vy)
 	G.pk.x = POS(x), G.pk.y = POS(y), G.pv.x = VEL(vx), G.pv.y = VEL(vy);
 }
 
+/* a new game, and then again */
 static void alone(double x, double y, double vx, double vy)
 {
 	engine_start(PRO, side, 42);
@@ -745,6 +759,7 @@ static void alone(double x, double y, double vx, double vy)
 	again(x, y, vx, vy);
 }
 
+/* sticks, panes of glass, and the puck over the glass */
 static void broken(void)
 {
 	static const struct { double x, y; int pane, dx, dy; } at[] = {
@@ -873,6 +888,7 @@ static void try_it(int level, int you)
 		engine_step(&none);
 }
 
+/* the tries, one thing at a time */
 static void shootout(void)
 {
 	static const struct { i8 dx, dy; double x; } aims[] = { { -1, 0, 37.6 }, { 1, 0, 46.4 }, { 0, 0, 42 } };

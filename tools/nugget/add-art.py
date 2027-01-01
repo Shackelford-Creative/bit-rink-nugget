@@ -9,6 +9,7 @@ import os, struct, sys
 TRAILER = b'NUGAPP1\n'
 
 def join(program, art):
+    """the finished file's bytes; stops if either isn't what it should be"""
     if not program.endswith(TRAILER):
         sys.exit('add-art.py: that is not an app from build-app.sh')
     if not art.startswith(b'BRART') or art[-4:] != b'BRA1' or struct.unpack('>I', art[-8:-4])[0] != len(art):

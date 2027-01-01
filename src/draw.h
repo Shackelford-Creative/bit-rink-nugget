@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* draw.h: the pictures, in black and white. No machine in it: it draws on pages. */
+/* draw.h: the pictures, in black and white. No machine in it: it draws on the
+ * two pages plat.h gives it. draw.c draws the rink and play, and screens.c the
+ * menu, the box score and the speed test. What's played comes from G (engine.h). */
 #ifndef DRAW_H
 #define DRAW_H
 #include "plat.h"
 
-#define TEAMS	14
+#define TEAMS	14			/* (game.h has their names) */
 
 int draw_open(void);			/* the pictures and its memory; 0 without them */
 /* the glass, as it is now: call it when G.pane changes, or the ends do, then draw both pages */

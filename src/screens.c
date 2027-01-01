@@ -5,16 +5,18 @@
 #include "game.h"
 #include "version.h"
 
+/* as large as the title's box has room for, and no larger than Bit Rink's */
 #define TITLE_FITS	(300 / (6 * ((int)sizeof(GAME_TITLE) - 1)))
 #define TITLE_SIZE	(TITLE_FITS > 5 ? 5 : TITLE_FITS)
 
 const struct team teams[TEAMS] = { GAME_TEAMS };
+/* by G.side and G.level, and the same for what's picked */
 const char *const game_name[] = { "SHOOTOUT", "1 ON 1", "2 ON 2" };
 const char *const level_name[] = { "ROOKIE", "PRO", "LEGEND" };
 
-/* (Bit Rink starts on 2 on 2, and with these two teams, as well) */
+/* what the menu starts with, the first time. (Bit Rink starts on 2 on 2, and with these two teams, as well) */
 struct picks pick = { ROW_YOU, 2, ROOKIE, { 1, 2 } };
-unsigned short record[4][3];
+unsigned short record[4][3];		/* (draw.h says of what) */
 
 /* words that end at x */
 static void ends(u8 *p, int x, int y, const char *s, int size)
@@ -26,6 +28,7 @@ static void ends(u8 *p, int x, int y, const char *s, int size)
 	text(p, x + size, y, s, size, 0);
 }
 
+/* what is in bg, onto both pages */
 static void both(void)
 {
 	draw_page(0);
@@ -34,8 +37,11 @@ static void both(void)
 
 /* ---- the menu ---- */
 
+/* the top of each row of choices */
 static const i16 row_y[ROWS_N] = { 102, 150, 200, 232 };
 
+/* one row of the menu onto p, and the > beside the row the arrows change: a team with its crest, or
+ * three boxes with the picked one filled */
 static void choices(u8 *p, int row)
 {
 	const int y = row_y[row];
@@ -69,12 +75,14 @@ static void choices(u8 *p, int row)
 	}
 }
 
+/* (straight onto the pages: bg is only for when the menu opens) */
 void draw_choices(int row)
 {
 	choices(plat_page(0), row);
 	choices(plat_page(1), row);
 }
 
+/* the whole menu */
 void draw_menu(int box)
 {
 	int i;
@@ -109,6 +117,8 @@ static void ends_n(int x, int y, int n)
 	ends(bg, x, y, q, 1);
 }
 
+/* a percentage ending at x, or with saves a save percentage as hockey writes it (.912). A dash for
+ * none */
 static void ends_rate(int x, int y, int n, int saves)
 {
 	char s[6];
@@ -131,7 +141,7 @@ static void ends_rate(int x, int y, int n, int saves)
 	}
 }
 
-/* words and numbers, one after the other, into s */
+/* words and numbers, one after the other, into s: each returns where the next one goes */
 static char *add(char *s, const char *t)
 {
 	while ((*s = *t++))
@@ -150,6 +160,7 @@ static char *add_n(char *s, int n)
 	return s + (n > 9 ? 2 : 1);
 }
 
+/* one skater's goals, assists and points. i is as box_line has it */
 static void skater_line(int i, int y)
 {
 	static const char *const name[2][2][2] = { { { "YOU", "TEAMMATE" }, { "CENTER", "WING" } }, { { "EXTRA", "EXTRA" }, { "EXTRA", "EXTRA" } } };
@@ -162,6 +173,7 @@ static void skater_line(int i, int y)
 	ends_n(400, y, G.by[i] + G.helped[i]);
 }
 
+/* the two tables: each side's numbers, and each skater's */
 static void tables(void)
 {
 	static const struct { i16 x; const char *s; } heads[] = {
@@ -201,6 +213,7 @@ static void tables(void)
 	}
 }
 
+/* the box score of the game in G. It's drawn in bg, as every screen is, and then shown */
 void draw_box(int over)
 {
 	const int alone = G.so == 1;	/* (just a shootout: no skaters to count) */
@@ -266,6 +279,7 @@ static void speed_line(int y, const char *game, int tenths)
 	centered(bg, 256, y, s, 2, 0);
 }
 
+/* the speed test's results */
 void draw_speed(int two, int one)
 {
 	crowd(bg);

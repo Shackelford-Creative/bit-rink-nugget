@@ -22,6 +22,7 @@ ROW = 28 + 16 * sorted([GAME, 'Eyes', 'NugMon', 'NugTerm'], key=str.lower).index
 
 
 def main():
+    """two Macs started from the disk: one plays a period and quits, one a whole shootout"""
     disk = sys.argv[1]
     top = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp()
     out = os.path.join(top, 'one-disk')

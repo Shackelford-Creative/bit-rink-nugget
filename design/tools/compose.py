@@ -1,5 +1,5 @@
-# Mac Plus mockups (512 x 342, 1 bit) of Bit Rink's main menu and game screen, made from the
-# current game's own pictures and pixel font.
+"""compose.py: the first mockups, from the current game's pictures (kept as a record: its paths are
+those of the machine it ran on, and nothing builds from it)."""
 import re, sys, random
 sys.path.insert(0,'/home/user/nugget/mock')
 from conv import *

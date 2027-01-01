@@ -8,12 +8,15 @@
 /* the test player steers to a spot: play a step with that as your target */
 extern vec *engine_test_target;
 
+/* balance [GAMES]: how many at each level */
 int main(int c, char **v)
 {
 	static const char *names[] = { "rookie", "pro   ", "legend" };
 	int games = c > 1 ? atoi(v[1]) : 300, level, side, n;
 
 	for (side = 1; side < 3; side++) for (level = 0; level < 3; level++) {
+		/* wins, losses, ties; goals and shots for and against; faceoffs and those won; then
+		 * steps with the puck on you, your teammate or them, and all steps of play; passes */
 		double w = 0, l = 0, t = 0, gf = 0, ga = 0, sf = 0, sa = 0, d = 0, dw = 0, mine = 0, mate = 0, theirs = 0, live = 0, passes = 0;
 
 		for (n = 0; n < games; n++) {

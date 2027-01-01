@@ -1,5 +1,23 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* engine.c: see engine.h */
+/* engine.c: the rules of play (see engine.h for how to call them, and fixed.h
+ * for fx, pos, vel and unit). engine_step, at the end, runs one 60th of a
+ * second and is the place to start reading. In order, this file has:
+ *
+ *   the levels      every number that makes Rookie, Pro and Legend differ
+ *   shapes          circles against the boards, nets and posts
+ *   who has what    distances and who can play the puck
+ *   skating         moving the skaters, and two of them colliding
+ *   the puck        shots, passes, sticks, and what breaks
+ *   goalies         how they think, stop a shot and hold it
+ *   the computer's  one skater on its own, then two or three together
+ *   you             the keys: shooting, winding up, poking, passing
+ *   the draw        the tug of war at a faceoff
+ *   the game        goalies off and on, whistles, periods, goals, and the step
+ *
+ * A number like 179 with (.7) beside it is that fraction in 256ths: whole
+ * numbers and shifts only, because a 68000 has no floating point and divides
+ * slowly. Every random choice goes through G.seed, so that the same seed and
+ * keys always play the same game, on any machine. */
 #include "rules.h"
 #include "tables_draw.h"
 
@@ -8,21 +26,33 @@ struct game G;
 vec *engine_test_target;	/* the test player skates to a spot, as touch does */
 #endif
 
+/* how far a stick reaches from a skater's middle, and how near the puck's middle
+ * has to be for that skater to count as having it */
 #define REACH	FX(4.5)
 #define PLAYABLE	(REACH + PUCKR + FX(3.5))
+
 /* each level (Difficulty.swift): speeds as vel, distances as fx, times in steps */
 struct level {
-	i16 top, acc, think, aim, bias, look;
+	i16 top, acc;			/* a CPU skater's top speed, and how fast it changes speed */
+	i16 think;			/* how long between decisions */
+	i16 aim, bias;			/* how far off its shots are, and how far it leans away from you */
+	i16 look;			/* how far ahead it reads the puck (256 = 16 steps) */
 	i16 on_lo, on_hi;		/* the draw: getting a stick on the puck */
-	i16 pull, vary, surge, lull, every;	/* (a pull of 1 is 1024) */
-	u16 surges, shoots;
-	i16 shot, line;
-	u16 charges, pokes;
-	i16 chase, strike;		/* 256 = 1 */
-	u16 crashes;
-	i16 rebounds;			/* 1024 = 1 */
-	i16 g_track, g_lunge, g_react, g_error, g_angle;	/* their goalie */
+	i16 pull, vary;			/* how hard it pulls at the draw, give or take (1024 = a pull of 1) */
+	i16 surge, lull, every;		/* ... its bursts and lapses, and how long between them */
+	u16 surges;			/* the chance that one is a burst */
+	u16 shoots;			/* the chance it shoots, each time it thinks of it */
+	i16 shot, line;			/* its shot's speed; and it attacks a puck above this line */
+	u16 charges, pokes;		/* the chance it goes right at you; and that your poke works on it */
+	i16 chase, strike;		/* 256 = 1: how ready it is to go for a loose puck, and how */
+					/* squarely behind it, it has to be to drive through it */
+	u16 crashes;			/* the chance it follows its shot to the net */
+	i16 rebounds;			/* 1024 = 1: how often their goalie gives one up */
+	i16 g_track, g_lunge;		/* their goalie's speed following play, and going for a shot */
+	i16 g_react, g_error, g_angle;	/* ... how often it looks, how far off it is, and how much it */
+					/* comes across to cut the angle (256 = all the way) */
 };
+/* Rookie, Pro, Legend */
 static const struct level levels[3] = {
 	{ VEL(44), ACC(200), SECS(.34), FX(7), 0, 48, SECS(.12), SECS(.3),
 	  778, 272, 1229, 512, SECS(1.6), CH(.5), CH(.12), VEL(105), FX(50),
@@ -34,18 +64,20 @@ static const struct level levels[3] = {
 	  650, 195, 2355, 614, SECS(.7), CH(.7), CH(.7), VEL(118), FX(84),
 	  CH(.6), CH(.45), 435, 212, CH(.55), 102, VEL(16), VEL(24), SECS(2), FX(36), 77 },
 };
-static const struct level *L;
+static const struct level *L;		/* the one being played */
 
 /* ... and what 2-on-2 has of its own: the goalies, and your teammate */
 struct duo {
-	i16 g_track, g_lunge, g_react, g_error, g_angle, g_out;	/* (out in 16ths of a unit) */
+	i16 g_track, g_lunge, g_react, g_error, g_angle;	/* their goalie, as in struct level */
+	i16 g_out;		/* ... and how far out it comes, in 16ths of a unit */
+	/* your teammate: the chance it goes right at whoever has the puck, and how near they must be */
 	u16 charges;
 	i16 forecheck;
-	u16 passes;
-	i16 margin;
-	u16 shoots;
-	i16 range;
-	u16 crashes;
+	u16 passes;		/* the chance it passes to you when you're open */
+	i16 margin;		/* how much nearer a loose puck than you it must be to go for it */
+	u16 shoots;		/* the chance it shoots, each time it thinks of it ... */
+	i16 range;		/* ... when nearer their net than this (a y) */
+	u16 crashes;		/* the chance it goes to the net when you shoot */
 	i16 poke;		/* how near a CPU skater gets before it goes for the puck */
 	i16 pull1, pull2;	/* the CPU pulls its goalie with this left, behind by 1 or 2 */
 	u16 out_passes;		/* with an extra skater on: passing to an open one, */
@@ -59,12 +91,12 @@ static const struct duo duos[3] = {
 	{ VEL(24), VEL(42), SECS(.75), FX(10), 166, 56, CH(.45), FX(30), CH(.5), FX(9), CH(.34), FX(44), CH(.5), FX(19),
 	  SECS(20), SECS(28), CH(.55), FX(4) },
 };
-static const struct duo *D;
+static const struct duo *D;		/* the one being played */
 /* your teammate reads the play as Pro's skaters do, or on Legend as Legend's */
 static const struct level *mate_level;
 #define MATE	1		/* (when there are four) */
-#define DUO	(G.side > 1)
-#define SIDE(i)	(G.sk[i].side)
+#define DUO	(G.side > 1)	/* this is 2-on-2 */
+#define SIDE(i)	(G.sk[i].side)	/* whose skater i is */
 
 /* ---- shapes ---- */
 
@@ -79,6 +111,7 @@ i16 board_distance(i16 x, i16 y)
 	return (qx > qy ? qx : qy) - FX(R_CORNER);
 }
 
+/* (see rules.h. 256 parts of vn stop it at the wall, and bounce more send it back) */
 void rebound(vec *v, const vec *n, i16 vn, i16 bounce)
 {
 	i32 k = ((i32)vn * (256 + bounce)) >> 8;
@@ -206,6 +239,7 @@ i16 hit_posts(int top, pos *p, vec *v, i16 r)
 
 /* ---- who has what ---- */
 
+/* how far apart two places are, fx */
 static i16 dist(i16 ax, i16 ay, i16 bx, i16 by)
 {
 	return length(ax - bx, ay - by);
@@ -215,8 +249,9 @@ static i16 dist(i16 ax, i16 ay, i16 bx, i16 by)
  * skaters think, since nobody moves then (known: a bit each, and a bit for that) */
 static i16 apart[NSKATERS];
 static u8 known;
-#define THINKING	128
+#define THINKING	128		/* (the bit that says it's on) */
 
+/* how far skater i is from the puck, from apart[] when that can be used */
 static i16 puck_dist(int i)
 {
 	i16 d;
@@ -229,6 +264,7 @@ static i16 puck_dist(int i)
 	return d;
 }
 
+/* skater i can play the puck: it's near, loose, and the skater has a stick */
 int has_puck(int i)
 {
 	i16 dx = PX(G.pk) - PX(G.sk[i].p), dy = PY(G.pk) - PY(G.sk[i].p);
@@ -238,6 +274,7 @@ int has_puck(int i)
 	return puck_dist(i) < PLAYABLE;
 }
 
+/* not just poked off the puck */
 static int can_play(int i) { return !G.m[i].fumble; }
 
 /* a side's skaters, one after another. (Your extra one comes after the CPU's) */
@@ -309,6 +346,7 @@ static void aim_at(int i, i16 x, i16 y)
  * work. The puck, which is much faster, always goes one at a time. */
 #define TWICE	DUO
 
+/* a skater's step: along its speed, then out of whatever it has skated into */
 static FORCE void move_skater(struct skater *s)
 {
 	i16 line = LINE(s->side), m = CREASE + FX(1.5), dx, dy, vn;
@@ -338,6 +376,8 @@ static FORCE void move_skater(struct skater *s)
 	}
 }
 
+/* two skaters who overlap: both are moved apart and bounced off each other. Hard enough, between the
+ * two sides, and it counts as a body check */
 static void collide(struct skater *a, struct skater *b)
 {
 	i16 dx = PX(b->p) - PX(a->p), dy = PY(b->p) - PY(a->p), d, rel;
@@ -584,8 +624,11 @@ static void kick(int i, int j, i16 error)
 	G.events |= EV_PASS;
 }
 
+/* a pass is on its way to your side */
 static int your_pass(void) { return G.pass_to >= 0 && SIDE((int)G.pass_to) == YOU; }
 
+/* the puck against skater i's stick, or body without one: pushed out of it, and then taken (a pass to
+ * them), or knocked off it. This is where control changes hands */
 static void hit_puck(int i)
 {
 	struct skater *s = &G.sk[i];
@@ -657,6 +700,7 @@ static void hit_puck(int i)
 
 #define PAD	(FX(1.6) + FX(1.3))	/* a pad and the puck */
 
+/* goalie k in the middle of its net, standing still */
 static void goalie_home(int k)
 {
 	struct goalie *g = &G.go[k];
@@ -724,6 +768,8 @@ static void stop_shot(int k, const vec *n, i16 rel)
 	G.shot_by = -1;
 }
 
+/* the puck against goalie k, who is three circles side by side: two pads and what is between. A shot
+ * is stopped by stop_shot; anything softer just bounces off */
 static void goalie_block(int k)
 {
 	static const i16 pads[3] = { FX(-2.7), 0, FX(2.7) };
@@ -803,6 +849,9 @@ static int carried_in(int k, i16 line)
 	return room(k ^ 1, PX(G.pk), PY(G.pk)) < REACH + PUCKR + FX(12);
 }
 
+/* goalie k's step. Every so often (its reaction time) it picks a place to stand, a bit wrong on
+ * purpose; in between it just moves there. It squares up to a puck carried in, goes across for a shot,
+ * hugs the post for a puck down low, and otherwise comes out to cut the angle */
 static void think_goalie(int k)
 {
 	struct goalie *g = &G.go[k];
@@ -889,6 +938,7 @@ static int crashing(int i)
 	return G.m[i].crash;
 }
 
+/* skater i to the net: after the rebound if there is one, or to wait in front for it */
 static void go_crash(int i)
 {
 	struct skater *me = &G.sk[i];
@@ -1057,6 +1107,7 @@ static int lane_in(int i)
 	return lane_clear(&a, FX(R_CX), LINE(SIDE(i)), SIDE(i) ^ 1);
 }
 
+/* ... and from skater i to skater j */
 static int lane_to(int i, int j)
 {
 	vec a;
@@ -1587,6 +1638,8 @@ static void keep_apart(int side)
 	       qy + (BY_ONE(MUL(p.y, FX(14.31)))) + (BY_ONE(MUL(lane.y, FX(7.155)))));
 }
 
+/* every skater the computer runs decides where to go and what to do with the puck. (You are skater 0:
+ * see controls) */
 static void think_cpu(void)
 {
 	int i, near = 0;
@@ -1652,17 +1705,20 @@ int charge_level(void)
 	return held >= SECS(.5) ? 256 : (held - SECS(.15)) * 256 / (SECS(.5) - SECS(.15));
 }
 
+/* the wind-up is over, without a shot */
 static void cancel_charge(void)
 {
 	G.charge = 0;
 	G.charge_lost = G.blocked = G.cradled = 0;
 }
 
+/* which side of the net your shot goes: the way you're skating, or 0 to let shoot choose */
 static int aim_side(void)
 {
 	return G.sk[0].v.x > VEL(18) ? 1 : G.sk[0].v.x < -VEL(18) ? -1 : 0;
 }
 
+/* your shot: the longer it was wound up, the harder and truer */
 static void fire(void)
 {
 	i16 l = charge_level();
@@ -1672,6 +1728,8 @@ static void fire(void)
 		shoot(0, VEL(120) + (i16)(MUL(VEL(15), l) >> 8), FX(2.5) - (i16)(MUL(FX(1.2), l) >> 8), aim_side());
 }
 
+/* the shoot key without the puck: a lunge at it. Near a CPU skater who has it, it may come loose,
+ * toward their end */
 static void poke(void)
 {
 	struct skater *me = &G.sk[0], *c;
@@ -1736,6 +1794,8 @@ static void cradle(void)
 	G.cradled = 1;
 }
 
+/* a step of winding up: the puck stays with you, it's called off if you lose it, and held too long it
+ * goes by itself */
 static void update_charge(void)
 {
 	if (!G.charge)
@@ -1799,6 +1859,7 @@ static void controls(const struct input *in)
 
 /* ---- the draw ---- */
 
+/* the puck drops: how soon the CPU gets a stick on it, and how hard it will pull */
 static void start_draw(void)
 {
 	G.phase = PH_DRAW;
@@ -1813,6 +1874,8 @@ static void start_draw(void)
 	G.steady = L->pull + rnd_in(&G.seed, -L->vary, L->vary);
 }
 
+/* how hard the CPU pulls this step (1024 = 1): steady, with a burst or a lapse now and then, which
+ * come faster and bigger by grow as the draw drags on */
 static i16 cpu_pull(i16 grow)	/* (grow: 256 = 1) */
 {
 	i16 p;
@@ -1837,6 +1900,7 @@ static i16 cpu_pull(i16 grow)	/* (grow: 256 = 1) */
 	return p < 0 ? 0 : p;
 }
 
+/* the draw's done: the puck goes back to the winner, and play is on */
 static void settle_draw(int you)
 {
 	i16 back = you ? 1 : -1, a = rnd_in(&G.seed, RAD(-.6), RAD(.6));
@@ -1858,6 +1922,7 @@ static void settle_draw(int you)
 	G.events |= EV_HIT;
 }
 
+/* one side has it: a moment for the sweep back to be seen, then settle_draw */
 static void win_draw(int you)
 {
 	G.sweep = SECS(.45);
@@ -1866,6 +1931,9 @@ static void win_draw(int you)
 	G.events |= you ? EV_DRAW_WON : EV_DRAW_LOST;
 }
 
+/* a step of the tug of war. Whoever's stick is on the puck alone pulls at a set rate; with both on it,
+ * it's your taps (G.pull, through a curve that favors quick ones a little less) against the CPU. After
+ * two seconds it goes faster, and after six whoever is ahead wins */
 static void update_draw(void)
 {
 	i16 over, pull;
@@ -1903,12 +1971,14 @@ static void update_draw(void)
  * send its goalie off for an extra skater. A goal or a whistle brings the
  * goalie back, and it can go again. */
 
+/* (while play is on or about to be: not in a break, or with the goalie already off) */
 int can_pull(void)
 {
 	return G.goalies && G.net[YOU] == IN_NET && G.period == 3 && G.clock <= PULL_WINDOW &&
 	       G.goals[CPU] > G.goals[YOU] && (G.phase == PH_LIVE || G.phase == PH_DRAW || G.phase == PH_FACEOFF);
 }
 
+/* goalie k leaves for the bench; an extra skater comes on when it gets there (move_goalies) */
 static void pull_goalie(int k)
 {
 	if (G.held_by == k)		/* (it sets the puck down first) */
@@ -2026,6 +2096,7 @@ static void goalies_back(int skating)
 		extra_off();
 }
 
+/* everyone to the dot, and a puck dropped there after about wait */
 static void faceoff(i16 wait)
 {
 	G.phase = PH_FACEOFF;
@@ -2033,6 +2104,7 @@ static void faceoff(i16 wait)
 	cancel_charge();
 }
 
+/* the next faceoff is at center ice */
 static void to_center(void)
 {
 	G.dot.x = FX(R_CX);
@@ -2049,6 +2121,7 @@ static void stop_play(void)
 	G.dot.y = PY(G.pk) < FX(R_CY) ? FX(24) : FX(80);
 }
 
+/* the puck left the rink (how: OUT_OVER or OUT_GAP): a whistle and a faceoff */
 static APART void puck_out(int how)
 {
 	G.events |= EV_OUT;
@@ -2092,6 +2165,8 @@ static APART int glass(i16 hit)
 	return 0;
 }
 
+/* a step of getting ready for a faceoff: everyone glides to their place around the dot, and whatever
+ * was going on is forgotten */
 static void line_up(void)
 {
 	static const i8 wing[2][2] = { { -20, 14 }, { 20, -14 } };	/* (an extra skater on the other) */
@@ -2133,6 +2208,7 @@ static void line_up(void)
 			goalie_home(i);
 }
 
+/* the end, or a shootout if it is tied */
 static void finish(void)
 {
 	if (G.goals[YOU] == G.goals[CPU]) {
@@ -2145,6 +2221,7 @@ static void finish(void)
 	G.events |= EV_FINAL;
 }
 
+/* time has run out: a break, overtime, or the end */
 static void end_period(void)
 {
 	cancel_charge();
@@ -2161,6 +2238,7 @@ static void end_period(void)
 
 int box_line(int i) { return i == G.extra ? NSKATERS - 1 + SIDE(i) : i; }
 
+/* a goal into an empty net doesn't count against a goalie */
 int save_rate(int side)
 {
 	const int saves = G.saves[side], shots = saves + G.goals[side ^ 1] - G.empty[side ^ 1];
@@ -2168,6 +2246,7 @@ int save_rate(int side)
 	return G.had_goalies && shots > 0 ? (saves * 1000L + (shots >> 1)) / shots : -1;
 }
 
+/* (rounded, as save_rate is) */
 int draw_rate(int side)
 {
 	const int won = side == YOU ? G.draws_won : G.draws - G.draws_won;
@@ -2175,6 +2254,7 @@ int draw_rate(int side)
 	return G.draws ? (won * 100 + (G.draws >> 1)) / G.draws : -1;
 }
 
+/* a goal for side: who scored, who passed, the numbers for the box score, and the celebration */
 static void scored(int side)
 {
 	const int who = G.latest[side], from = G.feed[side];
@@ -2270,6 +2350,7 @@ static void move_puck(void)
 	G.pv.y -= (MUL(G.pv.y, 520) + 32768) >> 16;
 }
 
+/* everyone toward where they decided to go, and out of each other */
 static void skate(void)
 {
 	struct skater *a, *b, *const end = G.sk + G.n;
@@ -2287,6 +2368,7 @@ static void skate(void)
 		else if (s->side == CPU && G.level != LEGEND) {
 			i16 lead = G.goals[YOU] - G.goals[CPU];
 
+			/* (three goals ahead it eases off; three behind it digs in) */
 			if (lead <= -3)
 				top = MUL(top, 225) >> 8;	/* (.88) */
 			else if (lead >= 3)
@@ -2327,6 +2409,7 @@ static void watch_puck(void)
 	}
 }
 
+/* a new game: everything to 0, then the level, the two sides' skaters and the first faceoff */
 void engine_start(int level, int side, u32 seed)
 {
 	u8 *p = (u8 *)&G;
@@ -2370,8 +2453,10 @@ void engine_start(int level, int side, u32 seed)
 	line_up();
 }
 
+/* one step off a timer that stops at 0 */
 #define DOWN(x)	((x) ? (x)-- : 0)
 
+/* one 60th of a second of the game, with your keys as they are now. What happened is in G.events */
 void engine_step(const struct input *in)
 {
 	int i;
@@ -2399,7 +2484,7 @@ void engine_step(const struct input *in)
 	if (in->pull && !G.was_pull && can_pull())
 		pull_goalie(YOU);
 	switch (G.phase) {
-	case PH_FACEOFF:
+	case PH_FACEOFF:	/* they skate to the dot, and wait for the puck */
 		line_up();
 		move_goalies();
 		if (--G.left <= 0) {
@@ -2411,10 +2496,10 @@ void engine_step(const struct input *in)
 			}
 		}
 		break;
-	case PH_DRAW:
+	case PH_DRAW:		/* the tug of war */
 		update_draw();
 		break;
-	case PH_LIVE:
+	case PH_LIVE:		/* play: timers, then who wants what, then everyone moves, then the puck */
 		G.clock--;
 		for (i = 0; i < G.n; i++) {
 			DOWN(G.m[i].fumble);
@@ -2463,7 +2548,7 @@ void engine_step(const struct input *in)
 		else
 			watch_puck();
 		break;
-	case PH_GOAL:
+	case PH_GOAL:		/* everyone celebrates; you can still skate */
 		controls(in);
 		move_goalies();
 		skate();
@@ -2479,7 +2564,7 @@ void engine_step(const struct input *in)
 			}
 		}
 		break;
-	case PH_REPAIR:
+	case PH_REPAIR:		/* new glass goes in */
 		line_up();
 		move_goalies();
 		if (++G.crew >= FIXED)
@@ -2488,7 +2573,7 @@ void engine_step(const struct input *in)
 		if (--G.left <= 0 || (G.crew > SECS(.5) && in->shoot && !G.was_down))
 			faceoff(SECS(1.4));
 		break;
-	case PH_BREAK:
+	case PH_BREAK:		/* between periods */
 		/* (a crew's out with the ice resurfacer) */
 		if (G.period < 3 && ++G.crew >= SECS(6))
 			G.pane = 0;

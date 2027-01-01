@@ -3,14 +3,17 @@
  * screen, clock and speed but none of its ROM, and no Nugget Linux. */
 #include "../../src/plat.h"
 
+/* what the simulator answers at these addresses (sim.c). Read: 0 the blanks so far, 8 the keys.
+ * Written: 4 the page to show, 12 the end, 16 waiting for a blank (1) or not (0), 20 a beep */
 #define REG(n)	(*(volatile unsigned long *)(0xF00000 + (n)))
-static int shown;
-static unsigned long flipped;
-static char *heap = (char *)0x60000;
+static int shown;				/* the page that shows */
+static unsigned long flipped;			/* the blank count when that changed */
+static char *heap = (char *)0x60000;		/* memory not given out yet */
 
 /* (the pictures, which start.S has: this is never given to anyone) */
 extern const unsigned char art_start[], art_end[];
 
+/* (plat.h says what each of these is for) */
 int plat_open(const char *self) { (void)self; return 1; }
 const unsigned char *plat_art(unsigned long *n) { *n = art_end - art_start; return art_start; }
 void plat_close(void) { REG(12) = 1; }

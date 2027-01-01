@@ -3,8 +3,8 @@
  * without Apple's ROM: the 68000 (Musashi), 4 MB, the screen's two pages, the
  * VIA's timers, blanks and keyboard, the serial chip, and a mouse. Its "ROM" is
  * empty but for the version word that Nugget's kernel looks at. A floppy drive
- * whose disks are locked, a SCSI hard disk, and no sound. Nugget's kernel and root go straight into memory, as in Nugget's own
- * mame/boot-linux.lua.
+ * whose disks are locked, a SCSI hard disk, and no sound. Nugget's kernel and
+ * root go straight into memory, as in Nugget's own mame/boot-linux.lua.
  *
  *   plus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk] [-h HARD.hda]
  *
@@ -34,33 +34,36 @@
 #include "m68k.h"
 
 typedef unsigned long long u64;
-#define HZ	7833600
+#define HZ	7833600			/* cycles a second */
 #define FRAME	130240			/* 370 lines of 352 cycles */
-#define TOP	0x400000
-#define HARD_MOST	(20 << 20)
+#define TOP	0x400000		/* where the memory ends: 4 MB */
+#define HARD_MOST	(20 << 20)	/* the largest hard disk, bytes */
 static unsigned char ram[TOP];
 
 static u64 now;				/* cycles, at the instruction's start */
 static u64 bus;				/* ... and when the memory's next free */
-static u64 stalls;
+static u64 stalls;			/* cycles spent waiting for it */
 static int stopping;
 #define E	(now / 10)		/* the VIA's clock */
 
 /* ---- the VIA ---- */
+/* its registers, by the names in its data sheet */
 static unsigned char ora = 0x7f, orb = 0xff, ddra, ddrb, acr, pcr, ifr, ier, sr;
-static unsigned t1latch, t2low;
+static unsigned t1latch, t2low;		/* what each timer was set to */
 static u64 t1at, t2at, sr_at;		/* when they're done, in E; 0 not running */
 static int button_down;
-static u64 flips;
+static u64 flips;			/* how often the screen's page changed */
 static unsigned blanks, last_flip, lasted[7];	/* how many frames stayed up 1, 2 ... 5, more blanks */
 
 /* ---- the keyboard ---- */
-static unsigned char kq[256], kreply, kcmd;
-static unsigned char kh, kt;
+static unsigned char kq[256], kreply, kcmd;	/* what's waiting to go, the answer, the command */
+static unsigned char kh, kt;			/* the queue's head and tail (they wrap by themselves) */
 static int kreceiving, kanswered;	/* (one answer to each command) */
-static u64 kgiveup;
+static u64 kgiveup;			/* when a wait for a key ends with "none" */
 
+/* a byte for the Mac to fetch */
 static void kpush(unsigned char b) { kq[kt++] = b; }
+/* a key goes down or up, by its number on a Mac */
 static void key(int mac, int up)
 {
 	if (mac & 0x40)			/* (the arrows and the keypad: 0x79 first) */
@@ -68,6 +71,7 @@ static void key(int mac, int up)
 	kpush((mac & 0x3f) << 1 | 1 | (up ? 0x80 : 0));
 }
 
+/* a command came: whatever was being sent is over */
 static void kbd_command(void) { kreceiving = kanswered = 0; }
 
 /* the Mac's ready for the answer */
@@ -86,6 +90,7 @@ static void kbd_listen(void)
 		sr_at = 0, kgiveup = E + 195840;
 }
 
+/* an answer that's been waiting for a key: one came, or the wait is over */
 static void kbd_look(void)
 {
 	if (!kreceiving || sr_at)
@@ -96,10 +101,12 @@ static void kbd_look(void)
 		kreply = 0x7b, sr_at = E + 1;
 }
 
+/* what timer 1 has counted down to */
 static unsigned t1now(void) { long long l = (long long)t1at - 2 - (long long)E; return l < 0 ? 0xffff : l; }
 
-static u64 t2start;
+static u64 t2start;			/* where timer 2 counts from */
 
+/* the VIA, register r. Reading some of them also answers their interrupt, as on the chip */
 static unsigned via_read(int r)
 {
 	switch (r) {
@@ -126,6 +133,7 @@ static unsigned via_read(int r)
 	return ora;
 }
 
+/* ... and written. Bit 6 of port A picks the screen page, which is where pictures are counted */
 static void via_write(int r, unsigned v)
 {
 	switch (r) {
@@ -163,6 +171,7 @@ static void via_write(int r, unsigned v)
 	}
 }
 
+/* timers that have run out, and keyboard bytes that have crossed, raise their interrupts */
 static void via_run(void)
 {
 	while (t1at && E >= t1at)
@@ -180,8 +189,9 @@ static void via_run(void)
 
 /* ---- the serial chip: what's sent, sent; nothing ever comes in ---- */
 static struct scc { unsigned char reg, wr1; int ip; u64 busy; } scc[2];	/* B, A */
-static unsigned char wr9;
+static unsigned char wr9;		/* the register both share */
 
+/* the serial chip, as little of it as the kernel needs: ready or not, and why it interrupted */
 static unsigned scc_read(int off)
 {
 	struct scc *c = &scc[off >> 1 & 1];
@@ -199,6 +209,7 @@ static unsigned scc_read(int off)
 	return 0;
 }
 
+/* ... a byte to send goes to standard output, and takes as long as at 9600 baud */
 static void scc_write(int off, unsigned v)
 {
 	struct scc *c = &scc[off >> 1 & 1];
@@ -226,6 +237,7 @@ static void scc_write(int off, unsigned v)
 	}
 }
 
+/* a byte has gone: ready for the next */
 static void scc_run(void)
 {
 	int i;
@@ -262,12 +274,14 @@ static void turn(void)
 
 /* ---- the floppy drive: an 800K disk, locked ---- */
 static unsigned char *disk;		/* its 1600 blocks */
-static int disk_in, motor, head, inward;
-static unsigned char track[12 * 800];
-static int track_len, track_is = -1;
+static int disk_in, motor;
+static int head, inward;		/* the track it's at, and which way the next step goes */
+static unsigned char track[12 * 800];	/* that track as it passes, */
+static int track_len, track_is = -1;	/* ... its length, and which it is */
 static u64 taken;			/* the last byte read off it */
 #define BYTE_TIME	128		/* cycles */
 
+/* six bits as the eight a disk can hold */
 static const unsigned char gcr[64] = {
 	0x96, 0x97, 0x9a, 0x9b, 0x9d, 0x9e, 0x9f, 0xa6, 0xa7, 0xab, 0xac, 0xad, 0xae, 0xaf, 0xb2, 0xb3,
 	0xb4, 0xb5, 0xb6, 0xb7, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf, 0xcb, 0xcd, 0xce, 0xcf, 0xd3,
@@ -333,6 +347,7 @@ static void lay_track(int t, int side)
 	track_len = p - track;
 }
 
+/* what the drive answers on its one line, by what it is asked (r) */
 static int drive_says(int r)
 {
 	switch (r) {
@@ -347,6 +362,7 @@ static int drive_says(int r)
 	return 1;
 }
 
+/* ... and what it does when told */
 static void drive_does(int r)
 {
 	switch (r) {
@@ -359,6 +375,8 @@ static void drive_does(int r)
 	}
 }
 
+/* the floppy chip: each address turns one of its eight lines on or off, and reading gives the drive's
+ * answer or the next byte off the disk */
 static unsigned iwm(unsigned a)
 {
 	static unsigned lines;		/* CA0 CA1 CA2 strobe, motor, outside, Q6, Q7 */
@@ -384,13 +402,13 @@ static unsigned iwm(unsigned a)
 }
 
 /* ---- the SCSI chip, and a hard disk at ID 0 (the kernel's asm/macplus_scsi.h) ---- */
-static unsigned char *hard;
+static unsigned char *hard;		/* the disk, all of it, or 0 */
 static size_t hard_size;
-static unsigned char s_out, s_icr, s_mode, s_tcr;
+static unsigned char s_out, s_icr, s_mode, s_tcr;	/* the chip's registers */
 static enum { FREE = -1, DATA_OUT, DATA_IN, COMMAND, STATUS, MSG_IN = 7 } s_phase = FREE;
-static unsigned char s_cmd[10], s_buf[64], s_status, *s_at;
-static size_t s_left;
-static unsigned s_got;
+static unsigned char s_cmd[10], s_buf[64], s_status, *s_at;	/* (s_at: the next byte to cross) */
+static size_t s_left;			/* how many are left to */
+static unsigned s_got;			/* how much of the command has come */
 
 static void s_ask(void)			/* a whole command's here */
 {
@@ -420,6 +438,7 @@ static void s_ask(void)			/* a whole command's here */
 		s_at = hard + at * 512, s_left = n * 512, s_phase = c & 2 ? DATA_OUT : DATA_IN;
 }
 
+/* the byte on the SCSI bus now */
 static unsigned s_says(void)
 {
 	return s_phase == STATUS ? s_status : s_phase == DATA_IN ? *s_at : 0;
@@ -445,6 +464,7 @@ static void s_next(void)		/* a byte has gone across */
 	}
 }
 
+/* the chip, register by register; 0x200 and up is its fast way for data */
 static unsigned scsi_read(unsigned a)
 {
 	unsigned v;
@@ -498,6 +518,9 @@ static void scsi_write(unsigned a, unsigned v)
 	}
 }
 
+/* What the 68000 reads and writes: Musashi calls these. Memory up to 4 MB, the ROM's version word,
+ * and the chips, each at the addresses the Mac has it at. A word at an odd address stops a real
+ * 68000, so that's reported. */
 unsigned m68k_read_memory_8(unsigned a)
 {
 	a &= 0xffffff;
@@ -564,17 +587,20 @@ static const struct { const char *name; int mac; } names[] = {
 	{ "UP", 0x4d }, { "DOWN", 0x48 }, { "LEFT", 0x46 }, { "RIGHT", 0x42 }, { "SPACE", 0x31 }, { "RETURN", 0x24 },
 	{ "COMMAND", 0x37 }, { "OPTION", 0x3a }, { "SHIFT", 0x38 }, { "TAB", 0x30 }, { 0, 0 }
 };
+/* each key's number on a Mac is its letter's place here */
 static const char letters[] = "asdfhgzxcv\001bqweryt123465=97-80]ou[ip\nlj'k;\\,/nm.\t `";
-static struct what { u64 at; int kind, a, b; } todo[20000];	/* 1 key down, 2 up, 3 move, 4 button */
+static struct what { u64 at; int kind, a, b; } todo[20000];	/* 1 key down, 2 up, 3 move, 4 button, 5 the floppy goes in */
 static int ntodo;
 static struct { u64 at; char name[40]; } marks[100];
 static int nmarks;
 
+/* something to do, at that time */
 static void will(u64 at, int kind, int a, int b)
 {
 	todo[ntodo].at = at, todo[ntodo].kind = kind, todo[ntodo].a = a, todo[ntodo++].b = b;
 }
 
+/* a letter's key, or -1 */
 static int letter(int c)
 {
 	const char *p = strchr(letters, c);
@@ -582,6 +608,7 @@ static int letter(int c)
 	return p && c ? (int)(p - letters) : -1;
 }
 
+/* for qsort: in order of time, and as written for two at once */
 static int by_time(const void *x, const void *y)
 {
 	const struct what *a = x, *b = y;
@@ -589,6 +616,7 @@ static int by_time(const void *x, const void *y)
 	return a->at < b->at ? -1 : a->at > b->at ? 1 : a < b ? -1 : 1;
 }
 
+/* the whole script, turned into todo and marks */
 static void script(const char *name)
 {
 	char line[300], what[20], rest[260];
@@ -647,6 +675,7 @@ static void script(const char *name)
 	qsort(todo, ntodo, sizeof todo[0], by_time);
 }
 
+/* whatever is due by now (asked at each blank) */
 static void do_now(void)
 {
 	static int next;
@@ -664,6 +693,7 @@ static void do_now(void)
 	}
 }
 
+/* the page that shows, as a file */
 static void picture(const char *dir, unsigned n)
 {
 	char name[300];
@@ -678,6 +708,7 @@ static void picture(const char *dir, unsigned n)
 	fclose(f);
 }
 
+/* the frame rate since a mark */
 static void tell(const char *name, u64 n, double secs)
 {
 	int i;
@@ -693,9 +724,10 @@ static void tell(const char *name, u64 n, double secs)
  * in memory, and run. Nugget's loader calls the ROM for three things only, which
  * are done here: reading the disk, writing it (locked), and the drive (all well). */
 #define TRAP	0x400			/* where the calls go; nothing is there */
-static int booting;
-static u64 loading_to;
+static int booting;			/* the loader's running, not Nugget yet */
+static u64 loading_to;			/* when the read it's waiting for is done */
 
+/* n bytes of memory as a number, high byte first */
 static unsigned be(unsigned a, int n)
 {
 	unsigned x = 0;
@@ -705,12 +737,15 @@ static unsigned be(unsigned a, int n)
 	return x;
 }
 
+/* ... and a number into n bytes */
 static void put(unsigned a, int n, unsigned x)
 {
 	while (n--)
 		ram[(a + n) & (TOP - 1)] = x, x >>= 8;
 }
 
+/* the disk's first two blocks in memory and ready to run, with the few things in low memory its loader
+ * looks at */
 static void start_from(void)
 {
 	memcpy(ram + 0x200000, disk, 1024);
@@ -723,6 +758,7 @@ static void start_from(void)
 	booting = 1;
 }
 
+/* the loader called the ROM: does what it asked, and sets things up to return from it */
 static void rom_call(void)
 {
 	unsigned sp = m68k_get_reg(0, M68K_REG_SP), pc = be(sp + 2, 4), what = be(pc, 2);
@@ -749,6 +785,8 @@ static void rom_call(void)
 	put(TRAP + 2, 2, 0x4e73);	/* rte */
 }
 
+/* sets the Mac up as the options say, and then runs it an instruction at a time: what the 68000 takes,
+ * the wait for memory, the blank when it's due, and the chips */
 int main(int c, char **v)
 {
 	const char *dir = 0;

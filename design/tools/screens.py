@@ -1,3 +1,5 @@
+"""screens.py: the mockups of the menu with teams, the crests and the box score (a record; crests.py
+has the crests)."""
 import sys, random; sys.path.insert(0,'/tmp/br/mk')
 from crests import *
 from PIL import Image

@@ -5,10 +5,14 @@
 #include <string.h>
 #include "../src/engine.h"
 
+/* its dice; when the next tap in a faceoff is due and how far apart they are; how long the draw
+ * has gone on, and whether it was on at the last step */
 struct auto_state { u32 dice; double next, gap; int t, was; };
 
+/* 0 up to 1 */
 static double ap_rand(struct auto_state *a) { return rnd(&a->dice) / 65536.0; }
 
+/* a spot in Bit Rink's units */
 static double UX(pos p) { return p.x / 16777216.0; }
 static double UY(pos p) { return p.y / 16777216.0; }
 
@@ -71,6 +75,7 @@ static struct input autopilot(struct auto_state *a, double *tx, double *ty)
 
 /* the shootout's test player (Tools/Tests/shootout.swift): down a lane, sometimes
  * across, at the open corner most of the time; in goal it plays the angle */
+/* (lane, from and cut are picked anew for each try: taken says which it's on) */
 struct so_player { u32 dice; double lane, from, wait; int cut, was; int taken; };
 
 static double so_rand(struct so_player *p) { return rnd(&p->dice) / 65536.0; }

@@ -23,13 +23,16 @@
 #define MACPLUSFB_WAITVBL	_IOW('F', 0x93, unsigned long)	/* sleep till a blank after n */
 #define MACPLUSFB_VBLADDR	_IOR('F', 0x95, unsigned long)	/* the blank counter's address */
 
-static unsigned char *page[2];
-static int back = 1, fbfd = -1, kfd = -1, full;
+static unsigned char *page[2];		/* the two, in the Mac's own screen memory */
+static int back = 1;			/* the one that isn't showing */
+static int fbfd = -1, kfd = -1;		/* the screen, and the keyboard */
+static int full;			/* the whole screen is ours */
 static unsigned long flipped;		/* the count when the pages last changed */
 static volatile unsigned long *count;	/* the kernel's blank counter, read in place */
 static unsigned char down[KEY_MAX / 8 + 1];	/* each key, as the kernel has it */
-static unsigned tapped;
+static unsigned tapped;			/* K_ bits pressed since plat_keys last looked */
 
+/* (a game would have to run for a year to get through 31 bits) */
 unsigned long plat_ticks(void)
 {
 	unsigned long v = 0;
@@ -43,10 +46,11 @@ unsigned long plat_ticks(void)
 /* The pictures (ART_FILE, in game.h) are at the end of the program's own file, as
  * they have terms of their own: NAME-AND-LOOK.md. Last come its length, "BRA1"
  * and the 8 bytes that tell the desktop it's an app. */
-#define ART_MOST	32768
+#define ART_MOST	32768			/* (more than that isn't ours) */
 static unsigned char *art;
 static unsigned long art_size;
 
+/* the pictures, from the end of the file self. It leaves art at 0 if anything isn't as it should be */
 static void read_art(const char *self)
 {
 	unsigned char end[16];
@@ -72,6 +76,7 @@ static void read_art(const char *self)
 
 const unsigned char *plat_art(unsigned long *n) { *n = art_size; return art; }
 
+/* (each thing that can be refused is asked for before the screen is taken) */
 int plat_open(const char *self)
 {
 	struct fb_fix_screeninfo fix;
@@ -107,6 +112,7 @@ int plat_open(const char *self)
 	return 1;
 }
 
+/* (also when the game can't start, so each part only undoes what was done) */
 void plat_close(void)
 {
 	if (kfd >= 0)
@@ -122,12 +128,15 @@ void plat_close(void)
 unsigned char *plat_page(int i) { return page[i]; }
 int plat_back(void) { return back; }
 
+/* the kernel changes the pages at the next blank, and says which that is counted from */
 void plat_flip(void)
 {
 	flipped = ioctl(fbfd, MACPLUSFB_PAGE, back) & 0x7fffffff;
 	back ^= 1;
 }
 
+/* the page is free once a blank has gone by since the flip. (Sleeping till then is for an older
+ * kernel, whose count can't be read in place) */
 void plat_wait(void)
 {
 	if (!count)
@@ -145,8 +154,9 @@ static const struct { unsigned short code, k; } does[] = {
 	{ KEY_P, K_PAUSE }, { KEY_Q, K_QUIT }, { KEY_ESC, K_QUIT },
 	{ KEY_G, K_PULL }, { KEY_T, K_TEST }, { KEY_B, K_BOX }, { KEY_M, K_MENU }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
 };
-static unsigned held;
+static unsigned held;			/* K_ bits that are down now */
 
+/* held, from down: any of the keys that do a thing will do */
 static void look(void)
 {
 	unsigned i;
@@ -157,6 +167,7 @@ static void look(void)
 			held |= does[i].k;
 }
 
+/* every key event since the last time, so that even a tap shorter than a picture counts once */
 unsigned plat_keys(void)
 {
 	struct input_event ev[16];
@@ -178,6 +189,7 @@ unsigned plat_keys(void)
 	return now;
 }
 
+/* (asked every picture, but the desktop's messages only every eighth time) */
 int plat_closed(void)
 {
 	static int look, closed;
@@ -192,9 +204,13 @@ int plat_closed(void)
 
 /* On the apps disk, in the folder where the desktop and its apps keep theirs:
  * the desktop's disk helper does it, by way of a file in memory */
-#define KEEP_TMP	"/tmp/.bitrink"
-#define KEEP_AT		"@0:NugPrefs:" GAME
+#define KEEP_TMP	"/tmp/.bitrink"		/* in memory */
+#define KEEP_AT		"@0:NugPrefs:" GAME	/* on the apps disk, as nug_disk names it */
 
+/* nug_disk takes a letter and up to two names, with tabs between: c copies, x deletes, k makes a
+ * folder, and f writes out what the disk still owes */
+
+/* copied from the disk into memory, and read from there */
 int plat_load(void *to, int n)
 {
 	int fd, got = 0;
@@ -211,6 +227,7 @@ int plat_load(void *to, int n)
 	return got > 0 ? got : 0;
 }
 
+/* written in memory, and copied to the disk from there */
 void plat_save(const void *from, int n)
 {
 	int fd = open(KEEP_TMP, O_WRONLY | O_CREAT | O_TRUNC, 0600), ok;

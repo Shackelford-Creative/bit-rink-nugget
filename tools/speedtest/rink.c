@@ -2,7 +2,9 @@
 /* Bit Rink speed test for Nugget Linux (Mac Plus: 68000, 512x342, 1 bit).
  * Same drawing method as Nugget's sdk/template/game.c: two pages, only
  * what moved is redrawn. Here the page flip and blank wait are stubbed so
- * the 68000's cycles can be counted. NSK skaters (incl. 2 goalies if >=4). */
+ * the 68000's cycles can be counted. NSK skaters (incl. 2 goalies if >=4).
+ * This is a record of the first measurements (README.md), and none of it is in
+ * the game: what it has of hockey is only enough to keep the 68000 as busy. */
 #ifndef NSK
 #define NSK 2
 #endif
@@ -20,15 +22,17 @@
 #define PAGESZ (STRIDE*SH)
 typedef unsigned char u8;
 typedef unsigned short u16;
+/* harness.c's two addresses: where the frame has got to, and the page that shows */
 #define MARK (*(volatile unsigned long *)0xF00000)
 #define PAGEREG (*(volatile unsigned long *)0xF00008)
 static u8 *const page[2] = { (u8 *)0x40000, (u8 *)0x48000 };
-static u8 *const bg = (u8 *)0x50000;
+static u8 *const bg = (u8 *)0x50000;	/* the empty rink */
 
 void *memcpy(void *d, const void *s, unsigned long n){u8*a=d;const u8*b=s;while(n--)*a++=*b++;return d;}
 void *memset(void *d, int c, unsigned long n){u8*a=d;while(n--)*a++=c;return d;}
 
 /* ---- rink art, drawn once into bg (speed doesn't matter) ---- */
+/* a pixel; lines across and down; a circle, or some quarters of one */
 static void pset(int x,int y){ if((unsigned)x<SW&&(unsigned)y<SH) bg[y*STRIDE+(x>>3)]|=0x80>>(x&7); }
 static void hline(int x0,int x1,int y){for(;x0<=x1;x0++)pset(x0,y);}
 static void vline(int x,int y0,int y1,int dash){for(;y0<=y1;y0++)if(!dash||(y0&4))pset(x,y0);}
@@ -61,12 +65,14 @@ static void circle(int cx,int cy,int r,int quad){ /* midpoint; quad mask 1=TL 2=
 #define GLX1 455
 #define SPW 16
 #endif
+/* the middle, the goal's posts and the blue lines */
 #define CX ((RX0+RX1)/2)
 #define CY ((RY0+RY1)/2+1)
 #define GY0 (CY-20)
 #define GY1 (CY+20)
 #define BL0 (CX-(RX1-RX0)/6)
 #define BL1 (CX+(RX1-RX0)/6)
+/* the whole rink, into bg */
 static void draw_rink(void){
 	int t,i;
 	for(t=0;t<3;t++){ /* boards, 3 px thick */
@@ -96,7 +102,8 @@ static const u16 sk_solid[SPH]={0x0000,0x03C0,0x07E0,0x07E0,0x03C0,0x0FF0,0x1FF8
 static const u16 sk_open[SPH]={0x0000,0x03C0,0x0420,0x0420,0x03C0,0x0C30,0x1008,0x2184,0x2244,0x2184,0x1008,0x0810,0x0660,0x0660,0x0C30,0x0C3C,0x1C3E,0x181C};
 static const u8 digit[10][7]={{0x70,0x88,0x98,0xA8,0xC8,0x88,0x70},{0x20,0x60,0x20,0x20,0x20,0x20,0x70},{0x70,0x88,0x08,0x10,0x20,0x40,0xF8},{0xF8,0x10,0x20,0x10,0x08,0x88,0x70},{0x10,0x30,0x50,0x90,0xF8,0x10,0x10},{0xF8,0x80,0xF0,0x08,0x08,0x88,0x70},{0x30,0x40,0x80,0xF0,0x88,0x88,0x70},{0xF8,0x08,0x10,0x20,0x40,0x40,0x40},{0x70,0x88,0x88,0x70,0x88,0x88,0x70},{0x70,0x88,0x88,0x78,0x08,0x10,0x60}};
 
-static u8 pre[3][8][SPH][2*SPB];
+static u8 pre[3][8][SPH][2*SPB];	/* each picture at each of a byte's 8 pixels: masks, then black */
+/* a row of a picture at the top of 32 bits, as wide as this screen wants it */
 static unsigned long widen(u16 v){
 #ifdef LISA
 	unsigned long w=0;int b; /* (no division: the 68000 has none fast) 16 px -> 24 px for the Lisa's tall pixels */
@@ -106,9 +113,11 @@ static unsigned long widen(u16 v){
 	return (unsigned long)v<<16;
 #endif
 }
+/* fills in pre for one picture */
 static void prep1(int id,const u16*img,const u16*msk,int h){int sh,r,k;
 	for(sh=0;sh<8;sh++)for(r=0;r<h;r++){unsigned long m=~(widen(msk[r])>>sh),v=widen(img[r])>>sh;u8*e=pre[id][sh][r];
 		for(k=0;k<SPB;k++){e[k]=m>>(24-8*k);e[SPB+k]=v>>(24-8*k);}}}
+/* a picture over what's there */
 static void blit(u8 *q,int stride,int sh,int id,int h){
 	const u8 *e=pre[id][sh][0];
 	for(;h;h--,q+=stride,e+=2*SPB){ q[0]=(q[0]&e[0])|e[SPB]; q[1]=(q[1]&e[1])|e[SPB+1]; q[2]=(q[2]&e[2])|e[SPB+2];
@@ -135,13 +144,16 @@ static void draw_digit(u8 *p,int bx,int y,int d){ /* byte-aligned, double size *
 /* ---- the game: positions in 1/16 pixel, all 16-bit maths ---- */
 struct sk { short x,y,vx,vy; }; 
 static struct sk sk[NSK];
-static short pkx,pky,pvx,pvy,carrier=-1,cooldown,score[2];
+static short pkx,pky,pvx,pvy;		/* the puck */
+static short carrier=-1,cooldown,score[2];	/* who has it; steps till anyone can take it */
 static unsigned short rnd=12345;
+/* where each page has everything, to be put back before the next time */
 static struct was { short x[NSK],y[NSK],px,py,s0,s1; } was[2];
 #define F(v) ((v)<<4)
 #define ABS(a) ((a)<0?-(a):(a))
 #define NGOALIE (NSK>=4?2:0)
 #define NOUT (NSK-NGOALIE)
+/* everyone in place, the puck in the middle */
 static void faceoff(void){
 	int i;
 	for(i=0;i<NOUT;i++){ int t=i&1,row=i>>1;
@@ -149,6 +161,7 @@ static void faceoff(void){
 	for(i=NOUT;i<NSK;i++){sk[i].x=F(i&1?GLX1-20:GLX0+6);sk[i].y=F(CY-8);sk[i].vx=sk[i].vy=0;}
 	pkx=F(CX-3);pky=F(CY-2);pvx=pvy=0;carrier=-1;cooldown=0;
 }
+/* one 60th of a second: everyone skates, bumps, carries, shoots; the puck slides and goes in */
 static void step(void){
 	int i,j,chaser[2]={-1,-1}; short best[2]={32767,32767};
 	rnd=rnd*5+1; /* 16-bit */

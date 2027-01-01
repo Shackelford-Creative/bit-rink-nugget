@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* main.c: Bit Rink, from the menu to the final horn and round again */
+/* main.c: the game from the menu to the final horn and round again. It joins
+ * the rules (engine.h), the pictures (draw.h) and the machine (plat.h), which
+ * don't know of each other: it reads the keys, steps the rules as often as the
+ * clock says, and has each picture drawn on the page that isn't showing. */
 #include "engine.h"
 #include "draw.h"
 
@@ -37,11 +40,12 @@ static void sounds(void)
 /* ---- the speed test ---- */
 /* T in the menu: half a minute of each game, the same one every time, with
  * made-up keys, and then how many pictures a second it showed */
-#define TEST_TICKS	1800
-static unsigned long test_end;		/* 0: not testing */
-static unsigned test_pictures;
-static u32 test_dice;
+#define TEST_TICKS	1800			/* half a minute of blanks */
+static unsigned long test_end;		/* when it ends, or 0: not testing */
+static unsigned test_pictures;		/* how many it has shown */
+static u32 test_dice;			/* what the made-up keys come from */
 
+/* a new made-up key or two every third of a second, by the game's own clock */
 static unsigned test_keys(void)
 {
 	static const u16 ways[8] = { K_UP, K_UP | K_LEFT, K_UP | K_RIGHT, K_LEFT, K_RIGHT, K_DOWN, K_UP, 0 };
@@ -62,6 +66,9 @@ static unsigned test_keys(void)
 
 /* ---- what's kept: the record, and what was picked last ---- */
 
+/* 33 bytes: "BRK" and the layout's version; the game, level and two teams; the
+ * record, 12 numbers of two bytes, high byte first; and the sum of all those.
+ * A new layout needs a new version number, and to read the old (RELEASING.md) */
 #define KEPT	33
 static void keep(void)
 {
@@ -293,6 +300,7 @@ static int speed_of(int side)
 	return side;
 }
 
+/* both games, and the results till a key is pressed */
 static void speed_test(void)
 {
 	int two = speed_of(2), one = two < 0 ? -1 : speed_of(1);
@@ -303,6 +311,7 @@ static void speed_test(void)
 	wait_key(K_SHOOT | K_OK | K_QUIT, 0);
 }
 
+/* argv[0] is the program's own file, which the pictures are in */
 int main(int argc, char **argv)
 {
 	int go;

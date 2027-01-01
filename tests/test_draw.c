@@ -18,6 +18,7 @@ static void fresh(void)
 
 static int side = 1;	/* skaters a side, or 0 for a shootout */
 
+/* a new game at that level, drawn */
 static void start(int level)
 {
 	engine_start(level, side, 5);
@@ -25,6 +26,7 @@ static void start(int level)
 	fresh();
 }
 
+/* what is picked shows, and a change of pick draws the same menu as starting over */
 static void menu_screen(void)
 {
 	static unsigned char want[PAGE];
@@ -130,6 +132,7 @@ static void crest_shapes(void)
 
 static int lit(int x0, int y0, int x1, int y1) { return (x1 - x0) * (y1 - y0) - ink(0, x0, y0, x1, y1); }
 
+/* the box score for each kind of game */
 static void boxes(void)
 {
 	int k;
@@ -167,6 +170,7 @@ static void boxes(void)
 	memset(record, 0, sizeof record);
 }
 
+/* the lines are where they belong, and both halves match */
 static void rink_shape(void)
 {
 	int x, y, d = 0;
@@ -290,6 +294,7 @@ static void shifts(void)
 	CHECK(!bad, "%d pixels differ", bad);
 }
 
+/* you and the CPU are at the right end, the right way up, in each period */
 static void places(void)
 {
 	int period;
@@ -477,6 +482,7 @@ static void marks(void)
 	}
 }
 
+/* the scoreboard's numerals: 0 to 12 for both, and the clock */
 static void numbers(void)
 {
 	int n, base, was[13];
