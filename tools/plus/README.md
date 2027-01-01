@@ -11,10 +11,13 @@ call the ROM, and only looks at its version word.
 IMAGE.bin is Nugget's kernel and its files, as Nugget's `docker/mkimage.sh` makes them. The top of `plus.c` says
 what a script can hold: keys, the pointer, clicks, a disk going in, and marks to measure the frame rate from.
 
+IMAGE.bin can also be an 800K disk that starts a Mac by itself, such as the one-disk Bit Rink: its own loader runs,
+and the three ROM calls it makes are done by the stand-in.
+
 It also has a SCSI hard disk: `-h DISK.hda`. `mkhd.py` makes one laid out like Nugget's own, to test installing on.
 
 `PROF=FILE` in front writes where the processor's time went, and `prof.py` turns that into a list of functions.
 
-What it can't show: sound, writing to a floppy, and starting from a real boot floppy or hard disk (that part is
-the ROM's). Its speed comes from the 68000's own cycle counts plus the wait while the screen is being read from
+What it can't show: sound, writing to a floppy, and starting from a hard disk, and the ROM's own
+part of starting from a floppy. Its speed comes from the 68000's own cycle counts plus the wait while the screen is being read from
 memory. It is close to [Snow's](../snow/README.md), a little faster, and neither has been compared with a real Plus.

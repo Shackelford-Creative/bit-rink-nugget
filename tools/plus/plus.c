@@ -7,6 +7,9 @@
  *
  *   plus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk] [-h HARD.hda]
  *
+ * IMAGE.bin can be an 800K disk that starts a Mac: it's then started from, by
+ * its own loader.
+ *
  * What the kernel writes to the modem port goes to standard output. With -o,
  * the screen is saved every EVERYth blank (60) from second FROM on. HARD.hda
  * (tools/plus/mkhd.py) is the disk Nugget is told it started from, and what's
@@ -684,6 +687,67 @@ static void tell(const char *name, u64 n, double secs)
 	fputc('\n', stderr);
 }
 
+/* ---- starting from a floppy ---- */
+/* A disk in IMAGE.bin's place is started as the ROM does: its first two blocks
+ * in memory, and run. Nugget's loader calls the ROM for three things only, which
+ * are done here: reading the disk, writing it (locked), and the drive (all well). */
+#define TRAP	0x400			/* where the calls go; nothing is there */
+static int booting;
+static u64 loading_to;
+
+static unsigned be(unsigned a, int n)
+{
+	unsigned x = 0;
+
+	while (n--)
+		x = x << 8 | ram[a++ & (TOP - 1)];
+	return x;
+}
+
+static void put(unsigned a, int n, unsigned x)
+{
+	while (n--)
+		ram[(a + n) & (TOP - 1)] = x, x >>= 8;
+}
+
+static void start_from(void)
+{
+	memcpy(ram + 0x200000, disk, 1024);
+	put(0x28, 4, TRAP);
+	put(0x824, 4, 0x3fa700);	/* ScrnBase */
+	put(0x210, 2, 1);		/* BootDrive */
+	put(0xb34, 2, -5);		/* BtDskRfn: .Sony */
+	put(0, 4, 0x1ff000);
+	put(4, 4, 0x200002);
+	booting = 1;
+}
+
+static void rom_call(void)
+{
+	unsigned sp = m68k_get_reg(0, M68K_REG_SP), pc = be(sp + 2, 4), what = be(pc, 2);
+	unsigned pb = m68k_get_reg(0, M68K_REG_A0), to = be(pb + 32, 4), n = be(pb + 36, 4), from = be(pb + 46, 4);
+	int err = 0;
+
+	if (what == 0xa002) {
+		if (from + n > 1600 * 512 || (to & (TOP - 1)) + n > TOP)
+			err = -50;
+		else {
+			memcpy(ram + to, disk + from, n);
+			put(pb + 40, 4, n);
+			/* (a guess: 25 KB a second, as an 800K drive manages at best) */
+			loading_to = now + (u64)n * HZ / 25000;
+		}
+	} else if (what == 0xa003)
+		err = -44;
+	else if (what != 0xa004)
+		fprintf(stderr, "the loader called the ROM: %04x at %06x\n", what, pc), err = -50;
+	put(pb + 16, 2, err);
+	put(sp + 2, 4, pc + 2);
+	m68k_set_reg(M68K_REG_D0, err);
+	m68k_set_reg(M68K_REG_PC, TRAP + 2);
+	put(TRAP + 2, 2, 0x4e73);	/* rte */
+}
+
 int main(int c, char **v)
 {
 	const char *dir = 0;
@@ -731,6 +795,12 @@ int main(int c, char **v)
 		}
 	ram[0x109] = 0x40;		/* MemTop, as the ROM leaves it: 4 MB */
 	ram[2] = 0x3f, ram[6] = 0x10;	/* (the stack; start at 0x1000) */
+	if (n == 1600 * 512 && ram[0x1000] == 'L' && ram[0x1001] == 'K') {
+		disk = calloc(1600, 512);
+		memcpy(disk, ram + 0x1000, n);
+		memset(ram + 0x1000, 0, n);
+		start_from();
+	}
 	if (getenv("PROF")) {
 		prof = calloc(TOP / 2, sizeof *prof);
 		prof_from = getenv("PROFFROM") ? atof(getenv("PROFFROM")) : 0;
@@ -743,8 +813,12 @@ int main(int c, char **v)
 		unsigned pc = m68k_get_reg(0, M68K_REG_PC);
 		u64 t, was = now;
 
+		if (booting && pc == TRAP)
+			rom_call();
+		else if (pc == 0x1000)
+			booting = 0;		/* (Nugget, from here) */
 		bus = now;
-		t = m68k_execute(1);
+		t = now < loading_to ? 200 : m68k_execute(1);	/* (the ROM waits for the disk) */
 		now += t;
 		if (bus > now)
 			stalls += bus - now, now = bus;
@@ -754,6 +828,8 @@ int main(int c, char **v)
 			next_blank += FRAME;
 			ifr |= 2;
 			blanks++;
+			if (booting)
+				put(0x16a, 4, blanks);	/* Ticks */
 			do_now();
 			if (dir && blanks % every == 0 && now >= from * HZ)
 				picture(dir, blanks);

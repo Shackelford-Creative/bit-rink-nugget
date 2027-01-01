@@ -18,8 +18,8 @@ Nugget Linux, in two emulated Macintosh Pluses. Nobody has played it on a real o
 
 | | |
 | --- | --- |
-| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk |
-| Still to come | The shootout, pulling the goalie, broken sticks and glass, the fourteen teams and their crests, the box score and saved record, a one-disk version, and the Apple Lisa |
+| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
+| Still to come | The shootout, pulling the goalie, broken sticks and glass, the fourteen teams and their crests, the box score and saved record, and the Apple Lisa |
 | Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 shows between 22 and 29, depending on which emulator you believe |
 
 [PLAN.md](PLAN.md) is the whole plan, with the reasons.
@@ -28,13 +28,15 @@ Nugget Linux, in two emulated Macintosh Pluses. Nobody has played it on a real o
 
 | Machine | Nugget Linux to use |
 | --- | --- |
-| Macintosh Plus, SE or Classic with 4 MB | Its two-disk set, or its hard disk version. Its single 800K disk can't open other floppies, so the game doesn't work with it |
+| Macintosh Plus, SE or Classic with 4 MB | Its two-disk set, or its hard disk version. Its single 800K disk can't open other floppies, so the game doesn't work with it. Or none: one version of the game's disk starts the Mac by itself |
 | Lisa 2/10 with 2 MB | Planned |
 | Faster Macs, the PowerPC 601 card, the NeXTstation | Maybe later, with more to see and hear and the same rules |
 
 ## How to play
 
-Put the floppy in once Nugget Linux's desktop is up, open its icon, open **Games**, and open **Bit Rink**. To
+**With the one-disk version,** start the Mac from it. The menu comes up by itself in about two minutes.
+
+**With the plain floppy,** put it in once Nugget Linux's desktop is up, open its icon, open **Games**, and open **Bit Rink**. To
 keep it, drag Bit Rink into the Games folder on your hard disk: it is then in the Apps menu, under Games.
 
 | Key | What it does |

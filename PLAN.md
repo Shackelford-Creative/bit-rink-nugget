@@ -188,6 +188,7 @@ The game passes only when it passes on every system in this table. A system that
 | Processor cost per frame | The 68000 simulator used for the speed test | Each frame stays inside its speed budget |
 | Mac Plus, two-disk system | The stand-in (tools/plus), on GitHub Actions | Starts from the game’s floppy, plays, quits, within memory and speed |
 | Mac Plus, speed | Snow’s Mac Plus with two corrections (tools/snow) | The most realistic frame rate without a real machine |
+| Mac Plus, the one-disk version | The stand-in, by the disk’s own loader | Goes from starting the Mac into the game, plays, quits |
 | Mac Plus, hard disk system | The stand-in, with a disk laid out like Nugget’s | Installs by dragging, and opens with no floppy |
 | Mac SE and Mac Classic | MAME | Keyboard and screen work on the other two stated Macs |
 | Lisa 2/10 | LisaEm with Nugget’s patch | Starts from the hard disk, plays a full game, within 120 KB |

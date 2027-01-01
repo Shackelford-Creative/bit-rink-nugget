@@ -55,6 +55,9 @@ from Nugget's Apps menu with no floppy in. It keeps the screens, and fails if th
 be or gets slower than it is now. With `MAC=build/snowplus` it plays on [Snow's](../tools/snow/README.md) instead,
 without the hard disk.
 
+`tests/onedisk.py build/bit-rink-one-disk.dsk SCREENS` starts from the [one-disk version](../tools/onedisk/README.md)
+by its own loader, plays a period, quits to the desktop and opens the game again.
+
 [tools/nugget](../tools/nugget/README.md) makes the image and the floppy. GitHub Actions does all of it on every
 push (`.github/workflows/nugget.yml`) and keeps the floppy and the screens with the run.
 
