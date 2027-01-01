@@ -6,11 +6,9 @@
 #   DIR/src                            Nugget's source, with its SDK
 #   DIR/image.bin                      the kernel and desktop, for tools/plus
 #   DIR/onedisk                        the one-disk version's system (tools/onedisk)
-# Needs Docker, about 15 GB and about an hour; the versions are pinned here.
+# Needs Docker, about 15 GB and about an hour; the versions are in pins.sh.
 set -e
-NUGGET=0f9b1b412f5157dfa1afc3e47dc1fc86f25b4830
-LINUX=4fa7985a3433f5815a558b7a099d6498aa5cef9b
-WINDOWS=3b20527696f29ddd6726f291400895a034fbec0a
+. "$(dirname "$0")/pins.sh"
 HERE=$(cd "$(dirname "$0")/../onedisk" && pwd)
 LOGO=$HERE/../../art/logo.txt
 [ -f "$LOGO" ] || LOGO=$HERE/logo.txt
@@ -29,9 +27,9 @@ if [ ! -f "$D/sources" ]; then
   git -C "$S/src/linux" apply "$S/patches/linux-7.3.5-macplus.patch"
   at ghaerr/microwindows $WINDOWS "$S/desktop/microwindows"
   git -C "$S/desktop/microwindows" apply "$S/desktop/microwindows.patch"
-  H=hfsutils_3.2.6.orig.tar.gz
-  curl -sfL --retry 3 -o "$D/$H" "http://archive.ubuntu.com/ubuntu/pool/main/h/hfsutils/$H"
-  echo "bc9d22d6d252b920ec9cdf18e00b7655a6189b3f34f42e58d5bb152957289840  $D/$H" | sha256sum -c -
+  H=$HFSUTILS
+  curl -sfL --retry 3 -o "$D/$H" "$HFSUTILS_AT"
+  echo "$HFSUTILS_SUM  $D/$H" | sha256sum -c -
   tar xf "$D/$H" -C "$S/hfs"
   patch -s -p1 -d "$S/hfs/hfsutils-3.2.6" < "$S/hfs/hfsutils.patch"
   python3 -I "$S/mklogo.py" "$S/asciilogo.txt" > "$S/src/linux/arch/m68k/68000/macplus/nugget_logo.h"

@@ -32,7 +32,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: kit.tar.gz
-          key: nugget-${{ hashFiles('tools/nugget/build.sh', 'tools/onedisk/base.sh', 'tools/onedisk/busybox.frag', 'tools/onedisk/*.py', 'tools/onedisk/logo.txt', 'tools/game.sh', 'src/game.h', 'art/game.h', 'art/logo.txt') }}
+          key: nugget-${{ hashFiles('tools/nugget/build.sh', 'tools/nugget/pins.sh', 'tools/onedisk/base.sh', 'tools/onedisk/busybox.frag', 'tools/onedisk/*.py', 'tools/onedisk/logo.txt', 'tools/game.sh', 'src/game.h', 'art/game.h', 'art/logo.txt') }}
       - name: Build Nugget Linux from its source
         if: steps.kit.outputs.cache-hit != 'true'
         run: |
@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: kit.tar.gz
-          key: nugget-${{ hashFiles('tools/nugget/build.sh', 'tools/onedisk/base.sh', 'tools/onedisk/busybox.frag', 'tools/onedisk/*.py', 'tools/onedisk/logo.txt', 'tools/game.sh', 'src/game.h', 'art/game.h', 'art/logo.txt') }}
+          key: nugget-${{ hashFiles('tools/nugget/build.sh', 'tools/nugget/pins.sh', 'tools/onedisk/base.sh', 'tools/onedisk/busybox.frag', 'tools/onedisk/*.py', 'tools/onedisk/logo.txt', 'tools/game.sh', 'src/game.h', 'art/game.h', 'art/logo.txt') }}
       - name: Build the game and its floppy
         run: |
           mkdir -p "$KIT"

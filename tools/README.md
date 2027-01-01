@@ -11,4 +11,5 @@ None of these is needed to change the rules, the drawing or the menu: `tests/run
 | [onedisk](onedisk/README.md) | One disk that starts straight into the game | Docker, genromfs, zopfli |
 | [art](art/README.md) | The letters, and Nugget Hockey's free pictures (Bit Rink's are in [../art](../art/README.md)) | Python |
 | `game.sh` | Says what the game is called, for the other scripts ([../FORKING.md](../FORKING.md)) | |
+| `release-notes.sh` | Writes a release's text ([../RELEASING.md](../RELEASING.md)) | |
 | [speedtest](speedtest/README.md) | The first test of whether this could work at all. Kept as a record | Musashi |

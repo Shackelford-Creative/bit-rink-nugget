@@ -28,9 +28,11 @@ These numbers are this repository's own. The web and App Store versions of Bit R
 
 1. Put the date in the changelog's newest heading: `## 0.1.0 (2027-01-31)`.
 2. Merge that by pull request, with the "Tests" and "Nugget Linux" checks passing.
-3. Check the two things under "Before any release" below.
-4. Tag that commit on `main` `v` and the version, such as `v0.1.0`, and make a GitHub release from the tag with the
-   changelog's text, the floppy images and the source note. Mark it as a pre-release if the version has a `-` in it.
+3. Check the first thing under "Before any release" below.
+4. On GitHub, open **Actions**, then **Release**, and press **Run workflow** on `main`. It takes the floppies that
+   the "Nugget Linux" check built and played from that commit, packs their source, and drafts a release with both and
+   the changelog's text. It stops if a check hasn't passed or the changelog has no date.
+5. Read the draft under **Releases** and press **Publish**. That also makes the tag, such as `v0.1.0`.
 
 A released version is never changed. A mistake in one is fixed in the next.
 
@@ -50,4 +52,5 @@ from. The release's text carries a source note:
 | The one-disk version | The same, with Linux, BusyBox and Nugget Linux's desktop | All of that, and a source archive attached to the release: the kernel, BusyBox and uClibc-ng as built, with Nugget Linux's changes and ours (`tools/onedisk`) |
 
 A link to someone else's repository is not enough for the one-disk version, because that repository can change or
-go away. The archive is attached to our release.
+go away. The archive is attached to our release. `tools/nugget/sources.sh` makes it, for both disks, from the versions in
+`tools/nugget/pins.sh` that the disks are built from, and `tools/release-notes.sh` writes the note.
