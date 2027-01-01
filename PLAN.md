@@ -138,7 +138,7 @@ The Lisa’s memory is the tightest limit in the whole plan, and the Mac’s lim
 | Budget | Mac Plus, SE, Classic | Lisa 2/10 |
 | --- | --- | --- |
 | Free memory with the desktop running | A few hundred KB | 112 to 160 KB in Nugget’s notes, with a largest single piece of 60 to 116 KB |
-| Program size | Up to 60 KB | Up to 48 KB, because the Lisa runs apps from a copy held in memory. Nugget’s own Lisa games are about 15 to 45 KB. |
+| Program size | Up to 60 KB planned; 89 KB as built, which these Macs have room for | Up to 48 KB. The Mac’s 89 KB has to shrink by nearly half before it fits, because the Lisa runs apps from a copy held in memory. Nugget’s own Lisa games are about 15 to 45 KB. |
 | Working memory | Up to 64 KB | Up to 56 KB, in blocks of 32 KB or less |
 | Kept rink picture | 22 KB | 27 KB |
 | Ready-shifted sprites | About 17 KB for 20 pictures | About 12 KB for 10 pictures, with fewer skating poses |
