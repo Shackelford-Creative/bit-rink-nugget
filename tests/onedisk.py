@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """onedisk.py DISK.dsk [OUTDIR]: the disk that starts straight into the game.
 
 The Macintosh Plus stand-in (tools/plus) starts from it, by the disk's own

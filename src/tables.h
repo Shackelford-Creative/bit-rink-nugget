@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* made by mktables.py: change that, not this */
 static const u16 along[1028] = {
 	16384, 0, 0, 0, 16384, 96, 1, 0, 16383, 160, 3, 0,

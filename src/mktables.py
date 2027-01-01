@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """mktables.py: writes src/tables.h, the lookup tables of fixed.c and engine.c."""
 import math, os
 def arr(name, t, vals):
@@ -20,8 +21,8 @@ logs = [round(-math.log(1 - .98 * (i + .5) / 32) * 256) for i in range(32)]
 # t^0.8, 1 = 4096, t in 64ths
 p8 = [round(4096 * (i / 64) ** .8) for i in range(65)]
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tables.h'), 'w') as f:
-    f.write('/* made by mktables.py: change that, not this */\n')
+    f.write('/* SPDX-License-Identifier: GPL-2.0-only */\n/* made by mktables.py: change that, not this */\n')
     f.write(arr('along', 'u16', along) + arr('sine', 'i16', sine))
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tables_draw.h'), 'w') as f:
-    f.write('/* made by mktables.py: change that, not this */\n')
+    f.write('/* SPDX-License-Identifier: GPL-2.0-only */\n/* made by mktables.py: change that, not this */\n')
     f.write(arr('wait_log', 'i16', logs) + arr('pow8', 'i16', p8))

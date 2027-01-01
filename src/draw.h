@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* draw.h: the pictures, in black and white. No machine in it: it draws on pages. */
 #ifndef DRAW_H
 #define DRAW_H

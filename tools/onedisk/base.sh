@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
 # base.sh: in Nugget's build container (or with its folders in the same
 # places), after its single-disk system is built (userland/build-userland.sh
 # and docker/kbuild.sh without NET): makes the one-disk Bit Rink's system from

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # app.sh DIR: builds the game with Nugget's own SDK (DIR: see build.sh), and
 # puts it on an 800K floppy: build/Bit Rink, build/bit-rink.dsk and .image.
 # Needs Docker, and Python's machfs for the floppy.

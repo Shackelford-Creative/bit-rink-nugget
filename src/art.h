@@ -1,5 +1,6 @@
 /* made by tools/art/mkart.py: change that, not this */
-/* these pictures are Bit Rink's look, which isn't under the GPL: NAME-AND-LOOK.md */
+/* Copyright Shackelford Creative, LLC. These pictures are Bit Rink's art, which isn't under the GPL:
+ * NAME-AND-LOOK.md has their terms. (The letters at the end are code, and are.) */
 /* a picture: bytes a row, rows, where its feet are, where it starts */
 static const struct pic { unsigned char nb, h, ax, ay; unsigned short at; } pics[17] = {
 	{ 4, 43, 13, 38, 0 },	/* solid back, stride 0 */

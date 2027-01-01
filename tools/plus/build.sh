@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # build.sh: makes build/plus, the Macintosh Plus stand-in (plus.c). Needs
 # Musashi (github.com/kstenerud/Musashi), built with make, at $MUSASHI.
 set -e

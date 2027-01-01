@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* balance.c: full games, 1-on-1 and 2-on-2, by the test player, a line a level, to set
  * beside the same table from Bit Rink's own engine (tests/README.md). */
 #include <stdio.h>

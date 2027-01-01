@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* sim.c: runs the game on a simulated 68000 (Musashi) at a Mac Plus's speed,
  * to see its screens and count what a frame costs.
  *

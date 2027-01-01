@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* Bit Rink speed test for Nugget Linux (Mac Plus: 68000, 512x342, 1 bit).
  * Same drawing method as Nugget's sdk/template/game.c: two pages, only
  * what moved is redrawn. Here the page flip and blank wait are stubbed so

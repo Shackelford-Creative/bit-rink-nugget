@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # run.sh: the unit tests, on this computer: the rules, the drawing, the menu
 # and game loop, and the Macintosh part. "run.sh balance [games]" also prints
 # the table of scores to set beside Bit Rink's own (README.md).

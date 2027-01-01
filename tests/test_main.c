@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* test_main.c: the menu and the game's loop, with keys held by a script */
 #include "check.h"
 #include "fakeplat.h"

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* main.c: Bit Rink, from the menu to the final horn and round again */
 #include "engine.h"
 #include "draw.h"

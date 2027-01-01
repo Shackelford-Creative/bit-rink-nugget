@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* plat.h: what each machine does for the game (plat_mac.c; plat_lisa.c later) */
 #ifndef PLAT_H
 #define PLAT_H

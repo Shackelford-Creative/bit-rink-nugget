@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """desktop.py NUGDESK.C OUT.C: Nugget's desktop as the one-disk Bit Rink has
 it: under its own name (Nugget asks that of anything shared), and the game
 opened as soon as the desktop is up. The installer isn't offered. Each change

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* made by mktables.py: change that, not this */
 static const i16 wait_log[32] = {
 	4, 12, 20, 29, 38, 47, 57, 67, 77, 88, 99, 111,

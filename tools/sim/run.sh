@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # run.sh SECONDS LEVEL [OUTDIR EVERY]: the game on a simulated 68000 (sim.c).
 # Needs gcc-m68k-linux-gnu, and Musashi (github.com/kstenerud/Musashi), built
 # with make, at $MUSASHI.

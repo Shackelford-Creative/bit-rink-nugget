@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* (for the tests, which run where there's no Linux: Linux's own numbers) */
 #include <sys/ioctl.h>
 #define EV_KEY		1

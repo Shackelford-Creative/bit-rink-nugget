@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 | (this section goes first in the program, where the simulator starts)
 	.section .text.unlikely,"ax"
 	.globl _start

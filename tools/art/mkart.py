@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """mkart.py: writes src/art.h, the players as black and white pictures.
 
+Copyright Shackelford Creative, LLC. The shapes drawn here are Bit Rink's art, which
+isn't under the GPL: NAME-AND-LOOK.md has their terms.
+
 The shapes are Bit Rink's own (SpriteForge in Sprites.swift, the standard look),
 drawn again here at this screen's size in black, white and a dot pattern, rather
 than shrunk from color pictures: a plain conversion turns to mush in one bit.
@@ -214,7 +217,7 @@ def main():
     glyphs = {(' ' if k == 'space' else k): v.split('/') for k, v in font}
     with open(os.path.join(root, 'art.h'), 'w') as f:
         f.write('/* made by tools/art/mkart.py: change that, not this */\n')
-        f.write("/* these pictures are Bit Rink's look, which isn't under the GPL: NAME-AND-LOOK.md */\n")
+        f.write("/* Copyright Shackelford Creative, LLC. These pictures are Bit Rink's art, which isn't under the GPL:\n * NAME-AND-LOOK.md has their terms. (The letters at the end are code, and are.) */\n")
         f.write('/* a picture: bytes a row, rows, where its feet are, where it starts */\n')
         f.write('static const struct pic { unsigned char nb, h, ax, ay; unsigned short at; } pics[%d] = {\n%s\n};\n' % (len(info), '\n'.join(info)))
         f.write('/* a row: its mask, then its black */\nstatic const unsigned char pic_data[%d] = {\n' % len(data))

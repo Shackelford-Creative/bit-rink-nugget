@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* rules.h: what the rules' two files, engine.c and shootout.c, share */
 #ifndef RULES_H
 #define RULES_H

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-only
 //! snowplus: Nugget Linux on Snow's Macintosh Plus, without Apple's ROM.
 //!
 //! Snow (https://snowemu.com, MIT) copies the Macintosh Plus's hardware cycle by

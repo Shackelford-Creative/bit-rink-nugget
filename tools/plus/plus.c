@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* plus.c: a stand-in for a Macintosh Plus, enough of one to start Nugget Linux
  * without Apple's ROM: the 68000 (Musashi), 4 MB, the screen's two pages, the
  * VIA's timers, blanks and keyboard, the serial chip, and a mouse. Its "ROM" is

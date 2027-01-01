@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """prof.py PROFILE KERNEL_SYMS APP_SYMS [APP_TEXT_SIZE]: where the time went.
 
 PROFILE is what PROF=file makes plus write; the symbol files are `nm -n` of

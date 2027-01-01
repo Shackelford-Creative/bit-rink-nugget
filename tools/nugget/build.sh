@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # build.sh DIR: builds Nugget Linux from its source into DIR, as its README
 # says to (its "set" with the desktop), and leaves what the tests need:
 #   DIR/x-tools, DIR/work/sysroot-bb   the compiler and C library for apps

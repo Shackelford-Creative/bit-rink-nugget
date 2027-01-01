@@ -64,8 +64,10 @@ the screens for you to download.
   slow at both.
 - **The rules never touch the machine.** `engine.c` and `shootout.c` know nothing of screens, keys or sound.
 - **Never add a ROM file, or a disk image with someone else's software on it.**
-- **Only send what you may give away.** Code is published under the [GPL version 2](LICENSE), and pictures and
-  screen designs on the terms in [NAME-AND-LOOK.md](NAME-AND-LOOK.md).
+- **Only send what you may give away.** Code is published under the [GPL version 2](LICENSE), and you also let
+  Shackelford Creative use it in the other versions of Bit Rink. Pictures go on the art terms.
+  [NAME-AND-LOOK.md](NAME-AND-LOOK.md) has both.
+- **A license line at the top of a new file:** `SPDX-License-Identifier: GPL-2.0-only`, as the others have.
 
 ## Send it
 

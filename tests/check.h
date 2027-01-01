@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* check.h: what every test file here counts with */
 #include <stdio.h>
 #include <stdlib.h>

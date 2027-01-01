@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # version.sh: the version is a SemVer one, and the changelog's newest is the same
 cd "$(dirname "$0")/.." || exit 1
 v=$(sed -n 's/^#define VERSION "\(.*\)"$/\1/p' src/version.h)

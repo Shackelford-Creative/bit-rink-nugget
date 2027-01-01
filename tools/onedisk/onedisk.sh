@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # onedisk.sh DIR: puts the game (build/Bit Rink, from tools/nugget/app.sh) on a
 # disk that starts straight into it: build/bit-rink-one-disk.dsk and .image.
 # DIR has the system base.sh made. Needs genromfs, zopfli and Python's machfs.

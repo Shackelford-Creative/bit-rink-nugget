@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* test_draw.c: the drawing's tests, on a made-up machine */
 #include "check.h"
 #include "fakeplat.h"

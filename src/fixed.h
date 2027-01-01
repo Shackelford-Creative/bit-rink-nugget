@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* fixed.h: whole-number maths for the rules. No floating point, no machine.
  *
  * fx    a distance in 1/256 rink unit

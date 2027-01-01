@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """loader.py STAGE2.C OUT.C: Nugget's floppy loader with the disk's own name
 over the progress bar."""
 import sys

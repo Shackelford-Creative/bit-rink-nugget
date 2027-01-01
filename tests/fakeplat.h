@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* fakeplat.h: a machine for the tests: two pages of memory with guards round
  * them, a clock the test moves, and keys the test holds */
 #include "../src/engine.h"

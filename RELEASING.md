@@ -28,7 +28,26 @@ These numbers are this repository's own. The web and App Store versions of Bit R
 
 1. Put the date in the changelog's newest heading: `## 0.1.0 (2027-01-31)`.
 2. Merge that by pull request, with the "Tests" and "Nugget Linux" checks passing.
-3. Tag that commit on `main` `v` and the version, such as `v0.1.0`, and make a GitHub release from the tag with the
-   changelog's text and the floppy images. Mark it as a pre-release if the version has a `-` in it.
+3. Check the two things under "Before any release" below.
+4. Tag that commit on `main` `v` and the version, such as `v0.1.0`, and make a GitHub release from the tag with the
+   changelog's text, the floppy images and the source note. Mark it as a pre-release if the version has a `-` in it.
 
 A released version is never changed. A mistake in one is fixed in the next.
+
+## Before any release
+
+**The art is out of the program.** The pictures are not under the GPL ([NAME-AND-LOOK.md](NAME-AND-LOOK.md)), and
+Nugget Linux's app library, which every build of the game contains, is. A program with both compiled in can't be
+shared on both sets of terms. No release is made until the pictures are data the program reads
+([PLAN.md](PLAN.md)).
+
+**Every disk points to its source.** The GPL asks that whoever gets a program can get the source it was built
+from. The release's text carries a source note:
+
+| Disk | What is on it | The source note names |
+| --- | --- | --- |
+| The plain floppy | The game, built with Nugget Linux's app library and uClibc-ng | This repository at the release's tag, and the Nugget Linux commit it was built with (`tools/nugget/build.sh` has it) |
+| The one-disk version | The same, with Linux, BusyBox and Nugget Linux's desktop | All of that, and a source archive attached to the release: the kernel, BusyBox and uClibc-ng as built, with Nugget Linux's changes and ours (`tools/onedisk`) |
+
+A link to someone else's repository is not enough for the one-disk version, because that repository can change or
+go away. The archive is attached to our release.

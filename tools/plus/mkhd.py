@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """mkhd.py IMAGE.bin OUT.hda: a 5 MB SCSI hard disk for the stand-in (plus -h),
 laid out as Nugget's own (floppy/mkhda.py, mkfloppy.py --size): a partition map,
 then the volume Nugget HD with the system in a file and the Applications and

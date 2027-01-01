@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
 """prof.py GAME.elf PROF: each function's share of the time (run.sh with PROF=file)"""
 import bisect, subprocess, sys
 

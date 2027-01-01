@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* autopilot.h: plays your side the way Bit Rink's own test player does
  * (Autopilot.swift), so the two engines' scores can be compared. */
 #include <math.h>

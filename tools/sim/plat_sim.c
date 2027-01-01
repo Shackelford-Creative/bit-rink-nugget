@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* plat_sim.c: the machine part for tools/sim/sim.c, a 68000 with a Mac Plus's
  * screen, clock and speed but none of its ROM, and no Nugget Linux. */
 #include "../../src/plat.h"

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* test.c: the rules' tests. Runs on any computer: tests/run.sh */
 #include "check.h"
 #include "autopilot.h"

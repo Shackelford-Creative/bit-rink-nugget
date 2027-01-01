@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
 """nugget.py IMAGE.bin DISK.dsk [OUTDIR]: the game on Nugget Linux itself.
 
 Starts Nugget's desktop in the Macintosh Plus stand-in (tools/plus), opens the

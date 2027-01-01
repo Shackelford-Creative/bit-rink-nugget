@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* draw.c: see draw.h
  *
  * The rink, the boards and the panels are drawn once into bg. Each frame puts

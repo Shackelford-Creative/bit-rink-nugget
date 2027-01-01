@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
 # build.sh: builds snowplus, with Snow's source in build/snow (needs git and Rust)
 set -e
 cd "$(dirname "$0")/../.."

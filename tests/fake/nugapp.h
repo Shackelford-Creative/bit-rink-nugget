@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* (Nugget Linux's app library, as far as plat_mac.c uses it, for the tests) */
 enum { NUG_REDRAWS = 1, NUG_DIRECT = 2, NUG_NOPOINTER = 4 };
 enum { NUG_CLOSED = 1, NUG_OTHER };

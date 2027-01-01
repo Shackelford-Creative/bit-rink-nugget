@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* engine.h: Bit Rink's rules. It knows nothing of screens, keys or sound.
  *
  * Call engine_start, then engine_step 60 times a second of game time with the

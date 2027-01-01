@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* plat_mac.c: the Macintosh Plus, SE and Classic, on Nugget Linux's desktop
  *
  * The whole screen, borrowed from the desktop, with the Plus's two pages: one

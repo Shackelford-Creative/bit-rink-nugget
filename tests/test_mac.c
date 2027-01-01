@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* test_mac.c: the Macintosh part's tests, against a made-up Nugget Linux: what
  * it asks for, what it makes of the keys, and that it gives everything back */
 #include "check.h"

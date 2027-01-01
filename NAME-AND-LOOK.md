@@ -1,35 +1,56 @@
-# The name and the look
+# The name and the art
 
-Copyright 2026-2027 Shackelford Creative, LLC.
+Bit Rink is free to play, copy and share. Its code is open source. Its name and its art stay ours.
 
-Bit Rink is free to play, copy and share. Its code is open source. Its name and its look are not: they stay ours.
+This page is what we mean, in plain words. It is not legal advice, and a lawyer has not yet checked it.
 
-| What | Who may use it |
-| --- | --- |
-| The code: everything here that isn't listed below | Anyone, under the [GNU General Public License, version 2](LICENSE) |
-| The name "Bit Rink" and its title | Ours. All rights reserved, apart from what is allowed below |
-| The look: the pictures (`src/art.h`, `tools/art/`, `design/`) and the design of the screens | Ours. All rights reserved, apart from what is allowed below |
+| What | Where | Terms |
+| --- | --- | --- |
+| The code | Everything here that isn't listed below | [GNU General Public License, version 2](LICENSE) only (`GPL-2.0-only`) |
+| The art | The pictures of the players, crests and title: `src/art.h`, `tools/art/mkart.py`, `design/` | Copyright Shackelford Creative, LLC. The art terms below |
+| The name | "Bit Rink", and its title as drawn | A trademark of Shackelford Creative, LLC. The name terms below |
 
-## What you may do without asking
+The lettering (`tools/art/font.txt`) and the code that lays out the screens are code, under the GPL.
 
-- **Play it, copy it and share it,** free or as part of a collection, as long as it is the game as we released it
-  here, unchanged.
-- **Ship it with Nugget Linux.** Any official Nugget Linux repository, release or disk may include the game as we
-  released it here, with its name and its look. It may be built again from our source, or packed in another disk or
-  file format, as long as the game itself is unchanged.
-- **Work on it.** You may change your copy, name and look included, to try something out or to send us a change.
-- **Say what yours came from,** such as "based on the code of Bit Rink".
+## The art
+
+You may, without asking:
+
+- **Copy and share it unchanged,** with the game as we released it here, free or as part of a collection.
+- **Ship it with Nugget Linux.** Any official Nugget Linux repository, release or disk may include the game and
+  its art as we released them. The game may be built again from our source, or packed in another disk or file
+  format, as long as the art is unchanged.
+- **Change it in your own copy,** to try something out or to send us a change.
+
+You may not share changed art, or use the art in something else, without asking first in
+[an issue](https://github.com/Shackelford-Creative/bit-rink-nugget/issues).
+
+The art is kept apart from the program so that these terms and the GPL don't meet in one file: the program is
+GPL, and the art is data it reads. ([PLAN.md](PLAN.md): until that is built the pictures are still compiled in,
+and no release is made.)
+
+## The name
+
+A name is protected as a trademark, not by copyright. "Bit Rink" tells people a game is ours.
+
+- **The game as we released it** keeps its name wherever it is shared, official Nugget Linux releases included.
+- **A changed version that you share** needs a name and a title of its own, and must not pass itself off as Bit
+  Rink. You may say what it came from, such as "based on the code of Bit Rink".
 
 ## If you share a changed version
 
-Give it a name of its own, and its own title, pictures and screen design. The code is yours to use under the GPL.
-
-To use the name or the look in some other way, ask first in
-[an issue](https://github.com/Shackelford-Creative/bit-rink-nugget/issues).
+The code is yours to use under the GPL. Give your version its own name and title, and its own pictures in place
+of ours.
 
 ## If you send us a change
 
-Code you send is under the GPL, like the rest. Pictures and screen designs you send become part of the look: you
-give us permission to use them and to offer them on this page's terms, and you keep your own rights in them.
+- **Code** you send is under the GPL, version 2 only, like the rest. You also let Shackelford Creative use it in
+  the other versions of Bit Rink, which are not open source. Without that, a fix made here could never reach them.
+- **Pictures** you send become part of the art: you give us permission to use them and to offer them on this
+  page's terms, and you keep your own rights in them.
 
-Nugget Linux's name and code belong to its author, and nothing here changes its license.
+## Other people's work
+
+Nugget Linux's name and code belong to its author, and nothing here changes its license. A disk of ours that
+holds Nugget Linux itself (the one-disk version) holds Linux, BusyBox and uClibc-ng too, each under its own
+license. [RELEASING.md](RELEASING.md) says how every release points to their source.

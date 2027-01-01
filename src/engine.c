@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* engine.c: see engine.h */
 #include "rules.h"
 #include "tables_draw.h"

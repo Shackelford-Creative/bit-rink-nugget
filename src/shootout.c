@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* shootout.c: best of 5, then sudden death. You shoot first in each round, at
  * the top net, and then tend the bottom one. From Bit Rink's
  * ShootoutEngine.swift, whose view of your shot is over the shooter's shoulder:

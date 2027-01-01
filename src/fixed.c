@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
 /* fixed.c: see fixed.h */
 #include "fixed.h"
 #include "tables.h"
