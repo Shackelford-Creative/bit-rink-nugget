@@ -1,0 +1,53 @@
+/* fixed.h: whole-number maths for the rules. No floating point, no machine.
+ *
+ * pos   a place on the rink, 16.16: whole rink units in the top half
+ * fx    a distance in 1/256 rink unit (a pos shifted down by 8)
+ * vel   a speed in 1/4096 rink unit a step (60 steps a second)
+ * unit  a direction, 1 = 16384
+ */
+#ifndef FIXED_H
+#define FIXED_H
+
+typedef signed char i8;
+typedef unsigned char u8;
+typedef short i16;
+typedef unsigned short u16;
+typedef int i32;		/* (32 bits on the 68000 and on a modern computer) */
+typedef unsigned int u32;
+
+typedef struct { i32 x, y; } pos;
+typedef struct { i16 x, y; } vec;	/* fx, vel or unit, by use */
+
+/* constants written in rink units, and rink units a second */
+#define FX(u)	((i16)((u) * 256 + ((u) < 0 ? -.5 : .5)))
+#define POS(u)	((i32)((u) * 65536))
+#define VEL(u)	((i16)((u) * 4096 / 60 + .5))
+#define ACC(u)	((i16)((u) * 4096 / 3600 + .5))
+#define SECS(s)	((i16)((s) * 60 + .5))
+#define ONE	16384
+
+/* 16 x 16 -> 32: a single muls on the 68000 */
+#define MUL(a, b)	((i32)(i16)(a) * (i16)(b))
+
+/* the direction of (x, y) in *n, and its length in the same measure as x, y */
+i16 norm(i16 x, i16 y, vec *n);
+/* (x, y) no longer than max */
+void limit(vec *v, i16 max);
+/* a . n, n a unit */
+#define DOT(ax, ay, n)	((i16)((MUL(ax, (n).x) + MUL(ay, (n).y)) >> 14))
+
+/* sine and cosine: 256 to a full turn, 1 = ONE */
+i16 isin(i16 a);
+#define icos(a)	isin((a) + 64)
+/* radians (a constant) to that */
+#define RAD(r)	((i16)((r) * 40.743665 + ((r) < 0 ? -.5 : .5)))
+
+/* the game's dice: seeded, the same on every machine */
+u16 rnd(u32 *s);
+/* lo..hi, both included */
+i16 rnd_in(u32 *s, i16 lo, i16 hi);
+
+#define CLAMP(v, lo, hi)	((v) < (lo) ? (lo) : (v) > (hi) ? (hi) : (v))
+#define ABS(v)	((v) < 0 ? -(v) : (v))
+
+#endif

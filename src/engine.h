@@ -1,0 +1,123 @@
+/* engine.h: Bit Rink's rules. It knows nothing of screens, keys or sound.
+ *
+ * Call engine_start, then engine_step 60 times a second of game time with the
+ * controls. Read G to draw; G.events says what just happened (for sound).
+ * You are skater 0 and attack the top net; the CPU attacks the bottom one.
+ *
+ * So far: 1-on-1, with goalies, faceoffs, periods and overtime. The rules come
+ * from Bit Rink's GameEngine.swift, CPUBrain.swift and Difficulty.swift.
+ */
+#ifndef ENGINE_H
+#define ENGINE_H
+#include "fixed.h"
+
+/* the rink, in rink units (Rink.swift) */
+#define R_LEFT		4
+#define R_RIGHT		80
+#define R_TOP		5
+#define R_BOTTOM	99
+#define R_CORNER	12
+#define R_CX		42
+#define R_CY		52
+#define NET_L		35
+#define NET_R		49
+#define NET_DEPTH	5
+#define LINE_TOP	14
+#define LINE_BOT	90
+
+enum { ROOKIE, PRO, LEGEND };
+enum { YOU, CPU };		/* the two sides */
+enum { PH_FACEOFF, PH_DRAW, PH_LIVE, PH_GOAL, PH_BREAK, PH_OVER };
+
+#define NSKATERS	2
+#define PERIOD		3600	/* a minute, in steps */
+#define OVERTIME	4	/* the period after the third */
+
+enum {
+	EV_WHISTLE = 1, EV_DROP = 2, EV_GOAL_YOU = 4, EV_GOAL_CPU = 8,
+	EV_SHOT = 16, EV_SAVE = 32, EV_POST = 64, EV_BOARDS = 128, EV_HIT = 256,
+	EV_CHECK = 512, EV_HORN = 1024, EV_FINAL = 2048, EV_DRAW_WON = 4096,
+	EV_DRAW_LOST = 8192, EV_REBOUND = 16384
+};
+
+struct input {
+	i8 dx, dy;		/* -1, 0, 1: the way you skate */
+	u8 shoot;		/* the shoot key is down now */
+};
+
+struct skater {
+	pos p;
+	vec v;			/* vel */
+	vec t;			/* where it's headed, fx */
+	i16 top, acc;
+	u8 side;
+};
+
+struct goalie {
+	pos p;
+	vec v, t;
+	i16 top, timer;
+};
+
+struct game {
+	struct skater sk[NSKATERS];
+	struct goalie go[2];	/* by side; only with goalies */
+	pos pk;
+	vec pv;
+	u8 goalies, level, phase, period;
+	i16 left;		/* steps left in this phase (not live, not draw) */
+	i16 clock;		/* steps left in the period */
+	u8 goals[2], shots[2], saves[2], draws, draws_won;
+	u32 now;		/* steps since the start */
+	u16 events;		/* in the last step */
+	i8 winner;		/* when over: YOU, CPU, or -1 for a tie */
+	u32 seed;
+	vec dot;		/* the faceoff dot, fx */
+
+	/* the draw: -1 << 24 at the CPU's blade, 1 << 24 at yours */
+	i32 tug;
+	i16 drawt, you_on, cpu_on, sweep, pull, steady;
+	i16 swing, swing_left, swing_wait;
+	i8 sweep_by;
+
+	/* the puck */
+	u8 touch, control;	/* who touched it last; who last had control */
+	i8 pass_to, held_by;
+	i16 pass_left, held_left;
+	i8 shot_by;		/* the side of the latest shot, -1 for none */
+	u8 shot_high;
+	vec shot_from;
+	i16 shot_age;
+	i16 rebound_age;
+	u8 rebound_off;
+	i16 still, pinned;
+	vec pinned_at;
+	i16 save_gap, post_gap, board_gap, hit_gap, check_gap;
+
+	/* you */
+	i16 charge;		/* steps SHOOT has been held with the puck, 0 not */
+	u8 charge_lost, blocked, cradled, was_down;
+	i16 poke_wait;
+
+	/* the computer's skater */
+	i16 think, idea, fumble, crash, aim;
+	vec goal_t;
+};
+
+extern struct game G;
+
+void engine_start(int level, u32 seed);
+void engine_step(const struct input *in);
+
+/* close enough to play the puck with a shot */
+int has_puck(int i);
+/* how far your shot is wound up, 0 .. 256 */
+int charge_level(void);
+
+/* for the tests */
+i16 board_distance(i16 x, i16 y);
+i16 hit_boards(pos *p, vec *v, i16 r, i16 bounce);
+i16 hit_net(int top, pos *p, vec *v, i16 r, int open, i16 bounce);
+i16 hit_posts(int top, pos *p, vec *v, i16 r);
+
+#endif
