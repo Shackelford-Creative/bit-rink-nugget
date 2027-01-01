@@ -72,6 +72,8 @@ Contributions are welcome, and you don't need an old computer to make one. Start
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and send a change |
 | [AGENTS.md](AGENTS.md) | The rules for coding agents, which people follow too |
 | [PLAN.md](PLAN.md) | The plan and design |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [RELEASING.md](RELEASING.md) | How versions are numbered (SemVer) and released |
 | `src/` | The game |
 | [tests/](tests/README.md) | The tests, and how the rules compare with Bit Rink's |
 | [tools/](tools/README.md) | The emulators, the disk builders and the art maker |

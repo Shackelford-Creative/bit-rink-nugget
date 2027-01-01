@@ -1,0 +1,14 @@
+# Changelog
+
+What changed in each version, for players, newest first. Versions follow [SemVer](https://semver.org);
+[RELEASING.md](RELEASING.md) says what each number means here.
+
+## 0.1.0 (not released yet)
+
+The first version.
+
+- 1-on-1 and 2-on-2 against the CPU, on Rookie, Pro and Legend, with goalies, passing, faceoffs, three periods
+  and overtime.
+- A floppy for Nugget Linux on a Macintosh Plus, SE or Classic with 4 MB. The game can be copied to a hard disk.
+- A one-disk version that starts the Mac straight into the game.
+- A speed test in the menu, for real machines.

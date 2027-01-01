@@ -7,4 +7,4 @@ If you find one, please don't put the details in a public issue. Use **Report a 
 repository's [Security page](https://github.com/Shackelford-Creative/bit-rink-nugget/security). If that button isn't
 there, open an issue that says only that you'd like to report something in private.
 
-Only the newest version is looked after.
+Only the newest version is looked after ([RELEASING.md](RELEASING.md) says how versions are numbered).

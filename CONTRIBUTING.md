@@ -58,6 +58,8 @@ the screens for you to download.
   [App Store](https://apps.apple.com/app/bit-rink/id6834994766) versions. A machine may change how the game looks
   and sounds, never how it plays.
 - **A test with every change** to the rules, the drawing or the menu. For a bug, write the failing test first.
+- **Say it in the changelog.** If players would notice the change, add a line to [CHANGELOG.md](CHANGELOG.md).
+  Versions follow SemVer: [RELEASING.md](RELEASING.md) says which number goes up.
 - **Whole numbers only,** and no division or 32-bit multiplication in anything that runs every frame. A 68000 is
   slow at both.
 - **The rules never touch the machine.** `engine.c` knows nothing of screens, keys or sound.

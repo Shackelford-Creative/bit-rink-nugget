@@ -12,4 +12,5 @@
 ## Good to know
 
 - [ ] The game plays the same as before, or an issue agreed to the change
+- [ ] `CHANGELOG.md` has a line for it, if players would notice
 - [ ] No ROM files, and no disk images with someone else's software

@@ -13,6 +13,7 @@
 #include <linux/input.h>
 #include "nugapp.h"
 #include "plat.h"
+#include "version.h"
 
 #define MACPLUSFB_PAGE		_IOW('F', 0x90, int)		/* show page 0 or 1 */
 #define MACPLUSFB_VBLS		_IOR('F', 0x91, unsigned long)	/* blanks so far */
@@ -44,7 +45,7 @@ int plat_open(void)
 
 	if (nug_init() < 0)
 		return 0;
-	nug_about("Bit Rink\nA retro hockey game. Arrows skate, Space shoots, X passes, P pauses, Q quits.");
+	nug_about("Bit Rink " VERSION "\nA retro hockey game. Arrows skate, Space shoots, X passes, P pauses, Q quits.");
 	/* (a window first: the desktop's "Opening..." box goes then) */
 	if (nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, "Bit Rink") < 0)
 		return 0;

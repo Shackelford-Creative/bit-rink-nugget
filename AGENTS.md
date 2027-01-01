@@ -26,6 +26,8 @@ Those links may not open for outside contributors. [CONTRIBUTING.md](CONTRIBUTIN
 - `src/art.h` and `src/tables.h` are made by scripts (`tools/art/mkart.py`, `src/mktables.py`). Change those.
 - A change to what is documented changes the document in the same commit: README.md for players,
   CONTRIBUTING.md for how to build, docs/ARCHITECTURE.md for how it works, PLAN.md for what is planned.
+- Versions follow SemVer. A change players would notice adds a line to CHANGELOG.md, and may raise the version in
+  `src/version.h`: see [RELEASING.md](RELEASING.md).
 - Report a speed with the tool that measured it. None of them is a real Macintosh.
 - `main` takes changes by pull request only, with the tests passing.
 

@@ -11,6 +11,7 @@
 #include "engine.h"
 #include "draw.h"
 #include "art.h"
+#include "version.h"
 
 #define RX	130		/* the rink on the screen: 3 pixels to a rink unit */
 #define RY	15
@@ -879,7 +880,7 @@ void draw_menu(int side, int level)
 	centered(bg, 256, 94, "A RETRO HOCKEY GAME", 1, 0);
 	frame(bg, 96, 118, 416, 250, 1, 0);
 	centered(bg, 256, 216, "ARROWS TO CHOOSE, SPACE TO PLAY", 1, 0);
-	centered(bg, 256, 232, "T: SPEED TEST    Q: QUIT", 1, 0);
+	centered(bg, 256, 232, "T: SPEED TEST    Q: QUIT    V" VERSION, 1, 0);
 	for (pg = 0; pg < 2; pg++)
 		draw_page(pg);
 	draw_choices(side, level);
@@ -914,7 +915,7 @@ void draw_speed(int two, int one)
 	centered(bg, 256, 172, "PICTURES A SECOND. THE GOAL IS 30", 1, 0);
 	centered(bg, 256, 200, "ON A REAL MAC? SEND US A PHOTO:", 1, 0);
 	centered(bg, 256, 214, "GITHUB.COM/SHACKELFORD-CREATIVE/BIT-RINK-NUGGET", 1, 0);
-	centered(bg, 256, 244, "SPACE: BACK TO THE MENU", 1, 0);
+	centered(bg, 256, 244, "SPACE: BACK TO THE MENU    V" VERSION, 1, 0);
 	for (pg = 0; pg < 2; pg++)
 		draw_page(pg);
 }
