@@ -30,3 +30,8 @@ sticks, and the puck leaving the ice (broken glass, over the boards).
 
 GitHub Actions runs all of these on every push (`.github/workflows/tests.yml`), with five simulated minutes a
 level on the 68000 (`tools/sim`), which fails under 30 frames a second.
+
+`tests/nugget.py` plays the game on Nugget Linux itself, in the Macintosh Plus stand-in (`tools/plus`), opened
+from its floppy. `tools/nugget/build.sh` builds Nugget from its source and `tools/nugget/app.sh` the game and
+floppy, both with Docker. GitHub Actions does all three on every push (`.github/workflows/nugget.yml`) and keeps
+the floppy and the screens with the run.
