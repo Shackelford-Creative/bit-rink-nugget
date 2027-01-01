@@ -24,7 +24,8 @@ static unsigned char *page[2];
 static int back = 1, fbfd = -1, kfd = -1, full;
 static unsigned long flipped;		/* the count when the pages last changed */
 static volatile unsigned long *count;	/* the kernel's blank counter, read in place */
-static unsigned held, tapped;
+static unsigned char down[KEY_MAX / 8 + 1];	/* each key, as the kernel has it */
+static unsigned tapped;
 
 unsigned long plat_ticks(void)
 {
@@ -98,19 +99,23 @@ void plat_wait(void)
 			;
 }
 
-static unsigned key(int code)
+/* what each key does; two that do the same thing are two keys all the same */
+static const struct { unsigned short code; unsigned char k; } does[] = {
+	{ KEY_UP, K_UP }, { KEY_W, K_UP }, { KEY_DOWN, K_DOWN }, { KEY_S, K_DOWN },
+	{ KEY_LEFT, K_LEFT }, { KEY_A, K_LEFT }, { KEY_RIGHT, K_RIGHT }, { KEY_D, K_RIGHT },
+	{ KEY_SPACE, K_SHOOT }, { KEY_P, K_PAUSE }, { KEY_Q, K_QUIT }, { KEY_ESC, K_QUIT },
+	{ KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
+};
+static unsigned held;
+
+static void look(void)
 {
-	switch (code) {
-	case KEY_UP: case KEY_W:	return K_UP;
-	case KEY_DOWN: case KEY_S:	return K_DOWN;
-	case KEY_LEFT: case KEY_A:	return K_LEFT;
-	case KEY_RIGHT: case KEY_D:	return K_RIGHT;
-	case KEY_SPACE:			return K_SHOOT;
-	case KEY_P:			return K_PAUSE;
-	case KEY_Q: case KEY_ESC:	return K_QUIT;
-	case KEY_ENTER: case KEY_KPENTER: return K_OK;
-	}
-	return 0;
+	unsigned i;
+
+	held = 0;
+	for (i = 0; i < sizeof does / sizeof does[0]; i++)
+		if (down[does[i].code >> 3] & 1 << (does[i].code & 7))
+			held |= does[i].k;
 }
 
 unsigned plat_keys(void)
@@ -120,15 +125,15 @@ unsigned plat_keys(void)
 	int n, i;
 
 	while ((n = read(kfd, ev, sizeof ev)) > 0)
-		for (i = 0; i < n / (int)sizeof ev[0]; i++)
-			if (ev[i].type == EV_KEY) {
-				unsigned k = key(ev[i].code);
+		for (i = 0; i < n / (int)sizeof ev[0]; i++) {
+			unsigned char *d = &down[(ev[i].code & KEY_MAX) >> 3], bit = 1 << (ev[i].code & 7);
 
-				if (ev[i].value)
-					held |= k, tapped |= k;
-				else
-					held &= ~k;
-			}
+			if (ev[i].type != EV_KEY)
+				continue;
+			*d = ev[i].value ? *d | bit : *d & ~bit;
+			look();
+			tapped |= held;
+		}
 	now = held | tapped;
 	tapped = 0;
 	return now;

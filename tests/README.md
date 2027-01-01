@@ -1,7 +1,16 @@
 # Tests
 
-`tests/run.sh` builds the rules for this computer and tests them: the maths, the boards and nets, goals,
-skating, shots, poke checks, saves, and 180 whole games. It needs only a C compiler.
+`tests/run.sh` runs the unit tests on this computer. It needs only a C compiler, and takes a few seconds.
+
+| File | What it tests |
+| --- | --- |
+| `test.c` | The rules: the maths, the boards and nets, goals, skating, shots, poke checks, saves, and 180 whole games |
+| `test_draw.c` | The drawing, on a made-up machine: that what is redrawn a bit at a time is exactly what a clean drawing is, that nothing is drawn past the edge of the screen, and the players, scoreboard and menu |
+| `test_main.c` | The menu, pausing, quitting, the speed of play at any frame rate, and the controls when the ends switch |
+| `test_mac.c` | The Macintosh part, against a made-up Nugget Linux: the keys, the two pages, and giving the screen back |
+
+`SANITIZE="-fsanitize=address,undefined -fno-sanitize=shift,alignment" tests/run.sh` also looks for stray
+memory use.
 
 `tests/run.sh balance [games]` also plays full 1-on-1 games with Bit Rink's own test player on your side and
 prints the scores. Set beside the same table from Bit Rink's engine (`GameEngine.swift` at `86d334d`, 1,500

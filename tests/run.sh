@@ -1,13 +1,21 @@
 #!/bin/sh
-# run.sh: the rules' tests, on this computer. "run.sh balance [games]" also
-# prints the table of scores to set beside Bit Rink's own (README.md).
-set -e
-cd "$(dirname "$0")/.."
+# run.sh: the unit tests, on this computer: the rules, the drawing, the menu
+# and game loop, and the Macintosh part. "run.sh balance [games]" also prints
+# the table of scores to set beside Bit Rink's own (README.md).
+cd "$(dirname "$0")/.." || exit 1
 mkdir -p build
-CC="${CC:-cc} -std=gnu99 -O2 -Wall -Wextra -DTESTING"
-$CC -o build/test tests/test.c src/engine.c src/fixed.c -lm
-build/test
+CC="${CC:-cc} -std=gnu99 -O2 -g -Wall -Wextra -DTESTING $SANITIZE"
+RULES="src/engine.c src/fixed.c"
+bad=0
+t() {	# name, sources and options
+  n=$1; shift
+  $CC -o "build/$n" "tests/$n.c" "$@" -lm && "build/$n" || bad=1
+}
+t test $RULES
+t test_draw $RULES src/draw.c
+t test_main $RULES src/draw.c
+t test_mac -Itests/fake -Isrc
 if [ "$1" = balance ]; then
-  $CC -o build/balance tests/balance.c src/engine.c src/fixed.c -lm
-  build/balance "${2:-1500}"
+  t balance $RULES >/dev/null 2>&1; build/balance "${2:-1500}"
 fi
+exit $bad

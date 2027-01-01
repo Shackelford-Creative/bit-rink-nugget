@@ -1,0 +1,218 @@
+/* test_draw.c: the drawing's tests, on a made-up machine */
+#include "check.h"
+#include "fakeplat.h"
+
+#define MIN(a, b)	((a) < (b) ? (a) : (b))
+#define MAX(a, b)	((a) > (b) ? (a) : (b))
+
+/* both pages from nothing, as they are at the start of a period */
+static void fresh(void)
+{
+	draw_sides(!(G.period & 1));
+	draw_page(0);
+	draw_page(1);
+}
+
+static void start(int level)
+{
+	engine_start(level, 5);
+	draw_rink();
+	fresh();
+}
+
+static void menu_screen(void)
+{
+	int level, i;
+
+	group = "menu";
+	for (level = ROOKIE; level <= LEGEND; level++) {
+		draw_menu(level);
+		CHECK(!memcmp(plat_page(0), plat_page(1), PAGE), "both pages the same");
+		for (i = 0; i < 3; i++) {
+			/* (the one picked is white, just inside its frame) */
+			int b = ink(0, 114 + i * 98, 174, 200 + i * 98, 178);
+
+			CHECK(i == level ? b == 0 : b == 86 * 4, "level %d, box %d: %d", level, i, b);
+		}
+	}
+	draw_menu(LEGEND);
+	{
+		static unsigned char want[PAGE];
+
+		memcpy(want, plat_page(0), PAGE);
+		draw_menu(ROOKIE);
+		draw_levels(LEGEND);
+		CHECK(!memcmp(want, plat_page(0), PAGE), "changing the level is the same as drawing it all");
+	}
+	CHECK(inside(), "drew off the page");
+}
+
+static void rink_shape(void)
+{
+	int x, y, d = 0;
+
+	group = "rink";
+	start(PRO);
+	CHECK(black(0, 256, 171) && !black(0, 256, 160), "the dot in the middle of the ice");
+	CHECK(black(0, 180, 171), "the red line");
+	/* (by blocks of 2 x 2: the dot patterns are only alike on both sides that way) */
+	for (y = 36; y < 306; y += 2)
+		for (x = 148; x < 240; x += 2)
+			d += abs(ink(0, x, y, x + 2, y + 2) - ink(0, 510 - x, y, 512 - x, y + 2)) > 1;
+	CHECK(d == 0, "the left is the right's mirror: %d places differ", d);
+	CHECK(inside(), "drew off the page");
+}
+
+/* what's put back and drawn a bit at a time must be what a clean drawing is:
+ * any trail, missed corner or stale number shows here */
+static void no_trails(void)
+{
+	int level, i, bad = 0, seen = 0, phase = -1;
+
+	group = "trails";
+	for (level = ROOKIE; level <= LEGEND; level++) {
+		static unsigned char kept[PAGE];
+		int period, pg = 0;
+		u32 r = 77 + level;
+
+		start(level);
+		period = G.period;
+		for (i = 0; i < 9000 && G.phase != PH_OVER; i++) {
+			struct input in = { rnd(&r) % 3 - 1, rnd(&r) % 3 - 1, (i >> 2) & 1 };
+			int n = 1 + (i % 3), k;
+
+			if ((i & 15) > 0)
+				in.dx = G.pk.x > G.sk[0].p.x ? 1 : -1, in.dy = G.pk.y > G.sk[0].p.y ? 1 : -1;
+			for (k = 0; k < n; k++)
+				engine_step(&in);
+			if (G.period != period)
+				period = G.period, fresh();
+			pg ^= 1;
+			draw_game(pg);
+			if (G.phase == phase && i % 23)
+				continue;
+			phase = G.phase;
+			seen |= 1 << phase;
+			/* the same moment, on the other page, from nothing */
+			memcpy(kept, plat_page(pg ^ 1), PAGE);
+			draw_page(pg ^ 1);
+			draw_game(pg ^ 1);
+			if (memcmp(plat_page(0), plat_page(1), PAGE) && !bad++)
+				printf("first at level %d, frame %d, phase %d\n", level, i, phase);
+		}
+	}
+	CHECK(!bad, "%d frames were not what a clean drawing is", bad);
+	draw_game(0);
+	CHECK((seen & 31) == 31, "every kind of moment came up: %x", seen);
+	CHECK(inside(), "drew off the page");
+}
+
+/* everyone in every corner, at every pixel's shift */
+static void everywhere(void)
+{
+	int i, k, side;
+
+	group = "everywhere";
+	start(PRO);
+	for (side = 0; side < 2; side++) {
+		G.period = 1 + side;
+		fresh();
+		for (i = 0; i < 4000; i++) {
+			int x = i % 84, y = i * 7 % 104;
+
+			for (k = 0; k < 2; k++) {
+				G.sk[k].p.x = (k ? R_LEFT + R_RIGHT - MAX(R_LEFT, MIN(R_RIGHT, x)) : MAX(R_LEFT, MIN(R_RIGHT, x))) * (1 << 24) + i * 65536 % (1 << 24);
+				G.sk[k].p.y = MAX(R_TOP, MIN(R_BOTTOM, y)) * (1 << 24);
+			}
+			G.pk = G.sk[0].p;
+			draw_game(i & 1);
+		}
+		draw_page(0), draw_page(1);
+		draw_game(0), draw_game(1);
+		CHECK(!memcmp(plat_page(0), plat_page(1), PAGE), "the pages agree");
+	}
+	CHECK(inside(), "drew off the page");
+}
+
+/* you're the solid one, and where the rules say you are */
+static void places(void)
+{
+	int period;
+
+	group = "places";
+	for (period = 1; period <= 4; period++) {
+		int x, y, you, cpu;
+
+		start(PRO);
+		G.phase = PH_LIVE;
+		G.period = period;
+		fresh();
+		G.sk[YOU].p.x = POS(20), G.sk[YOU].p.y = POS(70);
+		G.sk[CPU].p.x = POS(64), G.sk[CPU].p.y = POS(70);
+		G.pk.x = POS(42), G.pk.y = POS(44);
+		draw_game(0);
+		/* (the far side of the rink, when the ends are switched) */
+		x = period & 1 ? 20 : 84 - 20, y = period & 1 ? 70 : 104 - 70;
+		you = ink(0, 130 + x * 3 - 12, 15 + y * 3 - 30, 130 + x * 3 + 12, 15 + y * 3);
+		cpu = ink(0, 130 + (84 - x) * 3 - 12, 15 + y * 3 - 30, 130 + (84 - x) * 3 + 12, 15 + y * 3);
+		CHECK(you > cpu + 100, "period %d: you %d, the CPU %d", period, you, cpu);
+		CHECK(ink(0, 250, 15 + (period & 1 ? 44 : 60) * 3 - 3, 262, 15 + (period & 1 ? 44 : 60) * 3 + 4) >= 8, "period %d: the puck", period);
+	}
+}
+
+static void numbers(void)
+{
+	int n, base, was[13];
+
+	group = "numbers";
+	start(PRO);
+	G.goals[YOU] = 0;
+	draw_game(0);
+	base = 94 * 30 - ink(0, 18, 62, 112, 92);
+	CHECK(base > 0 && base % 9 == 0, "whole lamps: %d", base);
+	for (n = 0; n <= 12; n++) {
+		G.goals[YOU] = G.goals[CPU] = n;
+		draw_game(0);
+		was[n] = 94 * 30 - ink(0, 18, 62, 112, 92);
+		CHECK(was[n] == 94 * 30 - ink(0, 18, 116, 112, 146), "%d: yours and the CPU's are alike", n);
+		if (n > 9)
+			CHECK(was[n] == was[1] + was[n - 10], "%d is a 1 and a %d", n, n - 10);
+	}
+	/* the clock: 1:00 at the start, 0:59 a step later */
+	G.clock = PERIOD;
+	draw_game(0);
+	n = ink(0, 18, 160, 112, 190);
+	G.clock = PERIOD - 1;
+	draw_game(0);
+	CHECK(n == ink(0, 18, 160, 112, 190), "it rounds up");
+	G.clock = PERIOD - 60;
+	draw_game(0);
+	CHECK(n != ink(0, 18, 160, 112, 190), "0:59");
+}
+
+int main(void)
+{
+	group = "memory";
+	no_memory = 1;
+	CHECK(!draw_open(), "says when there isn't the memory");
+	no_memory = 0;
+	guard_pages();
+	CHECK(draw_open(), "opens");
+	{
+		unsigned long all = 0;
+		int i;
+
+		for (i = 0; i < nblocks; i++) {
+			all += blocks[i].n;
+			CHECK(blocks[i].n <= 32768, "a block of %lu", blocks[i].n);
+		}
+		CHECK(all <= 56 * 1024, "the Lisa's 56 KB: %lu", all);
+	}
+	menu_screen();
+	rink_shape();
+	no_trails();
+	everywhere();
+	places();
+	numbers();
+	return checked("drawing");
+}

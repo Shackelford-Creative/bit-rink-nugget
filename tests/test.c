@@ -1,14 +1,8 @@
 /* test.c: the rules' tests. Runs on any computer: tests/run.sh */
-#include <stdio.h>
-#include <stdlib.h>
+#include "check.h"
 #include "autopilot.h"
 
 extern vec *engine_test_target;
-static int fails, checks;
-static const char *group;
-
-#define CHECK(x, ...) do { checks++; if (!(x)) { if (++fails <= 12) \
-	printf("FAIL %s:%d (%s) %s: ", __FILE__, __LINE__, group, #x), printf(__VA_ARGS__), puts(""); } } while (0)
 
 static struct input none, fwd = { 0, -1, 0 }, press = { 0, 0, 1 };
 
@@ -286,6 +280,5 @@ int main(void)
 	saves();
 	whole_games();
 	same_again();
-	printf("%d checks, %d failed\n", checks, fails);
-	return fails != 0;
+	return checked("rules");
 }

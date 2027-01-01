@@ -37,7 +37,7 @@ the same on all of them.
 | `src/engine.c`, `src/fixed.c` | The rules, which know nothing of the machine |
 | `src/draw.c`, `src/main.c` | The screens, and the game from the menu to the final horn |
 | `src/plat.h`, `src/plat_mac.c` | What a machine does for the game, and the Mac Plus's part (not run yet) |
-| `tests/` | The rules' tests, and how they compare with Bit Rink's |
+| `tests/` | The unit tests, and how the rules compare with Bit Rink's |
 | `tools/sim/` | Runs the game on a simulated 68000 and measures it |
 | `tools/art/` | Makes the players' pictures (`src/art.h`) from Bit Rink's shapes |
 | `design/mockups/` | Mockups of the main menu and a game on a Mac Plus, beside the current game |

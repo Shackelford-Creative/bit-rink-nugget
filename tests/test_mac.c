@@ -1,0 +1,213 @@
+/* test_mac.c: the Macintosh part's tests, against a made-up Nugget Linux: what
+ * it asks for, what it makes of the keys, and that it gives everything back */
+#include "check.h"
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/ioctl.h>
+
+static int fake_open(const char *name, int flags);
+static long fake_read(int fd, void *to, unsigned long n);
+static int fake_ioctl(int fd, unsigned long what, ...);
+#define open	fake_open
+#define read	fake_read
+#define ioctl	fake_ioctl
+#include "../src/plat_mac.c"
+#undef open
+#undef read
+#undef ioctl
+#include <stdarg.h>
+
+static unsigned char screens[2][STRIDE * SH];
+static unsigned long blanks;
+static int page_shown, grabbed, lent, windows, notes, old_kernel, not_a_plus, busy, no_keyboard;
+static struct input_event queue[64];
+static int queued, events[8], nevents;
+
+int nug_init(void) { return 0; }
+void nug_about(const char *t) { (void)t; }
+int nug_window(int w, int h, int f, const char *t) { (void)w, (void)h, (void)f, (void)t; return ++windows; }
+int nug_fullscreen(int on) { if (on && busy) return 0; lent = on; return on; }
+void nug_tone(int hz, int ms) { (void)hz, (void)ms; notes++; }
+int nug_event(struct nug_event *e, int ms) { (void)ms; if (!nevents) return 0; e->type = events[--nevents]; return 1; }
+
+static int fake_open(const char *name, int flags)
+{
+	(void)flags;
+	if (!strcmp(name, "/dev/fb0"))
+		return 10;
+	return !strcmp(name, "/dev/input/event0") && !no_keyboard ? 11 : -1;
+}
+
+static long fake_read(int fd, void *to, unsigned long n)
+{
+	int k = n / sizeof queue[0];
+
+	if (fd != 11 || !queued)
+		return -1;
+	if (k > queued)
+		k = queued;
+	memcpy(to, queue, k * sizeof queue[0]);
+	memmove(queue, queue + k, (queued -= k) * sizeof queue[0]);
+	return k * sizeof queue[0];
+}
+
+static int fake_ioctl(int fd, unsigned long what, ...)
+{
+	va_list a;
+
+	(void)fd;
+	va_start(a, what);
+	switch (what) {
+	case FBIOGET_FSCREENINFO:
+		va_arg(a, struct fb_fix_screeninfo *)->smem_start = (unsigned long)screens[0];
+		break;
+	case MACPLUSFB_ALT:
+		if (not_a_plus)
+			return -1;
+		*va_arg(a, unsigned long *) = (unsigned long)screens[1];
+		break;
+	case MACPLUSFB_VBLADDR:
+		if (old_kernel)
+			return -1;
+		*va_arg(a, unsigned long *) = (unsigned long)&blanks;
+		break;
+	case MACPLUSFB_VBLS:
+		*va_arg(a, unsigned long *) = blanks;
+		break;
+	case MACPLUSFB_WAITVBL:
+		blanks++;
+		break;
+	case MACPLUSFB_PAGE:
+		page_shown = va_arg(a, int);
+		return blanks & 0x7fffffff;
+	case EVIOCGRAB:
+		grabbed = va_arg(a, int);
+		break;
+	}
+	va_end(a);
+	return 0;
+}
+
+static void key_goes(int code, int down)
+{
+	memset(&queue[queued], 0, sizeof queue[0]);
+	queue[queued].type = EV_KEY, queue[queued].code = code, queue[queued++].value = down;
+}
+
+/* (its own state back to how a new program has it) */
+static void again(void)
+{
+	back = 1, fbfd = kfd = -1, full = 0, count = 0, held = tapped = 0;
+	memset(down, 0, sizeof down);
+	page_shown = grabbed = lent = queued = nevents = 0;
+	old_kernel = not_a_plus = busy = no_keyboard = 0;
+}
+
+static void screen(void)
+{
+	group = "screen";
+	again();
+	CHECK(plat_open(), "opens");
+	CHECK(lent && grabbed && windows, "has the screen and the keys");
+	CHECK(plat_page(0) == screens[0] && plat_page(1) == screens[1], "the two pages");
+	CHECK(plat_back() == 1, "the first page shows at the start");
+	plat_wait();	/* (and it's free to draw on at once: this would never return) */
+	plat_flip();
+	CHECK(page_shown == 1 && plat_back() == 0, "flips");
+	plat_close();
+	CHECK(page_shown == 0, "the desktop's page shows again");
+	CHECK(!lent && !grabbed, "gives the screen and the keys back");
+}
+
+static void wraps(void)
+{
+	group = "the count of blanks";
+	again();
+	blanks = 0xffffffff;
+	plat_open();
+	CHECK(plat_ticks() == 0x7fffffff, "31 bits of it");
+	plat_flip();
+	blanks = 0;
+	plat_wait();
+	CHECK(plat_ticks() == 0, "past the end");
+	plat_close();
+}
+
+static void refusals(void)
+{
+	group = "refusals";
+	again(), not_a_plus = 1;
+	CHECK(!plat_open() && !lent, "no second page");
+	again(), busy = 1;
+	CHECK(!plat_open() && !grabbed, "the desktop can't lend the screen");
+	plat_close();
+	again(), no_keyboard = 1;
+	CHECK(!plat_open() && !lent, "no keyboard: the screen goes back");
+	again(), old_kernel = 1, blanks = 5;
+	CHECK(plat_open() && plat_ticks() == 5, "an older kernel's count");
+	plat_flip();
+	plat_wait();
+	CHECK(plat_ticks() == 6, "and its wait");
+	plat_close();
+}
+
+static void the_keys(void)
+{
+	static const struct { int code; unsigned k; } all[] = {
+		{ KEY_UP, K_UP }, { KEY_W, K_UP }, { KEY_DOWN, K_DOWN }, { KEY_S, K_DOWN }, { KEY_LEFT, K_LEFT },
+		{ KEY_A, K_LEFT }, { KEY_RIGHT, K_RIGHT }, { KEY_D, K_RIGHT }, { KEY_SPACE, K_SHOOT },
+		{ KEY_P, K_PAUSE }, { KEY_Q, K_QUIT }, { KEY_ESC, K_QUIT }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
+	};
+	unsigned i;
+
+	group = "keys";
+	again();
+	plat_open();
+	for (i = 0; i < sizeof all / sizeof all[0]; i++) {
+		key_goes(all[i].code, 1);
+		CHECK(plat_keys() == all[i].k, "key %d", all[i].code);
+		CHECK(plat_keys() == all[i].k, "key %d, held", all[i].code);
+		key_goes(all[i].code, 0);
+		CHECK(plat_keys() == 0, "key %d, let go", all[i].code);
+	}
+	key_goes(KEY_SPACE, 1), key_goes(KEY_SPACE, 0);
+	CHECK(plat_keys() == K_SHOOT && plat_keys() == 0, "a tap between two looks counts once");
+	key_goes(KEY_UP, 1), key_goes(KEY_RIGHT, 1);
+	CHECK(plat_keys() == (K_UP | K_RIGHT), "two at once");
+	key_goes(KEY_LEFT, 1), key_goes(KEY_A, 1), key_goes(KEY_RIGHT, 0), key_goes(KEY_UP, 0);
+	plat_keys();
+	key_goes(KEY_A, 0);
+	CHECK(plat_keys() == K_LEFT, "the arrow still held when A is let go");
+	key_goes(KEY_LEFT, 0);
+	for (i = 0; i < 20; i++)
+		key_goes(KEY_SPACE, 1), key_goes(KEY_SPACE, 0);
+	CHECK(plat_keys() == K_SHOOT && !queued, "a long queue is read to its end");
+	CHECK(plat_keys() == 0, "nothing left");
+	plat_close();
+}
+
+static void closing(void)
+{
+	int i, n = 0;
+
+	group = "closing";
+	again();
+	plat_open();
+	events[0] = NUG_CLOSED, events[1] = NUG_OTHER, nevents = 2;
+	for (i = 0; i < 16; i++)
+		n += plat_closed();
+	CHECK(n > 0 && plat_closed(), "hears the desktop, and doesn't forget");
+	plat_beep(440, 20);
+	CHECK(notes == 1, "a beep");
+	plat_close();
+}
+
+int main(void)
+{
+	screen();
+	wraps();
+	refusals();
+	the_keys();
+	closing();
+	return checked("Macintosh part");
+}

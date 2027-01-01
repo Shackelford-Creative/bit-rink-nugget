@@ -36,6 +36,12 @@ The owner's rule (2027-01-01): design and planning are done with Claude Fable, a
 PLAN.md is the design the build follows. If the build needs a design change, stop and have the plan changed
 first.
 
+## Unit tests
+
+The owner prefers unit tests (2027-01-01). Anything that can be tested on a modern computer is tested there, in
+`tests/`, before any emulator: the rules, the drawing, the menu, and each machine's part against a made-up
+Nugget Linux. Emulators are for what only they can show, such as speed and the real screen and keyboard.
+
 ## Testing on the target systems
 
 A change passes only when it passes on every system in PLAN.md's Testing table. A system that cannot be run

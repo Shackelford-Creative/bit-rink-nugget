@@ -365,6 +365,12 @@ static void stamp(u8 *page, int slot, int x, int y)
 	for (r = x & 7; r; r--)
 		off += one;
 	d = ready + ready_at[slot] + off;
+	if (y < 0)	/* (a head over the top of the screen) */
+		d += -y * 2 * (n + 1), h += y, y = 0;
+	if (y + h > SH)
+		h = SH - y;
+	if (h <= 0)
+		return;
 	q = row(page, y) + (x >> 3);
 	/* (the widths there are, each written out: this is where the time goes) */
 #define B	*q = (*q & d[0]) | d[1]; q++; d += 2;
