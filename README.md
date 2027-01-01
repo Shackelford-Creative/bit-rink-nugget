@@ -1,7 +1,7 @@
 # Bit Rink for Nugget Linux
 
 Bit Rink, the retro hockey game, in black and white for 1980s Macintoshes running
-[Nugget Linux](https://github.com/ActionRetro/nugget-linux). Bit Rink was created by our family, at Shackelford
+[Nugget Linux](https://github.com/ActionRetro/nugget-linux). Bit Rink was created by Shackelford
 Creative.
 
 **Play the full game today:** [on the web](https://bitrinkhockey.com) or
@@ -101,7 +101,7 @@ Contributions are welcome, and you don't need an old computer to make one. Start
 
 ## Credits and license
 
-Bit Rink was created by our family, at Shackelford Creative. Nugget Linux is by Action Retro. This project is not
+Bit Rink was created by Shackelford Creative. Nugget Linux is by Action Retro. This project is not
 part of Nugget Linux and is not endorsed by it.
 
 Bit Rink is free to play, copy and share. The code is open source, under the GNU General Public License version 2
