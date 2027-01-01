@@ -63,4 +63,5 @@ The game links Nugget Linux's app library, which is under the GNU General Public
 repository is under the same license: see [LICENSE](LICENSE). The Apple and web versions of Bit Rink are
 separate and are not covered by it.
 
-ROM files are not included and must not be added. Emulators need them, and each tester supplies their own.
+ROM files are not included and must not be added. The Mac Plus stand-in in `tools/plus` needs none; other
+emulators do, and each tester supplies their own.

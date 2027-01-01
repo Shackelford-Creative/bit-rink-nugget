@@ -141,7 +141,7 @@ William set the goal on 2027-01-01: he sends someone a link, they download one f
 
 **The Lisa.** Nugget Linux keeps the Lisa’s apps on its ProFile hard disk, and its documents give no way to add an app from a floppy. Until a way is found, the Lisa gets the game as a copy of Nugget’s Lisa disk image with Bit Rink added, built by a script in the repository. How the Lisa takes an added app is checked in build step 3.
 
-**Tested on Nugget Linux itself.** Every build step, and every release disk, is run on Nugget Linux in an emulator: the disk is put into a clean Nugget Linux, the game is started from the floppy and played, then dragged to the hard disk and started from there. This is done on the Mac systems, including the single-floppy system, and on the Lisa. A disk that has not passed is not released. The emulators need ROM files that only William can supply.
+**Tested on Nugget Linux itself.** Every build step, and every release disk, is run on Nugget Linux in an emulator: the disk is put into a clean Nugget Linux, the game is started from the floppy and played, then dragged to the hard disk and started from there. This is done on the Mac systems, including the single-floppy system, and on the Lisa. A disk that has not passed is not released. The Mac Plus tests run on the repository’s own stand-in for a Mac Plus (`tools/plus`), which needs no ROM file.
 
 ## Enhancements on stronger hardware
 
@@ -179,7 +179,7 @@ The game passes only when it passes on every system in this table. A system that
 
 - Docker on William’s Mac, and either Nugget’s ready-made build tools image or a build of them that takes a few hours.
 - Nugget Linux’s disk images from its Releases page, and a Lisa image built from the nugdesk branch.
-- ROM files for a Mac Plus, and for the SE, Classic and Lisa. These are Apple’s copyrighted code, so William supplies them and they are never added to the repository.
+- No ROM files: William has none, and Apple’s copyrighted code is never added to the repository. What only a real Mac or Lisa, or an emulator with a ROM, can show stays listed as not tested.
 
 Nugget’s guide warns that emulators mislead on speed. Without a real machine, speed results stay estimates, and the plan keeps spare room for that reason.
 
@@ -199,7 +199,7 @@ The work runs in seven steps, and William can play the game from step 2 on. The 
 
 Steps 1 to 6 come to roughly 17 to 30 hours. The Lisa check is placed early on purpose. If the Lisa cannot hold the game, that is known before the full rules are written, and the design can change while it is still cheap.
 
-Step 1 cannot start until the ROM files and Docker are in place. Step 2’s rules and their tests can be written before that, since they run on any computer.
+Step 1 runs on the stand-in, with Nugget Linux built from its source. Step 2’s rules and their tests run on any computer.
 
 ## Choices for William
 
@@ -207,7 +207,7 @@ None of these is decided. Each row gives the plan’s working assumption, which 
 
 | Choice | Why it comes up | Working assumption |
 | --- | --- | --- |
-| Mac Plus ROM file, and a real machine | Emulator tests need ROM files only William can supply. A real Plus or Lisa would give true speed numbers. | Emulators only, once William supplies the files |
+| A real machine | William has no ROM files, so tests use a stand-in that needs none. A real Plus or Lisa would give true speed, sound and floppy results. | The stand-in only |
 | Whether the Lisa 2/10 is the minimum | Nugget’s release names only the 4 MB Macs. The Lisa is in its app guide and its newer branch. | The Lisa is included |
 | Sharing the game | Nugget’s app library is under the GNU General Public License version 2, so sharing the game likely means sharing its C source under that license. This is a reading of the license, not legal advice. | `Decided by William on 2027-01-01: open source, in a new repository of its own, apart from the Apple and web code. He hopes for a mention in a video by Nugget Linux's author`. |
 | How teams are told apart without color | Black and white cannot show team colors or home and away kits. | One team solid, one outlined |
