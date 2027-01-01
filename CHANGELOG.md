@@ -9,6 +9,8 @@ The first version.
 
 - 1-on-1 and 2-on-2 against the CPU, on Rookie, Pro and Legend, with goalies, passing, faceoffs, three periods
   and overtime.
+- Pulling the goalie: a side that's behind late in the 3rd can send its goalie off for an extra skater. G pulls
+  yours.
 - A floppy for Nugget Linux on a Macintosh Plus, SE or Classic with 4 MB. The game can be copied to a hard disk.
 - A one-disk version that starts the Mac straight into the game.
 - A speed test in the menu, for real machines.

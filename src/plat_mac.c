@@ -45,7 +45,7 @@ int plat_open(void)
 
 	if (nug_init() < 0)
 		return 0;
-	nug_about("Bit Rink " VERSION "\nA retro hockey game. Arrows skate, Space shoots, X passes, P pauses, Q quits.");
+	nug_about("Bit Rink " VERSION "\nA retro hockey game. Arrows skate, Space shoots, X passes, G pulls the goalie, P pauses, Q quits.");
 	/* (a window first: the desktop's "Opening..." box goes then) */
 	if (nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, "Bit Rink") < 0)
 		return 0;
@@ -106,7 +106,7 @@ static const struct { unsigned short code, k; } does[] = {
 	{ KEY_LEFT, K_LEFT }, { KEY_A, K_LEFT }, { KEY_RIGHT, K_RIGHT }, { KEY_D, K_RIGHT },
 	{ KEY_SPACE, K_SHOOT }, { KEY_X, K_PASS }, { KEY_TAB, K_PASS }, { KEY_C, K_CALL },
 	{ KEY_P, K_PAUSE }, { KEY_Q, K_QUIT }, { KEY_ESC, K_QUIT },
-	{ KEY_T, K_TEST }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
+	{ KEY_G, K_PULL }, { KEY_T, K_TEST }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
 };
 static unsigned held;
 

@@ -37,20 +37,20 @@ static struct input autopilot(struct auto_state *a, double *tx, double *ty)
 			a->t = 0;
 			a->next = 60 * (.05 + .4 * ap_rand(a));
 			a->gap = 60 / (6 + 4 * ap_rand(a));
-			if (G.n > 2)	/* (as balancetest.swift's 2-on-2 does) */
+			if (G.side > 1)	/* (as balancetest.swift's 2-on-2 does) */
 				a->next = 60 * (.15 + .2 * ap_rand(a)), a->gap = 7.5;
 		}
 		a->was = 1;
 		if (a->t++ >= a->next) {
 			in.shoot = !G.was_down;
-			a->next = a->t - 1 + a->gap * (G.n > 2 ? 1 : .8 + .4 * ap_rand(a));
+			a->next = a->t - 1 + a->gap * (G.side > 1 ? 1 : .8 + .4 * ap_rand(a));
 		}
 		return in;
 	}
 	a->was = 0;
 	if (G.phase != PH_LIVE)
 		return in;
-	if (G.n == 2) {
+	if (G.side == 1) {
 		if (has_puck(0) ? my < 34 && fabs(mx - 42) < 20 && ap_rand(a) < .08
 				: has_puck(1) && !G.poke_wait && hypot(px - mx, py - my) < 13 && ap_rand(a) < .06)
 			in.shoot = !G.was_down;

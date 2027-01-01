@@ -241,12 +241,12 @@ static void net(int top)
 	rect(bg, x0, y, x1, y + 2, 1);
 }
 
-static void key(int y, const char *k, const char *does)
+static void key(u8 *p, int y, const char *k, const char *does)
 {
-	frame(bg, 398, y, 496, y + 26, 1, 0);
-	rect(bg, 399, y + 1, 495, y + 12, 0);
-	text(bg, 403, y + 3, k, 1, 1);
-	text(bg, 403, y + 15, does, 1, 0);
+	frame(p, 398, y, 496, y + 26, 1, 0);
+	rect(p, 399, y + 1, 495, y + 12, 0);
+	text(p, 403, y + 3, k, 1, 1);
+	text(p, 403, y + 15, does, 1, 0);
 }
 
 void draw_rink(void)
@@ -293,30 +293,30 @@ void draw_rink(void)
 	rect(bg, 14, 96, 116, 97, 0);
 	rect(bg, 14, 150, 116, 151, 0);
 	rect(bg, 14, 218, 116, 219, 0);
-	centered(bg, 65, 228, G.n > 2 ? "2 ON 2" : "1 ON 1", 1, 0);
+	centered(bg, 65, 228, G.side > 1 ? "2 ON 2" : "1 ON 1", 1, 0);
 	centered(bg, 65, 242, levels[G.level], 1, 0);
-	i = G.n > 2 ? 262 : 228;
+	i = G.side > 1 ? 262 : 228;
 	frame(bg, 388, 40, 506, i, 1, 0);
 	frame(bg, 391, 43, 503, i - 3, 1, 0);
 	centered(bg, 447, 52, "KEYS", 1, 0);
-	key(68, "ARROWS", "SKATE");
-	key(98, "SPACE", "SHOOT/POKE");
-	if (G.n > 2) {
-		key(128, "X", "PASS");
-		key(158, "C", "PASS BACK");
-		key(188, "P", "PAUSE");
-		key(218, "Q", "QUIT");
+	key(bg, 68, "ARROWS", "SKATE");
+	key(bg, 98, "SPACE", "SHOOT/POKE");
+	if (G.side > 1) {
+		key(bg, 128, "X", "PASS");
+		key(bg, 158, "C", "PASS BACK");
+		key(bg, 188, "P", "PAUSE");
+		key(bg, 218, "Q", "QUIT");
 		return;
 	}
-	key(128, "P", "PAUSE");
-	key(158, "Q", "QUIT");
+	key(bg, 128, "P", "PAUSE");
+	key(bg, 158, "Q", "QUIT");
 	centered(bg, 447, 198, "HOLD SPACE FOR", 1, 0);
 	centered(bg, 447, 210, "A SLAP SHOT", 1, 0);
 }
 
 /* ---- what moves ---- */
 
-enum { NSPR = 8 };	/* four skaters, two goalies, the puck, and the arrow over you */
+enum { NSPR = NSKATERS + 4 };	/* and two goalies, the puck, and the arrow over you */
 enum { S_GOALIE = 4, S_PUCK = 6, S_ARROW, S_HEY, SLOTS };
 static const u8 pics_for[2][6] = {	/* (in order: you x 2, the CPU x 2, your goalie, theirs) */
 	{ 0, 1, 6, 7, 8, 11 }, { 2, 3, 4, 5, 9, 10 }
@@ -558,7 +558,7 @@ struct at { i16 x, y, end, col, end_col, cols, slot, spare; };	/* (16 bytes: qui
 static struct was {
 	struct at at[2][NSPR];	/* the latest, and the ones before */
 	u8 latest;
-	u8 n, goals[2], period, secs, msg;
+	u8 n, goals[2], period, secs, msg, on, pull;	/* (on: who's on the ice) */
 	char clock[4];
 	i16 my, mh;
 } was[2];
@@ -611,7 +611,8 @@ static void letter(int msg, int h)
 		break;
 	case M_GOAL:
 		centered(sign, cx, 8, "GOAL!", 5, 0);
-		centered(sign, cx, 48, G.events_goal == YOU ? "YOU SCORE!" : "THE CPU SCORES", 1, 0);
+		centered(sign, cx, 48, G.events_goal == YOU ? (G.into_empty ? "YOU SCORE! EMPTY NET!" : "YOU SCORE!") :
+			 G.into_empty ? "THE CPU SCORES. EMPTY NET!" : "THE CPU SCORES", 1, 0);
 		break;
 	case M_BREAK:
 		centered(sign, cx, G.period < 3 ? 14 : 11, G.period < 3 ? "INTERMISSION" : "TIED!", G.period < 3 ? 2 : 3, 0);
@@ -627,7 +628,7 @@ static void letter(int msg, int h)
 static void say(u8 *p, int msg, struct was *w)
 {
 	static int drawn;
-	int is = msg << 4 | (msg == M_DRAW ? (G.phase == PH_DRAW) + (G.sweep ? 2 + 2 * G.sweep_by : 0) : msg == M_GOAL ? G.events_goal : G.period);
+	int is = msg << 4 | (msg == M_DRAW ? (G.phase == PH_DRAW) + (G.sweep ? 2 + 2 * G.sweep_by : 0) : msg == M_GOAL ? G.events_goal + 2 * G.into_empty : G.period);
 	const int cx = SIGN_X + SIGN_W / 2;
 	const u32 *s = (const u32 *)(sign + SIGN_X / 8);
 	u32 *d;
@@ -753,9 +754,17 @@ void draw_game(int pg)
 	static u8 order[NSPR];		/* (kept: it hardly changes) */
 	u8 how[NSPR];
 	int i, j, n = 0, msg = message();
-	const int arrow = G.n > 2;	/* (the arrow, always last) */
+	const int arrow = G.side > 1;	/* (the arrow, always last) */
+	const int on = G.n << 2 | (G.net[YOU] == ON_BENCH) << 1 | (G.net[CPU] == ON_BENCH);
 
-	/* (the same ones in the same order all game long) */
+	/* (the same ones in the same order, till a goalie's pulled or comes back:
+	 * then from a clean page) */
+	if (w->on != on) {
+		for (i = 0; i < w->n; i++)
+			restore(page, old[i].col, old[i].cols, old[i].y, old[i].end);
+		w->n = 0;
+		w->on = on;
+	}
 	for (i = 0; i < G.n; i++) {
 		struct skater *s = &G.sk[i];
 
@@ -767,9 +776,10 @@ void draw_game(int pg)
 		put(&now[n++], s->side * 2 + stride_of[i], &s->p, 6);
 	}
 	for (i = 0; G.goalies && i < 2; i++)
-		put(&now[n++], S_GOALIE + i, &G.go[i].p, 6);
+		if (G.net[i] != ON_BENCH)
+			put(&now[n++], S_GOALIE + i, &G.go[i].p, 6);
 	put(&now[n++], S_PUCK, &G.pk, 0);
-	if (G.n > 2)	/* (over your head, and everyone's) */
+	if (arrow)	/* (over your head, and everyone's) */
 		put(&now[n++], G.call ? S_HEY : S_ARROW, &G.sk[0].p, -37);
 
 	/* the ones farther down the screen in front, and the arrow over all */
@@ -831,6 +841,15 @@ void draw_game(int pg)
 		say(page, msg, w);
 	w->msg = msg;
 	score(page, w);
+	if (w->pull != can_pull()) {
+		/* (only there while you can) */
+		w->pull ^= 1;
+		if (w->pull) {
+			frame(page, 388, 272, 506, 314, 1, 0);
+			key(page, 280, "G", "PULL GOALIE");
+		} else
+			restore(page, 24, 8, 272, 314);
+	}
 }
 
 void draw_page(int pg)
@@ -842,7 +861,7 @@ void draw_page(int pg)
 
 	for (i = 0; i < STRIDE * SH / 4; i++)
 		*d++ = *s++;
-	w->n = w->msg = 0;
+	w->n = w->msg = w->pull = 0;
 	w->goals[0] = w->goals[1] = w->secs = w->period = 255;
 	for (i = 0; i < 4; i++)
 		w->clock[i] = 0;

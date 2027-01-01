@@ -19,27 +19,29 @@ games a level, built on Linux; the C rules, 3,000 games a level; 2027-01-01):
 | Level | Engine | Won | Lost | Tied | Goals a game | Shots a game | Draws won |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rookie | Bit Rink | 86.0% | 11.3% | 2.7% | 3.67 to 1.27 | 3.7 to 1.3 | 59% |
-| | This one | 90.5% | 8.2% | 1.3% | 4.17 to 1.31 | 4.2 to 1.3 | 62% |
+| | This one | 91.0% | 7.4% | 1.6% | 4.19 to 1.33 | 4.2 to 1.3 | 62% |
 | Pro | Bit Rink | 30.6% | 34.9% | 34.5% | 0.70 to 0.65 | 7.6 to 8.8 | 26% |
-| | This one | 35.1% | 34.2% | 30.7% | 0.64 to 0.62 | 7.0 to 9.2 | 30% |
+| | This one | 33.3% | 34.6% | 32.1% | 0.66 to 0.64 | 7.1 to 9.3 | 29% |
 | Legend | Bit Rink | 14.2% | 61.9% | 23.9% | 0.55 to 1.26 | 7.9 to 16.7 | 12% |
-| | This one | 18.6% | 62.6% | 18.8% | 0.52 to 1.26 | 6.0 to 17.7 | 15% |
+| | This one | 15.3% | 65.1% | 19.5% | 0.55 to 1.30 | 5.9 to 17.9 | 15% |
 
 2-on-2, with a teammate, passing and goalies, over 3,000 games a level here and 1,500 of Bit Rink's:
 
 | Level | | You win | You lose | Tied | Goals a game | Shots a game | Face-offs won |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rookie | Bit Rink | 79.5% | 10.5% | 10.0% | 1.89 to 0.47 | 25.4 to 3.5 | 62% |
-| | This one | 84.8% | 8.1% | 7.1% | 2.17 to 0.44 | 21.3 to 2.8 | 66% |
+| | This one | 84.7% | 7.9% | 7.4% | 2.45 to 0.50 | 21.1 to 3.2 | 66% |
 | Pro | Bit Rink | 44.9% | 37.9% | 17.3% | 1.17 to 1.02 | 20.1 to 12.9 | 28% |
-| | This one | 48.9% | 35.6% | 15.6% | 1.20 to 0.95 | 17.7 to 10.8 | 32% |
+| | This one | 47.1% | 35.5% | 17.4% | 1.41 to 1.04 | 17.5 to 11.4 | 32% |
 | Legend | Bit Rink | 29.5% | 61.4% | 9.1% | 1.15 to 1.88 | 19.9 to 23.5 | 12% |
-| | This one | 28.7% | 62.3% | 9.0% | 1.13 to 1.86 | 14.9 to 22.0 | 16% |
+| | This one | 23.9% | 65.1% | 11.0% | 1.29 to 2.00 | 15.0 to 23.0 | 15% |
 
 To keep up on a Macintosh Plus, 2-on-2 moves its skaters and goalies two steps at a time, 30 times a second;
 the puck still moves 60 times a second.
 
-Not in the C rules yet: pulling the goalie, the shootout after a tied overtime, broken sticks, and the puck
+Both tables include pulled goalies. This test player never pulls its own, and the CPU does.
+
+Not in the C rules yet: the shootout after a tied overtime, broken sticks, and the puck
 leaving the ice (broken glass, over the boards).
 
 GitHub Actions runs all of these on every push (`.github/workflows/tests.yml`), with five simulated minutes a

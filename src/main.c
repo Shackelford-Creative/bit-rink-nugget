@@ -5,12 +5,14 @@
 /* the sounds: one voice, and short, because sound costs the processor */
 static void sounds(void)
 {
-	u16 e = G.events;
+	u32 e = G.events;
 
 	if (e & (EV_GOAL_YOU | EV_GOAL_CPU))
 		plat_beep(e & EV_GOAL_YOU ? 880 : 220, 90);
 	else if (e & (EV_HORN | EV_FINAL))
 		plat_beep(165, 100);
+	else if (e & EV_PULLED)
+		plat_beep(990, 60);
 	else if (e & EV_WHISTLE)
 		plat_beep(2000, 60);
 	else if (e & EV_SAVE)
@@ -135,6 +137,7 @@ static int play(int side, int level)
 		in.shoot = !!(k & K_SHOOT);
 		in.pass = !!(k & K_PASS);
 		in.call = !!(k & K_CALL);
+		in.pull = !!(k & K_PULL);
 		if (!(G.period & 1))
 			in.dx = -in.dx, in.dy = -in.dy;
 		/* the rules go by the clock, whatever the drawing manages (but a long

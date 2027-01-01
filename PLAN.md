@@ -154,6 +154,10 @@ with the game inside and the shell tools it doesn’t need left out, because tha
 documents ask that a changed version has its own name, so the disk is called Bit Rink, “on Nugget Linux”. This is
 for playing at once on a Mac with nothing else set up. It can’t install to a hard disk; the plain floppy does that.
 
+**Nugget Linux's own disks, after that.** William approved this order on 2027-01-01: our own floppy is released
+first, and then the game is offered for the games disk that comes with Nugget Linux. Nugget has no store or catalog:
+its games are in its own repository, and its author decides. William is asked before anything is sent.
+
 **Installable.** To keep the game, the player drags Bit Rink from the floppy into the Games folder on Nugget HD, and it is in the Apps menu from then on. This is how Nugget Linux installs every app, so no installer is written. The game is one file with its art inside it, at most about 64 KB on the Mac. That is about 1% of the 5 MB hard disk, and it fills less than a tenth of the floppy, so other apps can share the same floppy.
 
 **The Lisa.** Nugget Linux keeps the Lisa’s apps on its ProFile hard disk, and its documents give no way to add an app from a floppy. Until a way is found, the Lisa gets the game as a copy of Nugget’s Lisa disk image with Bit Rink added, built by a script in the repository. How the Lisa takes an added app is checked in build step 3.

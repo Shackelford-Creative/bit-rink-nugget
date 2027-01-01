@@ -18,8 +18,8 @@ Nugget Linux, in two emulated Macintosh Pluses. Nobody has played it on a real o
 
 | | |
 | --- | --- |
-| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
-| Still to come | The shootout, pulling the goalie, broken sticks and glass, the fourteen teams and their crests, the box score and saved record, and the Apple Lisa |
+| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime; pulling the goalie; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
+| Still to come | The shootout, broken sticks and glass, the fourteen teams and their crests, the box score and saved record, and the Apple Lisa |
 | Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. T in the menu measures it on yours |
 
 [PLAN.md](PLAN.md) is the whole plan, with the reasons.
@@ -45,6 +45,7 @@ keep it, drag Bit Rink into the Games folder on your hard disk: it is then in th
 | Space | Shoot, or poke at the puck. Hold it for a slap shot. Tap it fast at a face-off |
 | X | Pass (2-on-2) |
 | C | Call for a pass back (2-on-2) |
+| G | Pull your goalie for an extra skater, in the last 30 seconds of the 3rd when you're behind |
 | P | Pause |
 | T | In the menu: a one-minute speed test. On a real Mac, please send us a photo of the result |
 | Q | Quit: once to the menu, twice to the desktop |

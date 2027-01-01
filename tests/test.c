@@ -4,8 +4,8 @@
 
 extern vec *engine_test_target;
 
-static struct input none, fwd = { 0, -1, 0, 0, 0 }, press = { 0, 0, 1, 0, 0 },
-		    pass = { 0, 0, 0, 1, 0 }, call = { 0, 0, 0, 0, 1 };
+static struct input none, fwd = { 0, -1, 0, 0, 0, 0 }, press = { 0, 0, 1, 0, 0, 0 },
+		    pass = { 0, 0, 0, 1, 0, 0 }, call = { 0, 0, 0, 0, 1, 0 };
 
 static int side = 1;	/* skaters a side */
 
@@ -14,7 +14,7 @@ static void live(int level)
 {
 	engine_start(level, side, 42);
 	while (G.phase != PH_LIVE) {
-		struct input in = { 0, 0, G.phase == PH_DRAW && (G.now & 4), 0, 0 };
+		struct input in = { 0, 0, G.phase == PH_DRAW && (G.now & 4), 0, 0, 0 };
 		engine_step(&in);
 	}
 	engine_step(&none);
@@ -264,7 +264,7 @@ static void same_again(void)
 	for (k = 0; k < 2; k++) {
 		engine_start(PRO, side, 7);
 		for (i = 0; i < 8000; i++) {
-			struct input in = { (i >> 5) % 3 - 1, (i >> 6) % 3 - 1, (i >> 3) & 1, (i >> 4) & 1, (i >> 9) & 1 };
+			struct input in = { (i >> 5) % 3 - 1, (i >> 6) % 3 - 1, (i >> 3) & 1, (i >> 4) & 1, (i >> 9) & 1, 0 };
 			engine_step(&in);
 		}
 		if (!k)
@@ -287,7 +287,7 @@ static void set(double x0, double y0, double x1, double y1, double x2, double y2
 	G.pk.y += i < 2 ? -POS(5) : POS(5);
 	G.pv.x = G.pv.y = 0;
 	G.pass_to = G.timer_by = G.shot_by = -1;
-	G.call = G.open_wait = G.poke_wait = 0;
+	G.call = G.m[1].open_wait = G.poke_wait = 0;
 }
 
 static double apart(int i, int j) { return hypot(UX(G.sk[i].p) - UX(G.sk[j].p), UY(G.sk[i].p) - UY(G.sk[j].p)); }
@@ -442,6 +442,196 @@ static void together(void)
 	CHECK(close < steps / 8, "%.1f%% of the time too close", 100. * close / steps);
 }
 
+/* late in a game: the third, this long left, this score, the puck loose */
+static void late(int level, double secs, int you, int cpu)
+{
+	live(level);
+	G.period = 3;
+	G.clock = secs * 60;
+	G.goals[YOU] = you, G.goals[CPU] = cpu;
+}
+
+/* everyone held still and out of the way, the puck on (x, y): only the rule itself goes on */
+static void still(double x, double y)
+{
+	int i;
+
+	for (i = 0; i < G.n; i++) {
+		put(&G.sk[i].p, 12 + 12 * i, 30);
+		G.sk[i].v.x = G.sk[i].v.y = 0;
+	}
+	put(&G.pk, x, y);
+	G.pv.x = G.pv.y = 0;
+	G.still = G.pinned = 0;
+	G.pass_to = -1;
+	G.touch = G.control = YOU;
+}
+
+static struct input bench = { 0, 0, 0, 0, 0, 1 };
+
+static void pulling(void)
+{
+	static const double when[3][2] = { { 10, 15 }, { 13, 20 }, { 20, 28 } };
+	int level, down, i, n, was, got;
+
+	group = side == 1 ? "pulled goalie" : "pulled goalie, 2 on 2";
+	/* the CPU: at its level's time, behind by 1 or 2, and not before */
+	for (level = side == 1 ? PRO : ROOKIE; level <= LEGEND; level++) {
+		for (down = 1; down <= 3; down++) {
+			double at = down > 2 ? 0 : when[level][down - 1];
+
+			late(level, 31, 2 + down, 2);
+			for (i = 0; i < 31 * 60 - 2 && !G.pulls[CPU] && G.phase == PH_LIVE; i++) {
+				still(70, 60);
+				engine_step(&none);
+			}
+			if (down > 2)
+				CHECK(!G.pulls[CPU], "level %d: not when it's down 3", level);
+			else
+				CHECK(G.pulls[CPU] == 1 && fabs(G.clock / 60. - at) < .05, "level %d down %d: at %.2f, not %.0f", level, down, G.clock / 60., at);
+		}
+		late(level, 5, 2, 2);
+		for (i = 0; i < 60; i++)
+			still(70, 60), engine_step(&none);
+		CHECK(!G.pulls[CPU], "not when it's tied");
+		late(level, 5, 3, 2);
+		G.period = 2;
+		for (i = 0; i < 60; i++)
+			still(70, 60), engine_step(&none);
+		CHECK(!G.pulls[CPU], "nor in the 2nd");
+		late(level, 5, 3, 2);
+		for (i = 0; i < 60; i++)
+			still(70, 40), engine_step(&none);
+		CHECK(!G.pulls[CPU], "nor with the puck loose in its own end");
+	}
+	/* you: in the last 30 seconds of the third, behind, by any score */
+	late(PRO, 30.1, 1, 5);
+	CHECK(!can_pull(), "not with more than 30 s left");
+	G.clock = 1800;
+	CHECK(can_pull(), "at 30 s");
+	G.goals[YOU] = 5;
+	CHECK(!can_pull(), "not tied");
+	G.goals[YOU] = 1, G.period = 4;
+	CHECK(!can_pull(), "not in overtime");
+	late(PRO, 31, 1, 2);
+	still(70, 60);
+	engine_step(&bench);
+	CHECK(!G.pulls[YOU], "the key does nothing before");
+	late(PRO, 25, 1, 2);
+	still(70, 60);
+	engine_step(&bench);
+	CHECK(G.pulls[YOU] == 1 && (G.events & EV_PULLED) && G.net[YOU] == TO_BENCH && !can_pull(), "pulled");
+	CHECK(G.n == 2 * side, "nobody on yet");
+	for (i = 0; i < 90 && G.net[YOU] != ON_BENCH; i++)
+		still(70, 60), engine_step(&none);
+	CHECK(i > 45 && i < 75, "about a second to the bench: %d steps", i);
+	CHECK(G.n == 2 * side + 1 && G.extra == 2 * side && G.sk[(int)G.extra].side == YOU, "an extra skater");
+	CHECK(UX(G.sk[(int)G.extra].p) < 12 && fabs(UY(G.sk[(int)G.extra].p) - 59) < 2, "on from the door");
+	/* a shot at your empty net goes in, and brings the goalie back */
+	still(42, 80);
+	G.pv.y = VEL(100);
+	for (i = 0; i < 60 && G.phase == PH_LIVE; i++)
+		engine_step(&none);
+	CHECK(G.goals[CPU] == 3 && G.into_empty && G.empty[CPU] == 1, "into the empty net");
+	CHECK(G.net[YOU] == TO_NET && G.extra >= 0, "the goalie's on the way back");
+	while (G.phase == PH_GOAL)
+		engine_step(&none);
+	CHECK(G.net[YOU] == IN_NET && G.extra < 0 && G.n == 2 * side, "back for the faceoff, and the extra skater's off");
+	CHECK(fabs(UX(G.go[YOU].p) - 42) < .1 && fabs(UY(G.go[YOU].p) - 87) < .1, "in the net");
+	CHECK(can_pull(), "and it can go again");
+	/* lined up for the draw, it can go too: the extra skater has a place */
+	engine_step(&bench);
+	while (G.phase == PH_FACEOFF)
+		engine_step(&none);
+	CHECK(G.extra >= 0 && fabs(UX(G.sk[(int)G.extra].p) - 62) < 1 && fabs(UY(G.sk[(int)G.extra].p) - 66) < 1, "lined up: %f %f",
+	      UX(G.sk[(int)G.extra].p), UY(G.sk[(int)G.extra].p));
+	/* a whistle brings it back too */
+	late(PRO, 25, 1, 2);
+	still(70, 60);
+	engine_step(&bench);
+	for (i = 0; i < 90; i++)
+		still(70, 60), engine_step(&none);
+	G.still = 300;
+	engine_step(&none);
+	CHECK(G.phase == PH_FACEOFF && G.net[YOU] == IN_NET && G.extra < 0, "a whistle brings it back");
+	/* a goalie with the puck in its glove sets it down first */
+	late(PRO, 25, 1, 2);
+	still(42, 84);
+	G.held_by = YOU, G.held_left = 30;
+	engine_step(&bench);
+	CHECK(G.held_by < 0, "the puck's set down");
+	for (i = 0; i < 60; i++)
+		engine_step(&none);
+	CHECK(hypot(UX(G.pk) - UX(G.go[YOU].p), UY(G.pk) - UY(G.go[YOU].p)) > 3, "and not carried off");
+	/* an open net draws long shots from the CPU */
+	for (got = n = 0; n < 40; n++) {
+		late(PRO, 25, 1, 2);
+		G.seed = n * 7919 + 1;
+		still(70, 60);
+		engine_step(&bench);
+		for (i = 0; i < 90; i++)
+			still(70, 60), engine_step(&none);
+		for (was = 0; was < G.n; was++)
+			put(&G.sk[was].p, 10 + 6 * was, 30);
+		put(&G.sk[(int)G.cpu].p, 42, 56), put(&G.pk, 42, 61);
+		G.control = G.touch = CPU;
+		for (i = 0; i < 150 && G.phase == PH_LIVE; i++)
+			engine_step(&none);
+		got += G.goals[CPU] == 3;
+	}
+	CHECK(got > 15, "%d of 40 into the open net", got);
+}
+
+/* whole late games, the test player pulling whenever it can: who ties it up,
+ * and who's scored on */
+static void late_games(void)
+{
+	int level, n, i, pulled = 0, ours = 0, tied = 0, lost = 0, extra = 0;
+
+	group = side == 1 ? "late games" : "late games, 2 on 2";
+	for (level = PRO; level <= LEGEND; level++)
+		for (n = 0; n < 80; n++) {
+			struct auto_state a = { 7919u * (n + 1), 0, 0, 0, 0 };
+			const int you = n & 1;		/* (who's behind) */
+
+			late(level, 32, you ? 1 : 2, you ? 2 : 1);
+			G.seed = 104729u * (n + 1);
+			while (G.phase != PH_OVER && G.period == 3 && G.now < 20000) {
+				double tx, ty;
+				struct input in = autopilot(&a, &tx, &ty);
+				vec tv = { tx * 256, ty * 256 };
+				const int had = G.goals[YOU] + G.goals[CPU];
+
+				in.pull = can_pull() && !G.was_pull;
+				engine_test_target = &tv;
+				engine_step(&in);
+				CHECK(G.n == 2 * side + (G.extra >= 0), "the right number on");
+				CHECK(!(G.net[YOU] != IN_NET && G.net[CPU] != IN_NET), "never both");
+				if (G.goals[YOU] + G.goals[CPU] > had) {
+					if (G.into_empty)
+						lost++;
+					else if (G.goals[YOU] == G.goals[CPU])
+						tied++;
+				}
+				for (i = 0; i < G.n; i++) {
+					extra += i == G.extra && has_puck(i);
+					if (board_distance(G.sk[i].p.x >> 16, G.sk[i].p.y >> 16) > -FX(3.2)) {
+						CHECK(0, "skater %d off the ice at %f %f", i, UX(G.sk[i].p), UY(G.sk[i].p));
+						goto out;
+					}
+				}
+			}
+out:
+			engine_test_target = 0;
+			pulled += G.pulls[CPU] > 0, ours += G.pulls[YOU] > 0;
+			CHECK(G.period == 4 || G.phase == PH_OVER || G.phase == PH_BREAK, "it ends");
+			CHECK(G.net[YOU] == IN_NET && G.net[CPU] == IN_NET && G.extra < 0, "and the goalies are back");
+		}
+	CHECK(pulled > 50 && ours > 70, "pulled: the CPU %d, you %d", pulled, ours);
+	CHECK(tied > 8 && lost > 8, "it's a gamble: %d tied, %d into the empty net", tied, lost);
+	CHECK(extra > 2000, "the extra skater plays: %d steps with the puck", extra);
+}
+
 int main(void)
 {
 	maths();
@@ -452,10 +642,14 @@ int main(void)
 	saves();
 	whole_games();
 	same_again();
+	pulling();
+	late_games();
 	side = 2;
 	passing();
 	together();
 	whole_games();
 	same_again();
+	pulling();
+	late_games();
 	return checked("rules");
 }

@@ -57,17 +57,23 @@ struct duo {
 	i16 range;
 	u16 crashes;
 	i16 poke;		/* how near a CPU skater gets before it goes for the puck */
+	i16 pull1, pull2;	/* the CPU pulls its goalie with this left, behind by 1 or 2 */
+	u16 out_passes;		/* with an extra skater on: passing to an open one, */
+	i16 out_error;		/* and how far off */
 };
 static const struct duo duos[3] = {
-	{ VEL(12), VEL(18), SECS(2.2), FX(42), 51, 48, 0, 0, CH(.35), FX(10), CH(.2), FX(36), CH(.35), FX(9) },
-	{ VEL(18), VEL(36), SECS(.75), FX(11), 154, 56, CH(.3), FX(22), CH(.5), FX(11), CH(.26), FX(40), CH(.4), FX(15) },
-	{ VEL(24), VEL(42), SECS(.75), FX(10), 166, 56, CH(.45), FX(30), CH(.5), FX(9), CH(.34), FX(44), CH(.5), FX(19) },
+	{ VEL(12), VEL(18), SECS(2.2), FX(42), 51, 48, 0, 0, CH(.35), FX(10), CH(.2), FX(36), CH(.35), FX(9),
+	  SECS(10), SECS(15), CH(.25), FX(7) },
+	{ VEL(18), VEL(36), SECS(.75), FX(11), 154, 56, CH(.3), FX(22), CH(.5), FX(11), CH(.26), FX(40), CH(.4), FX(15),
+	  SECS(13), SECS(20), CH(.4), FX(5) },
+	{ VEL(24), VEL(42), SECS(.75), FX(10), 166, 56, CH(.45), FX(30), CH(.5), FX(9), CH(.34), FX(44), CH(.5), FX(19),
+	  SECS(20), SECS(28), CH(.55), FX(4) },
 };
 static const struct duo *D;
 /* your teammate reads the play as Pro's skaters do, or on Legend as Legend's */
 static const struct level *mate_level;
 #define MATE	1		/* (when there are four) */
-#define DUO	(G.n > 2)
+#define DUO	(G.side > 1)
 #define SIDE(i)	(G.sk[i].side)
 
 /* ---- shapes ---- */
@@ -245,16 +251,21 @@ int has_puck(int i)
 
 static int can_play(int i) { return !G.m[i].fumble; }
 
-/* a side's skaters: from the first to before the last */
+/* a side's skaters, one after another. (Your extra one comes after the CPU's) */
 #define FIRST(side)	((side) == YOU ? 0 : G.cpu)
-#define LAST(side)	((side) == YOU ? G.cpu : G.n)
+#define EACH(i, side)	for (i = FIRST(side); i >= 0; i = G.next[i])
+/* a side has its extra one on */
+#define MORE(side)	(G.extra >= 0 && SIDE((int)G.extra) == (side))
+
+/* that side's goalie is out of the net */
+static int net_empty(int side) { return G.goalies && G.net[side] != IN_NET; }
 
 /* the skater of a side with the puck, or -1 */
 static int carrier(int side)
 {
 	int i;
 
-	for (i = FIRST(side); i < LAST(side); i++)
+	EACH(i, side)
 		if (has_puck(i))
 			return i;
 	return -1;
@@ -266,7 +277,7 @@ static i16 room(int side, i16 x, i16 y)
 	i16 d, least = 32767;
 	int i;
 
-	for (i = FIRST(side); i < LAST(side); i++) {
+	EACH(i, side) {
 		d = dist(x, y, PX(G.sk[i].p), PY(G.sk[i].p));
 		if (d < least)
 			least = d;
@@ -474,20 +485,25 @@ static void new_aim(int i)
 	G.m[i].aim = CLAMP(away, -FX(8), FX(8));
 }
 
-/* a shot by skater i: aimed is -1 left, 1 right, 0 for the side away from the other skater */
+/* a shot by skater i: aimed is -1 left, 1 right, 0 for the side away from the
+ * other skater, or the middle of an empty net */
 static void shoot(int i, i16 speed, i16 error, int aimed)
 {
-	struct skater *s = &G.sk[i], *o = &G.sk[FIRST(s->side ^ 1)];
-	i16 line = LINE(s->side), range, spread, x, high;
+	struct skater *s = &G.sk[i];
+	i16 line = LINE(s->side), range, spread, x, high, least = 32767, ox = 0;
 	int j;
 	vec n;
+	const int empty = net_empty(s->side ^ 1) && !aimed;
 
 	/* (the other skater: the one nearest the net) */
-	if (DUO && dist(PX(o[1].p), PY(o[1].p), FX(R_CX), line) < dist(PX(o->p), PY(o->p), FX(R_CX), line))
-		o++;
-
-	if (!aimed)
-		aimed = PX(o->p) > FX(R_CX) ? -1 : 1;
+	if (!aimed && !empty) {
+		EACH(j, s->side ^ 1) {
+			range = dist(PX(G.sk[j].p), PY(G.sk[j].p), FX(R_CX), line);
+			if (range < least)
+				least = range, ox = PX(G.sk[j].p);
+		}
+		aimed = ox > FX(R_CX) ? -1 : 1;
+	}
 	range = dist(PX(s->p), PY(s->p), FX(R_CX), line);
 	/* farther out, or with a skater on you, it's less accurate */
 	spread = error;
@@ -495,6 +511,8 @@ static void shoot(int i, i16 speed, i16 error, int aimed)
 		spread += MUL(range - FX(12), 41) >> 8;
 	if (room(s->side ^ 1, PX(s->p), PY(s->p)) < FX(9))
 		spread += FX(2.5);
+	if (empty)		/* (a long one, in a hurry) */
+		spread += spread >> 1;
 	x = FX(R_CX) + aimed * FX(3.3) + rnd_in(&G.seed, -spread, spread);
 	line += INTO(s->side) * FX(2);
 	norm(x - PX(s->p), line - PY(s->p), &n);
@@ -513,14 +531,15 @@ static void shoot(int i, i16 speed, i16 error, int aimed)
 	G.shot_age = 0;
 	G.pass_to = -1;
 	/* a teammate may go to the net (in 1-on-1 the CPU may follow its own shot in) */
-	for (j = FIRST(s->side); j < LAST(s->side); j++)
-		if (j && (j != i || !DUO) && rnd(&G.seed) < (s->side == YOU ? D->crashes : L->crashes))
+	EACH(j, s->side)
+		if (j && (j != i || !DUO) && rnd(&G.seed) < (j == MATE && DUO ? D->crashes : L->crashes))
 			G.m[j].crash = SECS(1.4);
 	G.events |= EV_SHOT;
 }
 
-/* the puck from skater i to where skater j is heading, firm enough to get there */
-static void kick(int i, int j)
+/* the puck from skater i to where skater j is heading, firm enough to get
+ * there, and up to error off */
+static void kick(int i, int j, i16 error)
 {
 	struct skater *s = &G.sk[i], *to = &G.sk[j];
 	i16 far = dist(PX(to->p), PY(to->p), PX(G.pk), PY(G.pk)), speed, t, x, y;
@@ -533,6 +552,8 @@ static void kick(int i, int j)
 		t = 30;
 	x = PX(to->p) + (i16)(MUL(to->v.x, t) >> 4);
 	y = PY(to->p) + (i16)(MUL(to->v.y, t) >> 4);
+	if (error)
+		x += rnd_in(&G.seed, -error, error);
 	x = CLAMP(x, FX(R_LEFT + 4), FX(R_RIGHT - 4));
 	y = CLAMP(y, FX(R_TOP + 4), FX(R_BOTTOM - 4));
 	norm(x - PX(s->p), y - PY(s->p), &n);
@@ -786,6 +807,12 @@ static void think_goalie(int k)
 		} else {
 			track = VEL(10), lunge = VEL(22), react = SECS(.6), error = FX(9), angle = 102;
 		}
+		/* (the other side's extra skater, parked in front: it can't see as well) */
+		if (DUO && G.extra >= 0 && SIDE((int)G.extra) != k &&
+		    dist(PX(G.sk[(int)G.extra].p), PY(G.sk[(int)G.extra].p), FX(R_CX), line) < FX(12)) {
+			react += react >> 2;
+			error += FX(3.5);
+		}
 		g->timer = react;
 		x = PX(G.pk);
 		y = line + out * (far << 4);
@@ -934,12 +961,22 @@ static void brain(int i, int foe, int mode)
 	aim_at(i, m->goal_t.x, m->goal_t.y);
 }
 
+static int lane_in(int i);
+
 /* with the puck in the slot a CPU skater may shoot, looking a few times a
  * second: 1 if it did */
 static int cpu_shoots(int i)
 {
 	struct skater *me = &G.sk[i];
 
+	if (net_empty(YOU) && !G.m[i].idea && PY(me->p) > FX(R_CY) && has_puck(i) && can_play(i)) {
+		/* your net's empty: past center with a clear lane, it lets one go */
+		G.m[i].idea = SECS(.25) + 1;
+		if (!lane_in(i) || rnd(&G.seed) >= CH(.3))
+			return 0;
+		shoot(i, L->shot, L->aim, 0);
+		return 1;
+	}
 	if (G.m[i].idea || PY(me->p) <= FX(62) || ABS(PX(me->p) - FX(R_CX)) >= FX(22) ||
 	    !has_puck(i) || !can_play(i) || !sees_net(i))
 		return 0;
@@ -967,7 +1004,7 @@ static int lane_clear(const vec *a, i16 x, i16 y, int side)
 	i16 len = norm(x - a->x, y - a->y, &n);
 	int i;
 
-	for (i = FIRST(side); i < LAST(side); i++) {
+	EACH(i, side) {
 		i16 dx = PX(G.sk[i].p) - a->x, dy = PY(G.sk[i].p) - a->y, along = DOT(dx, dy, n), off;
 
 		if (along < -near || along > len + near)
@@ -982,6 +1019,15 @@ static int lane_clear(const vec *a, i16 x, i16 y, int side)
 			return 0;
 	}
 	return 1;
+}
+
+/* ... and from skater i to the net it shoots at */
+static int lane_in(int i)
+{
+	vec a;
+
+	a.x = PX(G.sk[i].p), a.y = PY(G.sk[i].p);
+	return lane_clear(&a, FX(R_CX), LINE(SIDE(i)), SIDE(i) ^ 1);
 }
 
 static int lane_to(int i, int j)
@@ -1002,24 +1048,26 @@ static int pass_is_on(int j)
 	       room(SIDE(j) ^ 1, PX(G.sk[j].p), PY(G.sk[j].p)) >= FX(5);
 }
 
-/* the best open spot near *w for your teammate to take a pass at: a clear lane
- * first, then the most room from the CPU's two. It looks four times a second */
-static void open_spot(vec *w)
+/* the best open spot near *w for skater i to take a pass at: a clear lane
+ * first, then the most room from the other side. It looks four times a second */
+static void open_spot(int i, vec *w)
 {
 	static const vec way[8] = {
 		{ FX(1), 0 }, { FX(.7071), FX(.7071) }, { 0, FX(1) }, { FX(-.7071), FX(.7071) },
 		{ FX(-1), 0 }, { FX(-.7071), FX(-.7071) }, { 0, FX(-1) }, { FX(.7071), FX(-.7071) }
 	};
+	struct mind *m = &G.m[i];
+	const int them = SIDE(i) ^ 1;
 	vec k, was, best;
 	i16 top = -32767;
 	int j;
 
-	G.open_wait -= 2;
-	if (G.open_wait > 0) {
-		w->x += G.open_off.x, w->y += G.open_off.y;
+	m->open_wait -= DUO ? 2 : 1;
+	if (m->open_wait > 0) {
+		w->x += m->open_off.x, w->y += m->open_off.y;
 		return;
 	}
-	was.x = w->x + G.open_off.x, was.y = w->y + G.open_off.y;
+	was.x = w->x + m->open_off.x, was.y = w->y + m->open_off.y;
 	k.x = PX(G.pk), k.y = PY(G.pk);
 	best = *w;
 	for (j = 0; j < 17; j++) {
@@ -1035,17 +1083,17 @@ static void open_spot(vec *w)
 		d = dist(x, y, k.x, k.y);
 		if (d < FX(14))
 			v -= FX(14) - d;
-		d = room(CPU, x, y);
+		d = room(them, x, y);
 		v += d < FX(14) ? d : FX(14);
 		if (ABS(was.x - x) < FX(4) && ABS(was.y - y) < FX(4))	/* (no dithering between two) */
 			v += FX(3);
-		if (v + FX(20) > top && lane_clear(&k, x, y, CPU))
+		if (v + FX(20) > top && lane_clear(&k, x, y, them))
 			v += FX(20);
 		if (v > top)
 			top = v, best.x = x, best.y = y;
 	}
-	G.open_off.x = best.x - w->x, G.open_off.y = best.y - w->y;
-	G.open_wait = SECS(.25);
+	m->open_off.x = best.x - w->x, m->open_off.y = best.y - w->y;
+	m->open_wait = SECS(.25);
 	*w = best;
 }
 
@@ -1096,17 +1144,17 @@ static void mate_to(const vec *w, i16 near)
 }
 
 /* a pass, and off to the net for one back */
-static void give_and_go(int i, int j)
+static void give_and_go(int i, int j, i16 error)
 {
-	kick(i, j);
+	kick(i, j, error);
 	G.m[i].dash = SECS(1.5);
 }
 
-/* you've called for it and your teammate has it: at once if the lane's clear,
- * else a step to one that is, and then whatever happens */
-static void answer_call(void)
+/* you've called for it and skater i has it: at once if the lane's clear, else a
+ * step to one that is, and then whatever happens */
+static void answer_call(int i)
 {
-	struct skater *me = &G.sk[MATE];
+	struct skater *me = &G.sk[i];
 	const i16 yx = PX(G.sk[0].p), yy = PY(G.sk[0].p);
 	static const i8 step[4] = { 6, -6, 12, -12 };
 	vec k, n;
@@ -1117,7 +1165,7 @@ static void answer_call(void)
 	if (G.waiting >= SECS(.4) || lane_clear(&k, yx, yy, CPU)) {
 		G.waiting = 0;
 		G.call = 0;
-		give_and_go(MATE, 0);
+		give_and_go(i, 0, 0);
 		return;
 	}
 	G.waiting += 2;
@@ -1137,7 +1185,7 @@ static void answer_call(void)
 		best = room(CPU, PX(me->p) + ox, PY(me->p) + oy) >= room(CPU, PX(me->p) - ox, PY(me->p) - oy) ? 1 : -1;
 	}
 	best = best > 0 ? FX(14) : -FX(14);
-	aim_at(MATE, PX(me->p) - (i16)(BY_ONE(MUL(n.y, best))), PY(me->p) + (i16)(BY_ONE(MUL(n.x, best))));
+	aim_at(i, PX(me->p) - (i16)(BY_ONE(MUL(n.y, best))), PY(me->p) + (i16)(BY_ONE(MUL(n.x, best))));
 	G.pv = me->v;			/* (and brings the puck along) */
 }
 
@@ -1149,6 +1197,186 @@ static int mate_in_range(i16 deep, i16 wide)
 	return PY(me->p) < deep && ABS(PX(me->p) - FX(R_CX)) < wide && sees_net(MATE);
 }
 
+/* ---- with an extra skater on ---- */
+
+/* the other side's skater nearest to i */
+static int nearest_to(int i)
+{
+	i16 d, least = 32767;
+	int j, who = 0;
+
+	EACH(j, SIDE(i) ^ 1) {
+		d = dist(PX(G.sk[i].p), PY(G.sk[i].p), PX(G.sk[j].p), PY(G.sk[j].p));
+		if (d < least)
+			least = d, who = j;
+	}
+	return who;
+}
+
+/* skater i has the puck in the attacking end: it may feed its side's extra
+ * skater, open at the far post. 1 if it did */
+static int feed_extra(int i)
+{
+	const int x = G.extra;
+	const i16 line = LINE(SIDE(i));
+
+	if (x < 0 || x == i || SIDE(x) != SIDE(i) || !has_puck(i) || !can_play(i) ||
+	    dist(PX(G.sk[x].p), PY(G.sk[x].p), FX(R_CX), line) >= FX(18) ||
+	    dist(PX(G.sk[i].p), PY(G.sk[i].p), FX(R_CX), line) >= FX(42))
+		return 0;
+	{
+		vec k;
+
+		k.x = PX(G.pk), k.y = PY(G.pk);
+		if (!lane_clear(&k, PX(G.sk[x].p), PY(G.sk[x].p), SIDE(i) ^ 1) ||
+		    rnd(&G.seed) >= (DUO ? CH(.35) : CH(.175)))
+			return 0;
+	}
+	kick(i, x, 0);
+	return 1;
+}
+
+/* skater i, with the puck and its goalie pulled, gets it to an open teammate:
+ * one in a better spot if it's the extra skater, or its way out of trouble.
+ * You come first on your side. 1 if it passed */
+static int pass_to_outlet(int i)
+{
+	const struct skater *s = &G.sk[i];
+	const i16 line = LINE(s->side), mine = ABS(line - PY(s->p));
+	i16 least = 32767;
+	int j, to = -1, hurried;
+
+	if (G.extra < 0 || SIDE((int)G.extra) != s->side || !has_puck(i) || !can_play(i))
+		return 0;
+	hurried = room(s->side ^ 1, PX(s->p), PY(s->p)) < FX(13);
+	if (!hurried && i != G.extra)
+		return 0;
+	EACH(j, s->side) {
+		const i16 theirs = ABS(line - PY(G.sk[j].p));
+
+		if (j == i || theirs >= least)
+			continue;
+		if (!(theirs < FX(34) && ABS(PX(G.sk[j].p) - FX(R_CX)) < FX(16) && mine > FX(30)) &&
+		    theirs >= mine + (hurried ? FX(6) : -FX(8)))
+			continue;
+		if (!pass_is_on(j))
+			continue;
+		to = j, least = j ? theirs : -1;
+	}
+	if (to < 0 || rnd(&G.seed) >= D->out_passes)
+		return 0;
+	give_and_go(i, to, D->out_error);
+	return 1;
+}
+
+/* a CPU skater with an extra one on may pass, looking a few times a second */
+static int cpu_feeds(int i)
+{
+	struct mind *m = &G.m[i];
+
+	if (m->idea || m->look || !has_puck(i))
+		return 0;
+	m->look = SECS(.25) + 1;
+	if (feed_extra(i)) {
+		m->idea = SECS(.25) + 1;
+		return 1;
+	}
+	return pass_to_outlet(i);
+}
+
+/* where skater i goes while c, of its side, has the puck and their goalie's
+ * pulled: open for a pass across the ice, or to the net. 0 if that isn't the play */
+static int support(int i, int c)
+{
+	const int side = SIDE(i);
+	const i16 line = LINE(side);
+	i16 left, least = 32767, d, across;
+	int j, others = 0, out = -1;
+	vec w;
+
+	if (c < 0 || c == i || G.extra < 0 || SIDE((int)G.extra) != side)
+		return 0;
+	left = ABS(line - PY(G.sk[c].p));
+	/* (you're never given a job: the others work around you) */
+	EACH(j, side)
+		if (j && j != c) {
+			d = dist(PX(G.sk[j].p), PY(G.sk[j].p), PX(G.sk[c].p), PY(G.sk[c].p));
+			if (j == G.outlet)	/* (it keeps the job unless one's clearly nearer) */
+				d -= FX(8);
+			if (d < least)
+				least = d, out = j;
+			others++;
+		}
+	/* (near their net, one on its own goes to it) */
+	G.outlet = others == 1 && left < FX(42) ? -1 : out;
+	across = PX(G.sk[c].p) < FX(R_CX) ? 1 : -1;
+	if (G.outlet == i && !G.m[i].dash) {
+		/* a little ahead, but never deeper than the slot */
+		left -= FX(10);
+		if (left < FX(24))
+			left = FX(24);
+		w.x = FX(R_CX) + across * FX(18);
+		w.y = line - INTO(side) * left;
+		open_spot(i, &w);
+	} else {
+		/* the far post, for a pass across or the rebound */
+		w.x = FX(R_CX) + across * FX(9);
+		w.y = line - INTO(side) * FX(11);
+	}
+	aim_at(i, w.x, w.y);
+	return 1;
+}
+
+/* the extra skater: shoots from in close, passes to one in a better spot, gets
+ * open or to the far post when a teammate has it, and goes after a loose puck */
+static void think_extra(void)
+{
+	const int i = G.extra, side = SIDE(i), foe = nearest_to(i);
+	struct skater *me = &G.sk[i];
+	struct mind *m = &G.m[i];
+	const i16 line = LINE(side);
+	i16 mine;
+	int j;
+
+	if (has_puck(i)) {
+		if (G.timer_by == i) {
+			/* fed at the far post: straight at the net */
+			G.timer_by = -1;
+			shoot(i, VEL(126), FX(1.8), 0);
+			return;
+		}
+		if (side == YOU && G.call && can_play(i)) {
+			answer_call(i);
+			return;
+		}
+		if (can_play(i) && !m->idea) {
+			m->idea = SECS(.25) + 1;
+			if (ABS(PX(me->p) - FX(R_CX)) < FX(22) && dist(PX(me->p), PY(me->p), FX(R_CX), line) < FX(30) &&
+			    sees_net(i) && rnd(&G.seed) < (side == CPU ? L->shoots : D->shoots)) {
+				if (side == CPU)
+					shoot(i, L->shot, MUL(L->aim, 154) >> 8, 0);
+				else
+					shoot(i, VEL(105), FX(3), 0);
+				return;
+			}
+			if (pass_to_outlet(i))
+				return;
+		}
+		brain(i, foe, ATTACK);
+		return;
+	}
+	if (support(i, carrier(side)))
+		return;
+	mine = puck_dist(i) - FX(8);
+	EACH(j, side)
+		if (j != i && puck_dist(j) < mine) {
+			/* a teammate's closer: in front of the net, in the goalie's way */
+			aim_at(i, FX(R_CX) + (PX(me->p) >= FX(R_CX) ? FX(3) : -FX(3)), line - INTO(side) * FX(9));
+			return;
+		}
+	brain(i, foe, ATTACK);
+}
+
 /* your teammate: gets open when you have the puck, chases or covers when you
  * don't, and passes back when you call for it */
 static void think_mate(void)
@@ -1156,15 +1384,14 @@ static void think_mate(void)
 	struct skater *me = &G.sk[MATE], *you = &G.sk[0];
 	struct mind *m = &G.m[MATE];
 	const i16 yx = PX(you->p), yy = PY(you->p), mine = puck_dist(MATE), yours = puck_dist(0);
-	const int foe = dist(PX(me->p), PY(me->p), PX(G.sk[2].p), PY(G.sk[2].p)) <=
-			dist(PX(me->p), PY(me->p), PX(G.sk[3].p), PY(G.sk[3].p)) ? 2 : 3;
+	const int foe = nearest_to(MATE);
 	int you_have, theirs;
 	i16 gap, near;
 	vec w, n;
 
 	if (G.pass_to != MATE && has_puck(MATE)) {
 		if (G.call) {
-			answer_call();
+			answer_call(MATE);
 			return;
 		}
 		if (G.timer_by == MATE) {
@@ -1177,16 +1404,25 @@ static void think_mate(void)
 		}
 		if (!m->idea) {
 			m->idea = SECS(.3) + 1;
+			/* their net's empty: in from anywhere with a clear lane */
+			if (net_empty(CPU) && PY(me->p) < FX(R_CY) && lane_in(MATE) && rnd(&G.seed) < CH(.7)) {
+				shoot(MATE, VEL(105), FX(3), 0);
+				return;
+			}
+			if (feed_extra(MATE))
+				return;
 			/* to you if you're open; or under pressure, back to you */
 			if (yy < PY(me->p) + FX(6) && lane_to(MATE, 0) && rnd(&G.seed) < D->passes) {
-				give_and_go(MATE, 0);
+				give_and_go(MATE, 0, 0);
 				return;
 			}
 			if (room(CPU, PX(me->p), PY(me->p)) < FX(13) && dist(PX(me->p), PY(me->p), yx, yy) < FX(40) &&
 			    pass_is_on(0) && rnd(&G.seed) < D->passes) {
-				give_and_go(MATE, 0);
+				give_and_go(MATE, 0, 0);
 				return;
 			}
+			if (pass_to_outlet(MATE))
+				return;
 			if (mate_in_range(D->range, FX(22)) && rnd(&G.seed) < D->shoots) {
 				shoot(MATE, VEL(100), FX(4), 0);
 				return;
@@ -1207,6 +1443,8 @@ static void think_mate(void)
 		mate_to(&w, FX(20));
 		return;
 	}
+	if (MORE(YOU) && support(MATE, carrier(YOU)))
+		return;
 	/* more room when you have the puck, or you're right on it */
 	you_have = has_puck(0);
 	gap = you_have || yours < FX(12) ? FX(34) : FX(26);
@@ -1225,7 +1463,7 @@ static void think_mate(void)
 		w.y = yy - FX(20);
 		w.y = CLAMP(w.y, FX(24), FX(76));
 		spread_out(&w, gap);
-		open_spot(&w);
+		open_spot(MATE, &w);
 		spread_out(&w, gap);
 		mate_to(&w, near);
 		return;
@@ -1237,8 +1475,16 @@ static void think_mate(void)
 	}
 	if (theirs && yours < FX(16)) {
 		/* you're on the one with the puck: take the other, on the goal side */
-		int o = has_puck(2) ? 3 : 2;
-		i16 d;
+		int o = 2, j;
+		i16 d, least = 32767;
+
+		/* (of three, the one nearest your net) */
+		EACH(j, CPU)
+			if (!has_puck(j)) {
+				d = G.extra < 0 ? 0 : dist(PX(G.sk[j].p), PY(G.sk[j].p), FX(R_CX), FX(LINE_BOT));
+				if (d < least)
+					least = d, o = j;
+			}
 
 		ahead_of(o, &w);
 		d = MUL(norm(FX(R_CX) - w.x, FX(LINE_BOT) - w.y, &n), 90) >> 8;	/* (.35) */
@@ -1261,11 +1507,11 @@ static void think_mate(void)
 static void think_pair(int i, int nearest)
 {
 	struct skater *me = &G.sk[i];
-	const int man = i - G.cpu, have = has_puck(i), with = carrier(CPU);
+	const int man = i - G.cpu, have = has_puck(i), with = carrier(CPU), extra = MORE(CPU);
 	vec n, w;
 	i16 d;
 
-	if (cpu_shoots(i))
+	if ((extra && cpu_feeds(i)) || cpu_shoots(i))
 		return;
 	if (!have && has_puck(man)) {
 		/* stand him up on the goal side, and go for the puck up close */
@@ -1278,6 +1524,8 @@ static void think_pair(int i, int nearest)
 		brain(i, man, ATTACK);
 	else if (crashing(i))
 		go_crash(i);
+	else if (extra && support(i, with))
+		;
 	else if (with >= 0)
 		/* the other has it: open in the slot, on the far side */
 		aim_at(i, FX(R_CX) + (PX(G.sk[with].p) < FX(R_CX) ? FX(16) : -FX(16)), FX(LINE_BOT - 22));
@@ -1325,31 +1573,43 @@ static void think_cpu(void)
 			       line + out * (SIDE(i) == G.held_by ? FX(22) : FX(50)));
 		return;
 	}
-	for (i = 1; i < G.n; i++)
+	for (i = 1; i < G.n; i++) {
 		if (G.m[i].idea)
 			G.m[i].idea--;
+		if (G.m[i].look)
+			G.m[i].look--;
+	}
 	if (!DUO) {
-		if (cpu_shoots(1))
+		if (G.extra >= 0)
+			think_extra();
+		if ((G.extra >= 0 && cpu_feeds(1)) || cpu_shoots(1))
 			return;
 		if (crashing(1) && !has_puck(1))
 			go_crash(1);
+		else if (MORE(CPU) && support(1, carrier(CPU)))
+			;
 		else
 			brain(1, 0, AUTO);
 		return;
 	}
 	/* your teammate one step, the CPU's two the next: 30 times a second is
-	 * as often as anyone can tell, and half the work */
+	 * as often as anyone can tell, and half the work. (An extra skater thinks
+	 * with the other side, to share it out.) */
 	known = THINKING;
+	if (G.extra >= 0 && (int)(G.now & 1) == SIDE((int)G.extra))
+		think_extra();
 	if (G.now & 1) {
 		think_mate();
-		keep_apart(YOU);
+		if (!MORE(YOU))
+			keep_apart(YOU);
 	} else {
 		for (i = 1; i < G.n; i++)
 			if (puck_dist(i) < puck_dist(near))
 				near = i;
 		think_pair(2, near);
 		think_pair(3, near);
-		keep_apart(CPU);
+		if (!MORE(CPU))
+			keep_apart(CPU);
 	}
 	known = 0;
 }
@@ -1389,14 +1649,15 @@ static void poke(void)
 {
 	struct skater *me = &G.sk[0], *c;
 	vec n, m;
-	int there, who;
+	int there, who, i;
 
 	/* (not with a pass on its way to your side: that's early for a shot off it) */
 	if (G.poke_wait || your_pass())
 		return;
-	who = carrier(CPU);
-	if (DUO && who == 2 && has_puck(3) && puck_dist(3) < puck_dist(2))
-		who = 3;
+	who = -1;
+	EACH(i, CPU)
+		if (has_puck(i) && (who < 0 || puck_dist(i) < puck_dist(who)))
+			who = i;
 	there = who >= 0 && puck_dist(0) < REACH + PUCKR + FX(7) && !(DUO && has_puck(MATE));
 	c = &G.sk[who < 0 ? G.cpu : who];
 	G.poke_wait = SECS(.6);
@@ -1496,7 +1757,8 @@ static void controls(const struct input *in)
 	if (in->pass && !G.was_pass) {
 		if (has_puck(0)) {
 			cancel_charge();
-			kick(0, MATE);
+			/* (to your extra skater, if only that one's open) */
+			kick(0, MORE(YOU) && pass_is_on(G.extra) && !pass_is_on(MATE) ? G.extra : MATE, 0);
 		} else
 			call = 1;	/* (one key does both) */
 	}
@@ -1609,6 +1871,125 @@ static void update_draw(void)
 
 /* ---- the game ---- */
 
+/* Pulling the goalie: in the third's last half minute, a side that's behind can
+ * send its goalie off for an extra skater. A goal or a whistle brings the
+ * goalie back, and it can go again. */
+
+int can_pull(void)
+{
+	return G.goalies && G.net[YOU] == IN_NET && G.period == 3 && G.clock <= PULL_WINDOW &&
+	       G.goals[CPU] > G.goals[YOU] && (G.phase == PH_LIVE || G.phase == PH_DRAW || G.phase == PH_FACEOFF);
+}
+
+static void pull_goalie(int k)
+{
+	if (G.held_by == k)		/* (it sets the puck down first) */
+		release_held();
+	G.net[k] = TO_BENCH;
+	G.pulls[k]++;
+	G.events |= EV_PULLED;
+}
+
+/* the CPU, behind by 1 or 2: once it has the puck or the play's in your end */
+static void cpu_considers(void)
+{
+	const int down = G.goals[YOU] - G.goals[CPU];
+
+	if (!G.goalies || G.net[CPU] != IN_NET || G.period != 3 || down < 1 || down > 2 ||
+	    G.clock > (down == 1 ? D->pull1 : D->pull2))
+		return;
+	if (PY(G.pk) > FX(R_CY) || carrier(CPU) >= 0)
+		pull_goalie(CPU);
+}
+
+/* on from the bench's door */
+static void extra_on(int k)
+{
+	struct skater *s = &G.sk[G.n];
+	struct mind *m = &G.m[G.n];
+
+	if (G.extra >= 0)
+		return;
+	s->p.x = POS(R_LEFT + 2) + POS(2), s->p.y = k == CPU ? POS(R_CY - 7) : POS(R_CY + 7);
+	s->v.x = VEL(20), s->v.y = 0;
+	s->t.x = PX(s->p), s->t.y = PY(s->p);
+	s->side = k;
+	s->top = k ? L->top : VEL(60);
+	s->acc = k ? L->acc : ACC(300);
+	m->think = m->idea = m->fumble = m->crash = m->dash = m->look = m->open_wait = 0;
+	m->open_off.x = m->open_off.y = 0;
+	G.extra = G.n++;
+	G.outlet = -1;
+	G.next[k == YOU ? G.cpu - 1 : 2 * G.side - 1] = G.extra;
+	G.next[(int)G.extra] = -1;
+	new_aim(G.extra);
+}
+
+/* off again: always the last one, so nobody else's number changes */
+static void extra_off(void)
+{
+	if (G.extra < 0)
+		return;
+	if (G.pass_to == G.extra)
+		G.pass_to = -1;
+	if (G.timer_by == G.extra)
+		G.timer_by = -1;
+	G.extra = G.outlet = -1;
+	G.n = 2 * G.side;
+	G.next[G.cpu - 1] = G.next[G.n - 1] = -1;
+}
+
+/* goalies on their way, 46 units a second */
+static void move_goalies(void)
+{
+	int k;
+
+	for (k = 0; k < 2; k++) {
+		struct goalie *g = &G.go[k];
+		const int off = G.net[k] == TO_BENCH;
+		i16 x = off ? FX(R_LEFT + 2) : FX(R_CX), y;
+		vec n;
+
+		if (!off && G.net[k] != TO_NET)
+			continue;
+		if (off)
+			y = k == CPU ? FX(R_CY - 7) : FX(R_CY + 7);
+		else
+			y = k == CPU ? FX(LINE_TOP + 3) : FX(LINE_BOT - 3);
+		if (norm(x - PX(g->p), y - PY(g->p), &n) <= FX(46) / 60) {
+			if (off) {
+				G.net[k] = ON_BENCH;
+				extra_on(k);
+			} else {
+				G.net[k] = IN_NET;
+				goalie_home(k);
+			}
+			continue;
+		}
+		g->v.x = BY_ONE(MUL(n.x, VEL(46)));
+		g->v.y = BY_ONE(MUL(n.y, VEL(46)));
+		MOVE(g->p, g->v);
+	}
+}
+
+/* after a goal they skate back while everyone celebrates; otherwise they're
+ * straight back, and the extra skater goes off */
+static void goalies_back(int skating)
+{
+	int k;
+
+	if (!G.goalies)
+		return;
+	for (k = 0; k < 2; k++)
+		if (G.net[k] != IN_NET) {
+			G.net[k] = skating ? TO_NET : IN_NET;
+			if (!skating)
+				goalie_home(k);
+		}
+	if (!skating)
+		extra_off();
+}
+
 static void faceoff(i16 wait)
 {
 	G.phase = PH_FACEOFF;
@@ -1620,13 +2001,13 @@ static void faceoff(i16 wait)
 
 static void line_up(void)
 {
-	static const i8 wing[2][2] = { { -20, 14 }, { 20, -14 } };
+	static const i8 wing[2][2] = { { -20, 14 }, { 20, -14 } };	/* (an extra skater on the other) */
 	int i;
 
 	for (i = 0; i < G.n; i++) {
 		struct skater *s = &G.sk[i];
 		const int w = i != FIRST(s->side);
-		i16 tx = G.dot.x + (w ? wing[s->side][0] * FX(1) : 0);
+		i16 tx = G.dot.x + (!w ? 0 : i == G.extra ? -wing[s->side][0] * FX(1) : wing[s->side][0] * FX(1));
 		i16 ty = G.dot.y + (w ? wing[s->side][1] * FX(1) : s->side == YOU ? FX(10) : -FX(10));
 
 		/* (a tenth of the way there each step) */
@@ -1643,10 +2024,9 @@ static void line_up(void)
 	G.pass_to = G.held_by = G.shot_by = G.timer_by = -1;
 	G.rebound_age = 32000;
 	G.still = G.pinned = 0;
-	if (G.goalies) {
-		goalie_home(YOU);
-		goalie_home(CPU);
-	}
+	for (i = 0; G.goalies && i < 2; i++)
+		if (G.net[i] == IN_NET)
+			goalie_home(i);
 }
 
 static void finish(void)
@@ -1659,6 +2039,7 @@ static void finish(void)
 static void end_period(void)
 {
 	cancel_charge();
+	goalies_back(0);
 	if (G.period < 3 || (G.period == 3 && G.goals[YOU] == G.goals[CPU])) {
 		G.events |= EV_HORN;
 		G.phase = PH_BREAK;
@@ -1671,6 +2052,9 @@ static void scored(int side)
 {
 	G.goals[side]++;
 	G.shots[side]++;
+	G.into_empty = net_empty(side ^ 1);
+	G.empty[side] += G.into_empty;
+	goalies_back(1);
 	G.pv.x = G.pv.y = 0;
 	G.pass_to = -1;
 	G.call = 0;
@@ -1700,9 +2084,9 @@ static void move_puck(void)
 		if (G.goalies) {
 			/* (they stay within 6 of their lines) */
 			y = PY(G.pk);
-			if (y < FX(LINE_TOP + 6) + PAD)
+			if (y < FX(LINE_TOP + 6) + PAD && G.net[CPU] == IN_NET)
 				goalie_block(CPU);
-			else if (y > FX(LINE_BOT - 6) - PAD)
+			else if (y > FX(LINE_BOT - 6) - PAD && G.net[YOU] == IN_NET)
 				goalie_block(YOU);
 			if (G.held_by >= 0)
 				return;
@@ -1799,6 +2183,7 @@ static void watch_puck(void)
 		G.pinned++;
 	if (G.still > SECS(4) || G.pinned > SECS(6)) {
 		G.events |= EV_WHISTLE;
+		goalies_back(0);
 		faceoff(SECS(1.4));
 	}
 }
@@ -1815,7 +2200,10 @@ void engine_start(int level, int side, u32 seed)
 	D = &duos[level];
 	mate_level = &levels[level == LEGEND ? LEGEND : PRO];
 	G.n = 2 * side;
-	G.cpu = side;
+	G.cpu = G.side = side;
+	G.extra = G.outlet = -1;
+	for (i = 0; i < G.n; i++)
+		G.next[i] = i + 1 == side || i + 1 == G.n ? -1 : i + 1;
 	G.level = level;
 	G.seed = seed ? seed : 1;
 	/* Rookie 1-on-1 has open nets */
@@ -1857,9 +2245,12 @@ void engine_step(const struct input *in)
 		if (G.phase == PH_DRAW && !G.sweep && G.you_on < 0)
 			G.you_on = G.drawt;
 	}
+	if (in->pull && !G.was_pull && can_pull())
+		pull_goalie(YOU);
 	switch (G.phase) {
 	case PH_FACEOFF:
 		line_up();
+		move_goalies();
 		if (--G.left <= 0) {
 			start_draw();
 			for (i = 1; i < G.n; i++) {
@@ -1888,12 +2279,14 @@ void engine_step(const struct input *in)
 		if (G.pass_to >= 0 && --G.pass_left <= 0)
 			G.pass_to = -1;
 		controls(in);
+		cpu_considers();
 		think_cpu();
 		if (G.goalies) {
-			if (!TWICE || G.now & 1)
+			if (G.net[CPU] == IN_NET && (!TWICE || G.now & 1))
 				think_goalie(CPU);
-			if (!TWICE || !(G.now & 1))
+			if (G.net[YOU] == IN_NET && (!TWICE || !(G.now & 1)))
 				think_goalie(YOU);
+			move_goalies();
 		}
 		skate();
 		if (G.held_by >= 0) {
@@ -1916,8 +2309,10 @@ void engine_step(const struct input *in)
 		break;
 	case PH_GOAL:
 		controls(in);
+		move_goalies();
 		skate();
 		if (--G.left <= 0) {
+			goalies_back(0);
 			if (G.period >= OVERTIME)
 				finish();
 			else if (G.clock <= 0)
@@ -1937,4 +2332,5 @@ void engine_step(const struct input *in)
 	G.was_down = in->shoot;
 	G.was_pass = in->pass;
 	G.was_call = in->call;
+	G.was_pull = in->pull;
 }

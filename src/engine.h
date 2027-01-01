@@ -3,10 +3,11 @@
  * Call engine_start, then engine_step 60 times a second of game time with the
  * controls. Read G to draw; G.events says what just happened (for sound).
  * You are skater 0 and attack the top net; the CPU attacks the bottom one. In
- * 2-on-2, skater 1 is your teammate, and 2 and 3 are the CPU's.
+ * 2-on-2, skater 1 is your teammate, and 2 and 3 are the CPU's. A side that
+ * pulls its goalie gets an extra skater, who is always the last one.
  *
- * So far: 1-on-1 and 2-on-2, with goalies, passing, faceoffs, periods and
- * overtime. The rules come from Bit Rink's GameEngine.swift, CPUBrain.swift,
+ * So far: 1-on-1 and 2-on-2, with goalies, passing, faceoffs, periods,
+ * overtime and pulling the goalie. The rules come from Bit Rink's GameEngine.swift, CPUBrain.swift,
  * Teamwork.swift and Difficulty.swift.
  */
 #ifndef ENGINE_H
@@ -31,21 +32,28 @@ enum { ROOKIE, PRO, LEGEND };
 enum { YOU, CPU };		/* the two sides */
 enum { PH_FACEOFF, PH_DRAW, PH_LIVE, PH_GOAL, PH_BREAK, PH_OVER };
 
-#define NSKATERS	4	/* the most there are; G.n play */
+#define NSKATERS	5	/* the most there are; G.n play */
 #define PERIOD		3600	/* a minute, in steps */
 #define OVERTIME	4	/* the period after the third */
+#define PULL_WINDOW	1800	/* a goalie can be pulled in the third's last half minute */
 
 enum {
 	EV_WHISTLE = 1, EV_DROP = 2, EV_GOAL_YOU = 4, EV_GOAL_CPU = 8,
 	EV_SHOT = 16, EV_SAVE = 32, EV_POST = 64, EV_BOARDS = 128, EV_HIT = 256,
 	EV_CHECK = 512, EV_HORN = 1024, EV_FINAL = 2048, EV_DRAW_WON = 4096,
-	EV_DRAW_LOST = 8192, EV_REBOUND = 16384, EV_PASS = 32768
+	EV_DRAW_LOST = 8192, EV_REBOUND = 16384, EV_PASS = 32768,
+	EV_PULLED = 65536L	/* a goalie's off to the bench */
 };
+
+/* where a goalie is: in the net, skating to the bench, on it (with an extra
+ * skater on instead), or skating back */
+enum { IN_NET, TO_BENCH, ON_BENCH, TO_NET };
 
 struct input {
 	i8 dx, dy;		/* -1, 0, 1: the way you skate */
 	u8 shoot;		/* the shoot key is down now */
 	u8 pass, call;		/* the pass key, and the one that calls for it back */
+	u8 pull;		/* the one that pulls your goalie */
 };
 
 struct skater {
@@ -65,6 +73,9 @@ struct mind {
 	i16 fumble;		/* just poked: it can't play the puck */
 	i16 crash;		/* going to the net for a rebound */
 	i16 dash;		/* ... and for a pass back, having just passed */
+	i16 look;		/* till it looks for a pass out of trouble again */
+	i16 open_wait;		/* till it looks for an open spot again */
+	vec open_off;		/* the last one, from where it wanted to be */
 };
 
 struct goalie {
@@ -77,6 +88,13 @@ struct game {
 	struct skater sk[NSKATERS];
 	struct mind m[NSKATERS];
 	u8 n, cpu;		/* how many skaters, and the CPU's first */
+	u8 side;		/* how many a side, not counting an extra one */
+	i8 extra;		/* the extra skater, or -1 */
+	i8 next[NSKATERS];	/* the one after each on its side, or -1 */
+	u8 net[2];		/* where each goalie is */
+	u8 pulls[2], empty[2];	/* goalies pulled, and goals into an empty net */
+	u8 into_empty;		/* the latest goal was one */
+	i8 outlet;		/* who's getting open for a side with an extra skater */
 	struct goalie go[2];	/* by side; only with goalies */
 	pos pk;
 	vec pv;
@@ -85,7 +103,7 @@ struct game {
 	i16 clock;		/* steps left in the period */
 	u8 goals[2], shots[2], saves[2], draws, draws_won;
 	u32 now;		/* steps since the start */
-	u16 events;		/* in the last step */
+	u32 events;		/* in the last step */
 	u8 events_goal;		/* whose the latest goal was */
 	i8 winner;		/* when over: YOU, CPU, or -1 for a tie */
 	u32 seed;
@@ -116,14 +134,12 @@ struct game {
 
 	/* you */
 	i16 charge;		/* steps SHOOT has been held with the puck, 0 not */
-	u8 charge_lost, blocked, cradled, was_down, was_pass, was_call;
+	u8 charge_lost, blocked, cradled, was_down, was_pass, was_call, was_pull;
 	i16 poke_wait;
 	i16 call;		/* you've called for the puck, and for how long */
 
 	/* your teammate */
 	i16 waiting;		/* holding your call's pass back for a clear lane */
-	i16 open_wait;		/* till it looks for an open spot again */
-	vec open_off;		/* the last one, from where it wanted to be */
 };
 
 extern struct game G;
@@ -137,6 +153,8 @@ int has_puck(int i);
 int sees_net(int i);
 /* how far your shot is wound up, 0 .. 256 */
 int charge_level(void);
+/* you can pull your goalie now */
+int can_pull(void);
 
 /* for the tests */
 i16 board_distance(i16 x, i16 y);

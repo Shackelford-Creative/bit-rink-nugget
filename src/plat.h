@@ -10,7 +10,8 @@ enum {	/* keys, held down */
 	K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8, K_SHOOT = 16,
 	K_PAUSE = 32, K_QUIT = 64, K_OK = 128,
 	K_PASS = 256,		/* (without the puck, it calls for one) */
-	K_CALL = 512, K_TEST = 1024
+	K_CALL = 512, K_TEST = 1024,
+	K_PULL = 2048		/* pull your goalie */
 };
 
 int plat_open(void);			/* 0 if the screen can't be had */

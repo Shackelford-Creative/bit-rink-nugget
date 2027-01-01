@@ -38,6 +38,8 @@ To bring the game to another machine, write another `plat_*.c`. Nothing else sho
 - **Where it came from.** It is a rewrite in C of Bit Rink's engine, which is in Swift and decimals. The results
   are close and not identical; [tests/README.md](../tests/README.md) has both side by side. Bit Rink's source is
   private, so ask in an issue if you need to know how something should play.
+- **An extra skater.** A side that pulls its goalie gets one more, always the last in `G.sk`, so nobody else's
+  number changes. Go through a side's skaters with `EACH`, never by counting from 0 to `G.n`.
 - **Two steps at a time.** In 2-on-2, skaters and goalies move two steps on every other step, which saves time
   on a Mac Plus. The puck moves on every step.
 

@@ -82,7 +82,7 @@ static void no_trails(void)
 		start(level);
 		period = G.period;
 		for (i = 0; i < 9000 && G.phase != PH_OVER; i++) {
-			struct input in = { rnd(&r) % 3 - 1, rnd(&r) % 3 - 1, (i >> 2) & 1, (i >> 5) & 1, (i >> 7) & 1 };
+			struct input in = { rnd(&r) % 3 - 1, rnd(&r) % 3 - 1, (i >> 2) & 1, (i >> 5) & 1, (i >> 7) & 1, (i >> 4) & 1 };
 			int n = 1 + (i % 3), k;
 
 			if ((i & 15) > 0)
@@ -228,6 +228,52 @@ static void marker(void)
 	}
 }
 
+/* a goalie off to the bench, an extra skater on, and all back again */
+static void bench(void)
+{
+	int i, k, end, who, hint, bad = 0;
+
+	group = "pulled goalie";
+	for (end = 0; end < 2; end++)
+		for (who = 0; who < 2; who++) {
+			static unsigned char was_page[PAGE];
+			struct input in = { 0, 0, 0, 0, 0, 0 };
+
+			start(PRO);
+			while (G.phase != PH_LIVE)
+				in.shoot = G.now >> 2 & 1, engine_step(&in);
+			in.shoot = 0;
+			G.period = 3, G.clock = 700, G.goals[who] = 2, G.goals[!who] = 3;
+			draw_sides(end), draw_page(0), draw_page(1);
+			draw_game(0), draw_game(1);
+			hint = ink(0, 399, 281, 495, 292);	/* (black letters on white) */
+			CHECK(who == YOU ? hint < 60 : hint > 800, "the G key shows only when you can: %d", hint);
+			in.pull = 1;
+			for (i = 0; i < 400; i++) {
+				if (i == 300 && G.phase == PH_LIVE)
+					G.still = 300;		/* (a whistle) */
+				if (i < 90)
+					G.pk.x = POS(70), G.pk.y = POS(60), G.pv.x = G.pv.y = 0, G.still = 0;
+				engine_step(&in);
+				draw_game(i & 1);
+				if (i == 80)
+					CHECK(G.pulls[who] && G.extra >= 0 && ink(0, 388, 272, 506, 314) != 0, "off, and one more on");
+				k = i & 1;
+				memcpy(was_page, plat_page(!k), PAGE);
+				draw_page(!k);
+				draw_game(!k);
+				if (memcmp(plat_page(0), plat_page(1), PAGE) && !bad++)
+					printf("first at end %d, side %d, step %d\n", end, who, i);
+				memcpy(plat_page(!k), was_page, PAGE);
+				/* (and its notes: the page is drawn again clean, now and then) */
+				draw_page(!k), draw_game(!k);
+			}
+			CHECK(G.extra < 0 || G.pulls[who] > 1 || G.phase == PH_LIVE, "back after the whistle");
+		}
+	CHECK(!bad, "%d pictures were not what a clean drawing is", bad);
+	CHECK(inside(), "drew off the page");
+}
+
 static void numbers(void)
 {
 	int n, base, was[13];
@@ -287,9 +333,11 @@ int main(void)
 	places();
 	shifts();
 	numbers();
+	bench();
 	side = 2;
 	no_trails();
 	everywhere();
 	marker();
+	bench();
 	return checked("drawing");
 }
