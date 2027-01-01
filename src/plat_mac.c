@@ -76,6 +76,38 @@ static void read_art(const char *self)
 
 const unsigned char *plat_art(unsigned long *n) { *n = art_size; return art; }
 
+static int win;				/* our window on the desktop, behind the whole screen */
+
+/* a small window on the desktop with the reason in it, until a key, a click or its close box. (Without
+ * it, a game that can't start is only an icon that does nothing) */
+void plat_sorry(const char *why)
+{
+	static const char head[] = GAME " can't start.";
+	struct nug_event e;
+
+	if (win > 0)
+		nug_close(win);
+	win = nug_window(330, 64, 0, GAME);
+	if (win < 0)
+		return;
+	nug_text(win, 12, 10, NUG_SYSTEM, NUG_TEXT_BLACK, head, sizeof head - 1);
+	nug_text(win, 12, 34, NUG_SYSTEM, NUG_TEXT_BLACK, why, strlen(why));
+	while (nug_event(&e, -1) > 0)
+		if (e.type == NUG_KEY || e.type == NUG_DOWN)
+			break;
+		else if (e.type == NUG_CLOSED)
+			return;			/* (it's gone already) */
+	nug_close(win);
+}
+
+/* plat_open's way out: everything back, and the reason */
+static int refuse(const char *why)
+{
+	plat_close();
+	plat_sorry(why);
+	return 0;
+}
+
 /* (each thing that can be refused is asked for before the screen is taken) */
 int plat_open(const char *self)
 {
@@ -86,17 +118,18 @@ int plat_open(const char *self)
 		return 0;
 	nug_about(GAME " " VERSION "\nA retro hockey game. Arrows skate, Space shoots, X passes, G pulls the goalie, P pauses, Q quits.");
 	/* (a window first: the desktop's "Opening..." box goes then) */
-	if (nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, GAME) < 0)
+	win = nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, GAME);
+	if (win < 0)
 		return 0;
 	read_art(self);
 	if (!art)
-		return 0;		/* (nothing to draw with) */
+		return refuse("Its pictures are missing. Please copy it again.");
 	fbfd = open("/dev/fb0", O_RDWR);
 	if (fbfd < 0 || ioctl(fbfd, FBIOGET_FSCREENINFO, &fix) ||
 	    ioctl(fbfd, MACPLUSFB_ALT, &alt) || !alt)
-		return 0;		/* (no second page: not one of these Macs) */
+		return refuse("It needs a Macintosh Plus, SE or Classic.");	/* (no second page) */
 	if (!nug_fullscreen(1))
-		return 0;
+		return refuse("The desktop can't lend it the screen.");
 	full = 1;
 	page[0] = (unsigned char *)fix.smem_start;
 	page[1] = (unsigned char *)alt;
@@ -104,10 +137,8 @@ int plat_open(const char *self)
 		count = (volatile unsigned long *)a;
 	flipped = plat_ticks() - 1;
 	kfd = open("/dev/input/event0", O_RDONLY | O_NONBLOCK);
-	if (kfd < 0) {			/* (no keys, no way out: give it all back) */
-		plat_close();
-		return 0;
-	}
+	if (kfd < 0)			/* (no keys, no way out: give it all back) */
+		return refuse("It can't read the keyboard.");
 	ioctl(kfd, EVIOCGRAB, 1);	/* (the keys ours, not the desktop's) */
 	return 1;
 }

@@ -315,15 +315,16 @@ static i16 room(int side, i16 x, i16 y)
 #define LINE(side)	((side) == YOU ? FX(LINE_TOP) : FX(LINE_BOT))
 #define INTO(side)	((side) == YOU ? -1 : 1)
 
-/* a target kept on the ice and out of the other side's crease */
-static void aim_at(int i, i16 x, i16 y)
+/* a target kept on the ice and out of the other side's crease. (Asked for in
+ * 32 bits: from a corner, a spot past the boards can be too far for 16) */
+static void aim_at(int i, i32 to_x, i32 to_y)
 {
 	struct skater *s = &G.sk[i];
 	i16 line = LINE(s->side), m = CREASE + FX(1.5);
+	i16 x = CLAMP(to_x, FX(R_LEFT) + BODY, FX(R_RIGHT) - BODY);
+	i16 y = CLAMP(to_y, FX(R_TOP) + BODY, FX(R_BOTTOM) - BODY);
 	vec n;
 
-	x = CLAMP(x, FX(R_LEFT) + BODY, FX(R_RIGHT) - BODY);
-	y = CLAMP(y, FX(R_TOP) + BODY, FX(R_BOTTOM) - BODY);
 	if ((s->side == YOU ? y > line : y < line) && ABS(y - line) < m && ABS(x - FX(R_CX)) < m &&
 	    norm(x - FX(R_CX), y - line, &n) < m) {
 		if (!n.x && !n.y)
@@ -725,7 +726,7 @@ static void stop_shot(int k, const vec *n, i16 rel)
 
 	/* beaten, lunging across, and it's going in: a desperation save */
 	if (ABS(reach) > FX(3) && g->v.x * side > VEL(12)) {
-		i16 x = PX(G.pk);
+		i32 x = PX(G.pk);
 
 		if (ABS(G.pv.y) > 64 && (G.pv.y > 0) == (line > PY(G.pk)))
 			x += (i32)G.pv.x * (line - PY(G.pk)) / G.pv.y;
@@ -856,7 +857,8 @@ static void think_goalie(int k)
 {
 	struct goalie *g = &G.go[k];
 	i16 line = k == CPU ? FX(LINE_TOP) : FX(LINE_BOT), out = k == CPU ? 1 : -1;
-	i16 track, lunge, react, error, angle, far = 48, lo, hi, x, y;
+	i16 track, lunge, react, error, angle, far = 48, lo, hi, y;
+	i32 x;			/* (where a shot will cross can be a long way off) */
 	int in;
 
 	in = carried_in(k, line);
@@ -963,12 +965,13 @@ static void decide(int i, int foe, int mode)
 	i16 mx = PX(me->p), my = Y(PY(me->p)), kx = PX(G.pk), ky = Y(PY(G.pk)), vy = over ? -G.pv.y : G.pv.y;
 	i16 yx = PX(you->p), yy = Y(PY(you->p)), px, py, ax, ay, along, far, tx, ty;
 	int attack;
+	i32 to;
 	vec n, u;
 
-	px = kx + (i16)((i32)G.pv.x * B->look >> 8);
-	py = ky + (i16)((i32)vy * B->look >> 8);
-	px = CLAMP(px, FX(R_LEFT + 2), FX(R_RIGHT - 2));
-	py = CLAMP(py, FX(R_TOP + 2), FX(R_BOTTOM - 2));
+	to = kx + ((i32)G.pv.x * B->look >> 8);
+	px = CLAMP(to, FX(R_LEFT + 2), FX(R_RIGHT - 2));
+	to = ky + ((i32)vy * B->look >> 8);
+	py = CLAMP(to, FX(R_TOP + 2), FX(R_BOTTOM - 2));
 	far = norm(px - mx, py - my, &u);
 	attack = mode == ATTACK || py < B->line;
 	if (!attack && ABS(G.pv.x) < VEL(30) && ABS(vy) < VEL(30) && norm(G.pv.x, vy, &n) < VEL(30))
@@ -1181,15 +1184,16 @@ static void spread_out(vec *w, i16 gap)
 	const i16 yx = PX(G.sk[0].p), yy = PY(G.sk[0].p), r = BODY + FX(2);
 	vec n;
 	i16 d = norm(w->x - yx, w->y - yy, &n);
+	i32 x, y;
 
 	if (d >= gap)
 		return;
 	if (d <= FX(2) && norm(FX(R_CX) - yx, FX(LINE_BOT) - yy, &n) <= FX(1))
 		n.x = 0, n.y = ONE;
-	w->x = yx + (BY_ONE(MUL(n.x, gap)));
-	w->y = yy + (BY_ONE(MUL(n.y, gap)));
-	w->x = CLAMP(w->x, FX(R_LEFT) + r, FX(R_RIGHT) - r);
-	w->y = CLAMP(w->y, FX(R_TOP) + r, FX(R_BOTTOM) - r);
+	x = yx + (BY_ONE(MUL(n.x, gap)));
+	y = yy + (BY_ONE(MUL(n.y, gap)));
+	w->x = CLAMP(x, FX(R_LEFT) + r, FX(R_RIGHT) - r);
+	w->y = CLAMP(y, FX(R_TOP) + r, FX(R_BOTTOM) - r);
 	/* squeezed against the boards: across the ice instead */
 	if (dist(w->x, w->y, yx, yy) < (i16)(MUL(gap, 179) >> 8)) {
 		w->x = yx < FX(R_CX) ? yx + gap : yx - gap;
@@ -2416,7 +2420,7 @@ void engine_start(int level, int side, u32 seed)
 	u16 n;
 	int i;
 
-	for (n = sizeof G; n--;)
+	for (n = sizeof G; n; n--)
 		*p++ = 0;
 	L = &levels[level];
 	D = &duos[level];

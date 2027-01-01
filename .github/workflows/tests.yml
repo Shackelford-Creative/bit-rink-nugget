@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+  pull_request: # (a fork's has no push here)
   workflow_dispatch:
 
 permissions:
@@ -31,6 +32,8 @@ jobs:
         run: tests/run.sh
       - name: The same, watching for memory mistakes
         run: SANITIZE="-fsanitize=address,undefined -fno-sanitize=shift,alignment -fno-sanitize-recover=all" tests/run.sh
+      - name: No place on the ice too far for its 16 bits
+        run: tests/run.sh narrow
       - name: Without Bit Rink's art and name, as a fork has it
         run: |
           rm -rf art design

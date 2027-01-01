@@ -888,6 +888,62 @@ static void try_it(int level, int you)
 		engine_step(&none);
 }
 
+/* places past the edge of the ice. A place is 16 bits, up to 127.99 units, and
+ * the sums for where something will be can go past that: it must not come out
+ * on the other side */
+static void far_off(void)
+{
+	static const struct input right = { 1, 0, 0, 0, 0, 0 };
+	int way, k, i;
+
+	group = "far off";
+	for (way = -1; way <= 1; way += 2)
+		for (k = 0; k < 2; k++) {
+			/* a shot that'd cross far to one side: their goalie goes that way, and yours */
+			live(PRO);
+			put(&G.pk, 42 + way * 10, k ? 50 : 54);
+			for (i = 1; i < G.n; i++)
+				put(&G.sk[i].p, 42, k ? 20 : 84);
+			put(&G.sk[0].p, 42, k ? 24 : 80);
+			G.pv.x = way * VEL(120), G.pv.y = k ? VEL(42) : -VEL(42);
+			G.shot_by = -1;
+			G.go[CPU].timer = G.go[YOU].timer = 0;
+			G.m[0].think = 0;
+			engine_step(&none);
+			if (side > 1)
+				G.go[CPU].timer = G.go[YOU].timer = 0, engine_step(&none);
+			CHECK(G.go[k ? YOU : CPU].t.x == FX(42) + way * FX(4), "goalie %d, %d: %f", k, way, G.go[k ? YOU : CPU].t.x / 256.);
+		}
+	if (side == 1) {
+		/* the same in a shootout */
+		for (way = -1; way <= 1; way += 2) {
+			try_it(PRO, 1);
+			G.so_shot = 1;
+			put(&G.pk, 42 + way * 10, 60);
+			G.pv.x = way * VEL(125), G.pv.y = -VEL(40);
+			G.go[CPU].timer = 0;
+			engine_step(&none);
+			CHECK(G.go[CPU].t.x == FX(42) + way * FX(5), "in a shootout, %d: %f", way, G.go[CPU].t.x / 256.);
+		}
+		return;
+	}
+	/* your teammate, close by you in a corner, isn't sent to the other end */
+	for (k = 0; k < 400; k++) {
+		const double x = 60 + k % 20, y = 84 + k / 20 * .8;
+
+		live(PRO);
+		set(x, y, x + (k % 3) - .5, y + 4, 30, 20, 54, 20, 0);
+		G.control = YOU;
+		for (i = 0; i < 6; i++) {
+			G.m[2].fumble = G.m[3].fumble = 9;
+			engine_step(&right);
+			if (UY(G.sk[1].p) > 80 && UX(G.sk[1].p) > 50)
+				CHECK(G.sk[1].t.y > FX(40) && G.sk[1].t.x > 0, "teammate from %f %f to %f %f",
+				      UX(G.sk[1].p), UY(G.sk[1].p), G.sk[1].t.x / 256., G.sk[1].t.y / 256.);
+		}
+	}
+}
+
 /* the tries, one thing at a time */
 static void shootout(void)
 {
@@ -1005,6 +1061,7 @@ int main(void)
 	skating();
 	shots();
 	saves();
+	far_off();
 	whole_games();
 	same_again();
 	box_score();
@@ -1016,6 +1073,7 @@ int main(void)
 	side = 2;
 	passing();
 	together();
+	far_off();
 	whole_games();
 	same_again();
 	pulling();

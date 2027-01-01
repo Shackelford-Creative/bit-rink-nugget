@@ -314,11 +314,11 @@ static void speed_test(void)
 /* argv[0] is the program's own file, which the pictures are in */
 int main(int argc, char **argv)
 {
-	int go;
+	int go, ok;
 
 	if (!plat_open(argc > 0 ? argv[0] : 0))
 		return 1;
-	if (draw_open()) {
+	if ((ok = draw_open())) {
 		recall();
 		while ((go = menu())) {
 			if (go == 2)
@@ -332,5 +332,7 @@ int main(int argc, char **argv)
 		}
 	}
 	plat_close();
-	return 0;
+	if (!ok)
+		plat_sorry("There isn't enough memory free.");
+	return !ok;
 }

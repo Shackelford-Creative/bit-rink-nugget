@@ -97,11 +97,11 @@ u16 rnd(u32 *s)
 	x ^= x >> 17;
 	x ^= x << 5;
 	*s = x;
-	return x >> 16 ^ x;
+	return (u16)(x >> 16 ^ x);
 }
 
 /* (a multiply and its top half, in place of a remainder: that'd be a division) */
 i16 rnd_in(u32 *s, i16 lo, i16 hi)
 {
-	return lo + (i16)((u32)rnd(s) * (u16)(hi - lo + 1) >> 16);
+	return (i16)(lo + (i16)((u32)rnd(s) * (u16)(hi - lo + 1) >> 16));
 }

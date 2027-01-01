@@ -126,5 +126,5 @@ static void so_play(struct so_player *p)
 		t.to.y = G.go[YOU].p.y >> 16;
 	} else
 		x = 42 + (x - 42) * 3.5 / fmax(fabs(y - 90), 1);
-	t.to.x = 256 * (x + 3 * so_rand(p) - 1.5);
+	t.to.x = 256 * fmax(0, fmin(84, x + 3 * so_rand(p) - 1.5));
 }

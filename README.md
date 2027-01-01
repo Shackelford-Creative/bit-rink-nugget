@@ -10,16 +10,16 @@ Apple TV.
 
 ![Bit Rink on Nugget Linux: opening from its floppy, the menu, a 2-on-2 game, and a goal](design/screens/on-nugget-linux.png)
 
-**Status: being built, with no disk to download yet.** 1-on-1 and 2-on-2 play from the menu to the final horn on
-Nugget Linux, in two emulated Macintosh Pluses. Nobody has played it on a real one yet:
+**Status: version 0.1.0 is nearly ready, with no disk to download yet.** It plays from the menu to the box score on
+Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played it on a real one yet:
 [you could be the first](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
 
 ## What works
 
 | | |
 | --- | --- |
-| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
-| Still to come | The fourteen teams and their crests, the box score and saved record, and the Apple Lisa |
+| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; fourteen teams with their crests; a box score after each game, and your saved record; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
+| Still to come | The Apple Lisa |
 | Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. T in the menu measures it on yours |
 
 [PLAN.md](PLAN.md) is the whole plan, with the reasons.

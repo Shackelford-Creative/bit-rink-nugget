@@ -22,6 +22,7 @@ enum {	/* keys, held down */
 int plat_open(const char *self);	/* 0 if the screen can't be had (self: the program's own file) */
 const unsigned char *plat_art(unsigned long *n);	/* the pictures, n bytes; 0 if there are none */
 void plat_close(void);			/* the screen and keys back as they were */
+void plat_sorry(const char *why);	/* says why it can't start, till a key. (Only with the screen given back) */
 unsigned char *plat_page(int i);	/* the two pages */
 int plat_back(void);			/* the one that isn't shown: 0 or 1 */
 void plat_flip(void);			/* show it from the next blank */

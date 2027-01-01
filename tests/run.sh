@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
 # run.sh: the unit tests, on this computer: the rules, the drawing, the menu
-# and game loop, and the Macintosh part. "run.sh balance [games]" also prints
+# and game loop, and the Macintosh part. "run.sh narrow" also looks for
+# numbers that don't fit; "run.sh balance [games]" also prints
 # the table of scores to set beside Bit Rink's own (README.md).
 cd "$(dirname "$0")/.." || exit 1
 mkdir -p build
@@ -19,6 +20,11 @@ t test_draw -DSMALL $RULES src/draw.c src/screens.c	# (the Lisa's)
 t test_draw -DSTAND_IN $RULES src/draw.c src/screens.c	# (Nugget Hockey's: src/game.h)
 t test_main $RULES src/draw.c src/screens.c
 t test_mac -Itests/fake -Isrc
+if [ "$1" = narrow ]; then	# (needs clang) the rules again, stopping if a number's cut short: one that
+  # doesn't fit its 16 bits comes out as another place on the ice
+  clang -std=gnu99 -O1 -g -DTESTING -fsanitize=undefined,implicit-integer-truncation -fno-sanitize=shift \
+    -fno-sanitize-recover=all -o build/narrow tests/test.c $RULES -lm && build/narrow || bad=1
+fi
 if [ "$1" = balance ]; then
   t balance $RULES >/dev/null 2>&1; build/balance "${2:-1500}"
 fi

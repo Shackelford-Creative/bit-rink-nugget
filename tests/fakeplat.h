@@ -41,6 +41,8 @@ const unsigned char *plat_art(unsigned long *n)
 	return *n ? art : 0;
 }
 void plat_close(void) { closes++; }
+static int sorries;		/* how often the game said it can't start */
+void plat_sorry(const char *why) { (void)why; sorries++; }
 unsigned char *plat_page(int i) { return paper[i] + GUARD; }
 int plat_back(void) { return !shown; }
 void plat_flip(void) { shown = !shown; flips++; flipped_at = ticks; }

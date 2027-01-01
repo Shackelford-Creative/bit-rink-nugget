@@ -143,7 +143,7 @@ static void whole(void)
 	CHECK(opens == 1 && closes == 1, "the screen is given back: %d, %d", opens, closes);
 	begin();
 	no_memory = 1;
-	CHECK(game_main(0, 0) == 0 && closes == 1, "without memory too");
+	CHECK(game_main(0, 0) && closes == 1 && sorries == 1, "without memory too, and it says so");
 	no_memory = 0;
 	draw_open();
 }

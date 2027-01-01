@@ -259,25 +259,27 @@ static void think_goalie(void)
 {
 	struct goalie *g = &G.go[CPU];
 	vec t;
+	i32 x;
 
 	if (--g->timer > 0)
 		return;
 	g->timer = S->react;
 	if (G.so_shot && G.pv.y < -VEL(5)) {
 		/* across to where the shot will be */
-		t.x = PX(G.pk), t.y = PY(g->p);
+		x = PX(G.pk), t.y = PY(g->p);
 		if (PY(G.pk) > t.y)
-			t.x += (i32)G.pv.x * (t.y - PY(G.pk)) / G.pv.y;
+			x += (i32)G.pv.x * (t.y - PY(G.pk)) / G.pv.y;
 		g->top = S->lunge;
 	} else {
 		/* on the line from the middle of the net to the puck */
 		i16 depth = (PY(G.pk) - FX(LINE_TOP)) >> 4;
 
-		t.x = FX(R_CX) + (i16)((MUL(PX(G.pk) - FX(R_CX), S->out) / (depth < 16 ? 16 : depth) * S->angle) >> 8);
+		x = FX(R_CX) + (i16)((MUL(PX(G.pk) - FX(R_CX), S->out) / (depth < 16 ? 16 : depth) * S->angle) >> 8);
 		t.y = FX(LINE_TOP) + (S->out << 4);
 		g->top = S->track;
 	}
-	t.x += rnd_in(&G.seed, -S->error, S->error);
+	x += rnd_in(&G.seed, -S->error, S->error);
+	t.x = CLAMP(x, FX(R_LEFT), FX(R_RIGHT));	/* (16 bits hold that) */
 	box(&t);
 	g->t = t;
 }
@@ -286,10 +288,12 @@ static void think_goalie(void)
 static i16 past(i16 x)
 {
 	const i16 dy = PY(G.go[NET].p) - PY(G.pk);
+	i32 at;
 
 	if (ABS(dy) <= FX(.5))
 		return x;
-	return PX(G.pk) + (i32)(x - PX(G.pk)) * (GOAL - PY(G.pk)) / dy;
+	at = PX(G.pk) + (i32)(x - PX(G.pk)) * (GOAL - PY(G.pk)) / dy;
+	return CLAMP(at, FX(-100), FX(100));		/* (16 bits hold that) */
 }
 
 /* the middle of the bigger gap beside the goalie in the net */

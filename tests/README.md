@@ -12,6 +12,9 @@
 `SANITIZE="-fsanitize=address,undefined -fno-sanitize=shift,alignment" tests/run.sh` also looks for stray
 memory use.
 
+`tests/run.sh narrow` also runs the rules under clang's check for numbers cut short. Places on the ice are 16 bits,
+which hold up to 127.99 units, and the rink is 104 long: a sum that goes past the end would come out on the other side.
+
 `tests/run.sh balance [games]` also plays full 1-on-1 games with Bit Rink's own test player on your side and
 prints the scores. Set beside the same table from Bit Rink's engine (`GameEngine.swift` at `86d334d`, 1,500
 games a level, built on Linux; the C rules, 3,000 games a level; 2027-01-01):
@@ -19,22 +22,22 @@ games a level, built on Linux; the C rules, 3,000 games a level; 2027-01-01):
 | Level | Engine | Won | Lost | Tied | Goals a game | Shots a game | Draws won |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rookie | Bit Rink | 86.0% | 11.3% | 2.7% | 3.67 to 1.27 | 3.7 to 1.3 | 59% |
-| | This one | 91.0% | 7.4% | 1.6% | 4.19 to 1.33 | 4.2 to 1.3 | 62% |
+| | This one | 90.1% | 8.3% | 1.6% | 4.26 to 1.36 | 4.3 to 1.4 | 62% |
 | Pro | Bit Rink | 30.6% | 34.9% | 34.5% | 0.70 to 0.65 | 7.6 to 8.8 | 26% |
-| | This one | 33.3% | 34.6% | 32.1% | 0.66 to 0.64 | 7.1 to 9.3 | 29% |
+| | This one | 31.1% | 34.8% | 34.0% | 0.65 to 0.64 | 6.8 to 9.3 | 30% |
 | Legend | Bit Rink | 14.2% | 61.9% | 23.9% | 0.55 to 1.26 | 7.9 to 16.7 | 12% |
-| | This one | 15.3% | 65.1% | 19.5% | 0.55 to 1.30 | 5.9 to 17.9 | 15% |
+| | This one | 16.7% | 62.1% | 21.3% | 0.58 to 1.25 | 5.9 to 17.7 | 15% |
 
 2-on-2, with a teammate, passing and goalies, over 3,000 games a level here and 1,500 of Bit Rink's:
 
 | Level | | You win | You lose | Tied | Goals a game | Shots a game | Face-offs won |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rookie | Bit Rink | 79.5% | 10.5% | 10.0% | 1.89 to 0.47 | 25.4 to 3.5 | 62% |
-| | This one | 84.7% | 7.9% | 7.4% | 2.45 to 0.50 | 21.1 to 3.2 | 66% |
+| | This one | 83.1% | 8.4% | 8.6% | 2.38 to 0.51 | 21.0 to 3.2 | 66% |
 | Pro | Bit Rink | 44.9% | 37.9% | 17.3% | 1.17 to 1.02 | 20.1 to 12.9 | 28% |
-| | This one | 47.1% | 35.5% | 17.4% | 1.41 to 1.04 | 17.5 to 11.4 | 32% |
+| | This one | 47.6% | 34.6% | 17.8% | 1.44 to 1.03 | 17.2 to 11.6 | 32% |
 | Legend | Bit Rink | 29.5% | 61.4% | 9.1% | 1.15 to 1.88 | 19.9 to 23.5 | 12% |
-| | This one | 23.9% | 65.1% | 11.0% | 1.29 to 2.00 | 15.0 to 23.0 | 15% |
+| | This one | 25.0% | 63.6% | 11.4% | 1.32 to 2.00 | 15.2 to 22.7 | 16% |
 
 To keep up on a Macintosh Plus, 2-on-2 moves its skaters and goalies two steps at a time, 30 times a second;
 the puck still moves 60 times a second.

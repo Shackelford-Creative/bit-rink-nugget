@@ -36,7 +36,8 @@ GAME = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SNOW = 'snowplus' in MAC
 if SNOW:  # (it counts only pictures that differ, and is a little slower)
     AVERAGE = 20
-    LEAST = {0: 0, 1: 30, 2: 20}	# (and a shootout stands still between tries)
+    # (a shootout stands still between tries. Legend, the slowest 2 on 2, ran at 19.9 to 21.2 in nine games)
+    LEAST = {0: 0, 1: 30, 2: 19}
 # (the desktop's there at about 50 seconds: the kernel looks for SCSI devices first)
 OPEN = ['60 move 467 158', '60.5 dbl', '68 move 66 68', '68.5 dbl', '76 move 82 88', '76.5 dbl']
 

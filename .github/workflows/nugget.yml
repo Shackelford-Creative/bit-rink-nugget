@@ -72,10 +72,14 @@ jobs:
       - name: Play it on Snow's Macintosh Plus, SE and Classic, for a realistic speed and an unlocked floppy
         run: |
           tools/snow/build.sh
-          for m in Plus SE Classic; do
-            echo "== $m"
-            MODEL=$m MAC=build/snowplus build/venv/bin/python tests/nugget.py "$KIT/image.bin" "build/$(tools/game.sh GAME_FILE).dsk" "build/screens-snow/$m"
+          mkdir -p build/screens-snow
+          for m in Plus SE Classic; do	# (all three at once)
+            (MODEL=$m MAC=build/snowplus build/venv/bin/python tests/nugget.py "$KIT/image.bin" "build/$(tools/game.sh GAME_FILE).dsk" "build/screens-snow/$m" \
+              > build/screens-snow/$m.txt 2>&1 && touch build/screens-snow/$m.passed) &
           done
+          wait
+          for m in Plus SE Classic; do echo "== $m"; cat build/screens-snow/$m.txt; done
+          for m in Plus SE Classic; do [ -f build/screens-snow/$m.passed ] || { echo "::error::it failed on the $m"; exit 1; }; done
       - name: Keep the floppy and the screens
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -32,7 +32,7 @@ static int fake_close(int fd);
 
 static unsigned char screens[2][STRIDE * SH];
 static unsigned long blanks;			/* the kernel's count of them */
-static int page_shown, grabbed, lent, windows, notes;	/* what the game has done or holds */
+static int page_shown, grabbed, lent, windows, closed_windows, notes;	/* what the game has done or holds */
 static int old_kernel, not_a_plus, busy, no_keyboard;	/* what the test wants to go wrong */
 static struct input_event queue[64];		/* key events waiting, */
 static int queued, events[8], nevents;		/* ... and the desktop's */
@@ -42,7 +42,21 @@ void nug_about(const char *t) { (void)t; }
 int nug_window(int w, int h, int f, const char *t) { (void)w, (void)h, (void)f, (void)t; return ++windows; }
 int nug_fullscreen(int on) { if (on && busy) return 0; lent = on; return on; }
 void nug_tone(int hz, int ms) { (void)hz, (void)ms; notes++; }
-int nug_event(struct nug_event *e, int ms) { (void)ms; if (!nevents) return 0; e->type = events[--nevents]; return 1; }
+static char said[200];				/* the words put in a window */
+void nug_close(int win) { (void)win; closed_windows++; }
+void nug_text(int win, int x, int y, int font, int color, const char *s, int n)
+{
+	(void)win, (void)x, (void)y, (void)font, (void)color;
+	snprintf(said + strlen(said), sizeof said - strlen(said), "%.*s", n, s);
+}
+/* (asked to wait with nothing there, it's someone pressing a key) */
+int nug_event(struct nug_event *e, int ms)
+{
+	if (!nevents && ms >= 0)
+		return 0;
+	e->type = nevents ? events[--nevents] : NUG_KEY;
+	return 1;
+}
 
 /* the program's own file: some program, 20 bytes of pictures, the desktop's mark */
 static const unsigned char whole[] = "the program itselfpictures....\0\0\0\024BRA1NUGAPP1\n";
@@ -191,7 +205,7 @@ static void again(void)
 	free(art), art = 0, art_size = 0;
 	back = 1, fbfd = kfd = -1, full = 0, count = 0, held = tapped = 0;
 	memset(down, 0, sizeof down);
-	page_shown = grabbed = lent = queued = nevents = 0;
+	page_shown = grabbed = lent = queued = nevents = windows = closed_windows = said[0] = 0;
 	old_kernel = not_a_plus = busy = no_keyboard = 0;
 }
 
@@ -224,7 +238,7 @@ static void pictures(void)
 	CHECK(!files_open, "and the file's closed");
 	plat_close();
 	again(), file[file_n - 9] = '2';
-	CHECK(!plat_open("game") && !lent && !grabbed && !files_open, "none there: the screen isn't taken");
+	CHECK(!plat_open("game") && !lent && !grabbed && !files_open && strstr(said, "pictures"), "none there: the screen isn't taken, and it says so");
 	again(), file[file_n - 13] = 200;
 	CHECK(!plat_open("game") && !files_open, "more than the file has");
 	again(), file[file_n - 16] = 1;
@@ -280,12 +294,13 @@ static void refusals(void)
 {
 	group = "refusals";
 	again(), not_a_plus = 1;
-	CHECK(!plat_open("game") && !lent, "no second page");
+	CHECK(!plat_open("game") && !lent && strstr(said, "Plus, SE or Classic"), "no second page, and it says so");
 	again(), busy = 1;
-	CHECK(!plat_open("game") && !grabbed, "the desktop can't lend the screen");
+	CHECK(!plat_open("game") && !grabbed && strstr(said, "screen"), "the desktop can't lend the screen, and it says so");
 	plat_close();
 	again(), no_keyboard = 1;
-	CHECK(!plat_open("game") && !lent, "no keyboard: the screen goes back");
+	CHECK(!plat_open("game") && !lent && strstr(said, "keyboard"), "no keyboard: the screen goes back, and it says so");
+	CHECK(windows == closed_windows, "no window left: %d opened, %d closed", windows, closed_windows);
 	again(), old_kernel = 1, blanks = 5;
 	CHECK(plat_open("game") && plat_ticks() == 5, "an older kernel's count");
 	plat_flip();

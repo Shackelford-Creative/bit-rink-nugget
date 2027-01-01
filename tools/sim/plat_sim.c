@@ -16,6 +16,7 @@ extern const unsigned char art_start[], art_end[];
 /* (plat.h says what each of these is for) */
 int plat_open(const char *self) { (void)self; return 1; }
 const unsigned char *plat_art(unsigned long *n) { *n = art_end - art_start; return art_start; }
+void plat_sorry(const char *why) { (void)why; }
 void plat_close(void) { REG(12) = 1; }
 unsigned char *plat_page(int i) { return (unsigned char *)(i ? 0x48000 : 0x40000); }
 int plat_back(void) { return !shown; }
