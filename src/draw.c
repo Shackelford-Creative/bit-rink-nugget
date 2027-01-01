@@ -259,7 +259,7 @@ static void key(u8 *p, int y, const char *k, const char *does)
 static int turned;			/* the ends are switched */
 
 #define PANE_H	12
-#define PANE_N	6		/* bytes: 33 pixels, from any bit */
+#define PANE_N	6		/* bytes: 30 pixels, from any bit of a word */
 static u8 pane_was[PANE_H][PANE_N];	/* what a broken one's gap is drawn over */
 static u8 *pane_at;			/* ... and where, or 0 */
 
@@ -279,7 +279,9 @@ void draw_pane(void)
 		top = !top, right = !right;
 	x = RX + (right ? 133 : 89);		/* (29.5 or 44.5, by 3) */
 	y = top ? RY + 3 : RY + RH - 3 - PANE_H;
-	pane_at = row(bg, y) + (x >> 3);
+	/* (from an even place: one compiler copies these bytes as words, which
+	 * stops a 68000 from an odd one) */
+	pane_at = row(bg, y) + (x >> 4 << 1);
 	for (i = 0; i < PANE_H; i++)
 		for (k = 0; k < PANE_N; k++)
 			pane_was[i][k] = pane_at[i * STRIDE + k];
