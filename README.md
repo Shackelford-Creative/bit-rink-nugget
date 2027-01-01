@@ -18,7 +18,7 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played i
 
 | | |
 | --- | --- |
-| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; fourteen teams with their crests; a box score after each game, and your saved record; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
+| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; fourteen teams with their crests; a box score after each game, and your saved record; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps and a tune for each goal, or no sound; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
 | Still to come | The Apple Lisa |
 | Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. T in the menu measures it on yours |
 
@@ -47,6 +47,7 @@ keep it, drag Bit Rink into the Games folder on your hard disk: it is then in th
 | C | Call for a pass back (2-on-2) |
 | G | Pull your goalie for an extra skater, in the last 30 seconds of the 3rd when you're behind |
 | P | Pause |
+| M | Sound off, or on again, in the menu and while you play |
 | B | In the menu, after a game: its box score again |
 | T | In the menu: a one-minute speed test, the same game on every machine. On a real Mac, please send us a photo of the result |
 | Q | Quit: once to the menu, twice to the desktop |

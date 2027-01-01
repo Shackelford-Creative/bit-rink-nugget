@@ -4,11 +4,13 @@ Written 2027-01-01 with Claude Fable for William Shackelford. This file is the d
 
 ## Where it stands
 
-2027-01-01. 1-on-1 and 2-on-2 play from the menu to the final horn on Nugget Linux, in two emulated Macintosh
-Pluses, from a floppy and, in one of them, from a hard disk, and on an emulated SE and Classic from a floppy. 1-on-1 is over the goal of 30 frames a second; 2-on-2
-is just under it, at 27 to 30 ([tools/snow](tools/snow/README.md) has the numbers). Steps 1 and 2 below are done and
-step 4 is part done. The Lisa check, step 3, was passed over to get the Mac version onto a floppy first. Nothing
-has run on a real machine: that is [issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
+2027-01-01. The Macintosh version is built: both games, the shootout, pulling the goalie, the teams, the box score
+and the saved record. It plays from the menu to the box score on Nugget Linux, from a floppy on an emulated Plus, SE
+and Classic, and from a hard disk on an emulated Plus. 1-on-1 is over the goal of 30 frames a second; 2-on-2 is just
+under it, at 27 to 30 ([tools/snow](tools/snow/README.md) has the numbers). Of the steps below, 1, 2 and 4 are done,
+and so is the Mac's part of 5 and 6. The Lisa check, step 3, was passed over to get the Mac version onto a floppy
+first, and the Lisa follows version 0.1.0. Nothing has run on a real machine: that is
+[issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
 
 ## Summary
 
@@ -54,7 +56,7 @@ The rules carry over and the code does not. Bit Rink’s rules live in about 4,7
 | Pulling the goalie in the last 30 seconds of the 3rd | Kept |
 | Box score after each game | Kept, as a text screen |
 | Win, loss and overtime-loss record | Kept, by level, on the apps disk in the desktop’s own settings folder (NugPrefs), like Nugget’s own games. Not saved when that disk is locked |
-| The 6-7 moment | Kept as a short on-screen message and jingle |
+| The 6-7 moment | Kept, as a message with the two numbers moving, and a tune. As in Bit Rink, only number 67 (your teammate on the Rubber Ducks) sets it off, at 6 to 7 |
 | Team colors, home and away kits | Changed: one team is drawn solid and the other in outline |
 | Shaded sprites, lit rink, animated crowd, resurfacer | Changed: simple black and white sprites, the same rink markings in plain lines, and a still crowd |
 | Organ tunes, crowd noise and chants | Changed: short beeps and jingles on the Mac, silence on the Lisa |
@@ -108,7 +110,7 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 | Target frame rate | 30 frames a second, 60 if tuning allows | 15 to 20 frames a second |
 | Skate | Arrow keys or W A S D, held | To be settled in the first Lisa step, see below |
 | Shoot, pass, pass back | Space, X, C | Mouse button and the two Option keys, or keys if held keys work |
-| Pull goalie, pause, quit | G, P or Escape, Q | G, P or Escape, Command-Q |
+| Pull goalie, pause, quit | G, P, Q or Escape | G, P or Escape, Command-Q |
 | Sound | Short beeps for shots, saves, goals, whistles and a goal jingle, each under a tenth of a second where possible | None |
 
 **Art.** The current game is the template, as William asked on 2027-01-01, so the two versions look related. The starting point is Bit Rink’s standard 16-bit look, which William chose on 2027-01-01 after seeing mockups made from both it and the 8-bit look. The rink is the standard look’s 168 x 208 picture drawn at one and a half times its size, which gives 252 x 312. Each picture starts from the current game’s own: the skater and goalie poses, the crests, the title, the pixel lettering, the scoreboard and the menu layout. Each is then reworked by hand into black and white, because a plain conversion of color art turns to mush on a 1-bit screen. Mockups of the main menu and a game screen, set beside the current game, were drawn first and are in the repository under design/mockups. Crests are 32 x 32 on the team picker and 16 x 16 on the scoreboard. Gray areas such as the crowd strip use dot patterns.
@@ -127,7 +129,7 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 **2-on-2 on a Mac Plus.** To keep up, skaters and goalies move two steps at a time, 30 times a second, and the puck
 still moves 60 times a second. Scores over thousands of games stay close to Bit Rink’s (tests/README.md).
 
-**Sound on the Mac.** Sound costs about 9 to 13% of the processor while a note plays, so sounds stay short and there is no background music or crowd. A Sound setting turns it off.
+**Sound on the Mac.** Sound costs about 9 to 13% of the processor while a note plays, so sounds stay short and there is no background music or crowd. M turns it off, and that is remembered.
 
 ## Memory, speed and disk budgets
 

@@ -17,4 +17,7 @@
 	{ "FOXES", "FOX" }, { "STALLIONS", "STA" }, { "ATOMIC GATORS", "GTR" }, \
 	{ "PENALTY PIRATES", "PIR" }, { "RINK RATS", "RAT" }
 
+/* whose skater wears number 67 (your teammate, in 2 on 2), from 0 */
+#define TEAM_67		3
+
 #define ART_FILE	"art/bit-rink.art"

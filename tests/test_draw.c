@@ -352,6 +352,37 @@ static void marker(void)
 	}
 }
 
+/* 6 and 7 take turns going up and down, each picture the same as one drawn from nothing */
+static void six_seven(void)
+{
+	static unsigned char clean[PAGE];
+	int left, moved = 0, was = -1;
+
+	group = "6-7";
+	start(PRO);
+	G.goals[YOU] = 6, G.goals[CPU] = 7;
+	G.phase = PH_GOAL, G.six_seven = 1;
+	for (left = 276; left > 0; left -= 20) {
+		int six;
+
+		G.left = left;
+		fresh();
+		draw_game(0);
+		memcpy(clean, plat_page(0), PAGE);
+		G.left = left + 43;
+		fresh();
+		draw_game(0);
+		G.left = left;
+		draw_game(0);
+		CHECK(!memcmp(plat_page(0), clean, PAGE), "%d left", left);
+		six = lit(256 - 42, 74 + 8, 256 - 22, 74 + 16);
+		moved += was >= 0 && six != was;
+		was = six;
+	}
+	CHECK(moved >= 4, "it moved %d times", moved);
+	G.six_seven = 0;
+}
+
 /* a goalie off to the bench, an extra skater on, and all back again */
 static void bench(void)
 {
@@ -563,6 +594,7 @@ int main(void)
 	no_trails(0);
 	everywhere();
 	marker();
+	six_seven();
 	bench();
 	return checked("drawing");
 }

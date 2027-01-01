@@ -12,4 +12,5 @@ void nug_text(int win, int x, int y, int font, int color, const char *s, int n);
 int nug_fullscreen(int on);
 int nug_event(struct nug_event *e, int ms);
 void nug_tone(int hz, int ms);
+void nug_play(const char *tune);
 int nug_disk(const char *req, void (*k)(const char *line, void *ctx), void *ctx);

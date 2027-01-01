@@ -31,6 +31,7 @@ unsigned long plat_ticks(void);		/* blanks so far, 60 a second */
 unsigned plat_keys(void);		/* what's held; a tap between reads counts */
 int plat_closed(void);			/* the desktop wants us gone */
 void plat_beep(int hz, int ms);		/* one voice */
+void plat_tune(const char *tune);	/* notes in turn, while the game goes on, as Nugget writes them: "T140 V6 C5/8 R/8 E5/4." */
 void *plat_mem(unsigned long n);	/* n bytes for good, or 0 */
 /* the few bytes kept from one time to the next. Saving may fail (a locked disk), and the game goes on */
 void plat_save(const void *from, int n);

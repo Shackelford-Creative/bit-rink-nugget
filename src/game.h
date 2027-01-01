@@ -24,6 +24,9 @@
 	{ "ICEBERGS", "ICE" }, { "JUGGLERS", "JUG" }, { "KETTLES", "KET" }, { "LANTERNS", "LAN" }, \
 	{ "MOOSE", "MOO" }, { "NOMADS", "NOM" }
 
+/* whose skater wears number 67 (your teammate, in 2 on 2), from 0 */
+#define TEAM_67		9
+
 #define ART_FILE	"tools/art/plain.art"
 
 #endif

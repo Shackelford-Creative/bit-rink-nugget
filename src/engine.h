@@ -124,6 +124,8 @@ struct game {
 	u8 net[2];		/* where each goalie is */
 	u8 pulls[2], empty[2];	/* goalies pulled, and goals into an empty net */
 	u8 into_empty;		/* the latest goal was one */
+	i8 wears_67;		/* the skater with number 67 on, or -1 (main.c says, after engine_start) */
+	u8 six_seven;		/* the latest goal was 67's, and made it 6 to 7 */
 	i8 outlet;		/* who's getting open for a side with an extra skater */
 	struct goalie go[2];	/* by side; only with goalies */
 	pos pk;			/* the puck, and its speed (vel) */

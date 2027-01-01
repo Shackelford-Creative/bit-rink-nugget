@@ -51,6 +51,8 @@ unsigned long plat_ticks(void) { return ticks; }
 unsigned plat_keys(void) { if (each_frame) each_frame(); return keys; }
 int plat_closed(void) { return closed; }
 void plat_beep(int hz, int ms) { beeps++; (void)hz; (void)ms; }
+static int tunes;
+void plat_tune(const char *tune) { tunes++; (void)tune; }
 
 /* what the game keeps from one time to the next */
 static unsigned char saved[64];

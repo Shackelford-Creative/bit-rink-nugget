@@ -2279,8 +2279,10 @@ static void scored(int side)
 	G.pass_to = -1;
 	G.call = 0;
 	cancel_charge();
+	/* (6 to 7, your side first, by number 67: the crowd can't help itself) */
+	G.six_seven = side == YOU && who == G.wears_67 && G.goals[YOU] == 6 && G.goals[CPU] == 7;
 	G.phase = PH_GOAL;
-	G.left = SECS(2.8);
+	G.left = G.six_seven ? SECS(4.6) : SECS(2.8);
 	G.events_goal = side;
 	G.events |= side == YOU ? EV_GOAL_YOU : EV_GOAL_CPU;
 }
@@ -2427,7 +2429,7 @@ void engine_start(int level, int side, u32 seed)
 	mate_level = &levels[level == LEGEND ? LEGEND : PRO];
 	G.n = 2 * side;
 	G.cpu = G.side = side;
-	G.extra = G.outlet = -1;
+	G.extra = G.outlet = G.wears_67 = -1;
 	for (i = 0; i < G.n; i++)
 		G.next[i] = i + 1 == side || i + 1 == G.n ? -1 : i + 1;
 	G.level = level;

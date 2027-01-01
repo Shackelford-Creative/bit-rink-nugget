@@ -26,6 +26,7 @@ unsigned long plat_ticks(void) { return REG(0); }
 unsigned plat_keys(void) { return REG(8); }
 int plat_closed(void) { return 0; }
 void plat_beep(int hz, int ms) { REG(20) = (unsigned long)hz << 16 | ms; }
+void plat_tune(const char *tune) { (void)tune; REG(20) = 880UL << 16 | 90; }
 void plat_save(const void *from, int n) { (void)from, (void)n; }
 int plat_load(void *to, int n) { (void)to, (void)n; return 0; }
 void *plat_mem(unsigned long n) { void *p = heap; heap += (n + 3) & ~3UL; return p; }

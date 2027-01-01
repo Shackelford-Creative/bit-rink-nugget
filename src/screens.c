@@ -15,7 +15,7 @@ const char *const game_name[] = { "SHOOTOUT", "1 ON 1", "2 ON 2" };
 const char *const level_name[] = { "ROOKIE", "PRO", "LEGEND" };
 
 /* what the menu starts with, the first time. (Bit Rink starts on 2 on 2, and with these two teams, as well) */
-struct picks pick = { ROW_YOU, 2, ROOKIE, { 1, 2 } };
+struct picks pick = { ROW_YOU, 2, ROOKIE, { 1, 2 }, 0 };
 unsigned short record[4][3];		/* (draw.h says of what) */
 
 /* words that end at x */
@@ -82,6 +82,19 @@ void draw_choices(int row)
 	choices(plat_page(1), row);
 }
 
+/* whether the sound is on, onto p */
+static void sound_line(u8 *p)
+{
+	rect(p, 200, 290, 312, 298, 1);
+	centered(p, 256, 290, pick.quiet ? "M: SOUND OFF" : "M: SOUND ON", 1, 0);
+}
+
+void draw_sound(void)
+{
+	sound_line(plat_page(0));
+	sound_line(plat_page(1));
+}
+
 /* the whole menu */
 void draw_menu(int box)
 {
@@ -96,10 +109,11 @@ void draw_menu(int box)
 	frame(bg, 99, 95, 413, 328, 1, 0);
 	for (i = 0; i < ROWS_N; i++)
 		choices(bg, i);
-	centered(bg, 256, 268, "UP AND DOWN: ROW   LEFT AND RIGHT: CHANGE", 1, 0);
-	centered(bg, 256, 282, "SPACE TO PLAY", 1, 0);
-	centered(bg, 256, 302, box ? "B: BOX SCORE   T: SPEED TEST   Q: QUIT" : "T: SPEED TEST   Q: QUIT", 1, 0);
-	centered(bg, 256, 314, "V" VERSION, 1, 0);
+	centered(bg, 256, 264, "UP AND DOWN: ROW   LEFT AND RIGHT: CHANGE", 1, 0);
+	centered(bg, 256, 277, "SPACE TO PLAY", 1, 0);
+	sound_line(bg);
+	centered(bg, 256, 303, box ? "B: BOX SCORE   T: SPEED TEST   Q: QUIT" : "T: SPEED TEST   Q: QUIT", 1, 0);
+	centered(bg, 256, 316, "V" VERSION, 1, 0);
 	both();
 }
 

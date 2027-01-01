@@ -888,6 +888,31 @@ static void try_it(int level, int you)
 		engine_step(&none);
 }
 
+/* 6 to 7, your side first, and number 67 scored it: a longer stop */
+static void six_seven(void)
+{
+	static const struct { int you, cpu, who, wears; } tries[] = {
+		{ 5, 7, 1, 1 }, { 5, 7, 0, 1 }, { 5, 7, 1, -1 }, { 6, 7, 1, 1 }, { 5, 6, 1, 1 },
+	};
+	int i;
+
+	group = "6-7";
+	for (i = 0; i < 5; i++) {
+		live(PRO);
+		set(20, 60, 64, 60, 30, 90, 54, 90, 0);
+		CHECK(G.wears_67 == -1, "nobody does, unless it's said");
+		G.goals[YOU] = tries[i].you, G.goals[CPU] = tries[i].cpu, G.wears_67 = tries[i].wears;
+		G.net[CPU] = ON_BENCH;
+		G.latest[YOU] = tries[i].who;
+		put(&G.pk, 42, 16);
+		G.pv.y = -VEL(60);
+		while (G.phase == PH_LIVE && G.now < 2000)
+			engine_step(&none);
+		CHECK(G.phase == PH_GOAL && G.six_seven == !i && G.left == (i ? SECS(2.8) : SECS(4.6)),
+		      "%d: phase %d, %d, %d steps", i, G.phase, G.six_seven, G.left);
+	}
+}
+
 /* places past the edge of the ice. A place is 16 bits, up to 127.99 units, and
  * the sums for where something will be can go past that: it must not come out
  * on the other side */
@@ -1073,6 +1098,7 @@ int main(void)
 	side = 2;
 	passing();
 	together();
+	six_seven();
 	far_off();
 	whole_games();
 	same_again();

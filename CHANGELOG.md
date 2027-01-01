@@ -19,6 +19,7 @@ The first version.
 - A box score after each game: goals, shots, save and faceoff percentages, and each skater's goals and assists. B on
   the menu shows it again.
 - Your record on each level, saved with the teams you picked, unless the disk is locked.
+- Short sounds, and a tune for each goal. M turns them off.
 - A floppy for Nugget Linux on a Macintosh Plus, SE or Classic with 4 MB. The game can be copied to a hard disk.
 - A one-disk version that starts the Mac straight into the game.
 - A speed test in the menu, for real machines.

@@ -760,6 +760,10 @@ static void letter(int msg, int h)
 		text(sign, cx + 69, 38, "CPU", 1, 0);
 		break;
 	case M_GOAL:
+		if (G.six_seven) {		/* (say draws the numbers) */
+			centered(sign, cx, 48, "SIX... SEVEN!", 1, 0);
+			break;
+		}
 		centered(sign, cx, 8, "GOAL!", 5, 0);
 		centered(sign, cx, 48, G.events_goal == YOU ? (G.into_empty ? "YOU SCORE! EMPTY NET!" : "YOU SCORE!") :
 			 G.into_empty ? "THE CPU SCORES. EMPTY NET!" : "THE CPU SCORES", 1, 0);
@@ -809,7 +813,7 @@ static APART int which(int msg)
 	case M_DRAW:
 		return (G.phase == PH_DRAW) + (G.sweep ? 2 + 2 * G.sweep_by : 0);
 	case M_GOAL:
-		return G.events_goal + 2 * G.into_empty;
+		return G.events_goal + 2 * G.into_empty + 4 * G.six_seven;
 	case M_READY:
 		return (G.so_taken[CPU] << 1 | G.so_you) + (G.so << 9);
 	case M_TRIED:
@@ -850,7 +854,13 @@ static APART void say(u8 *p, int msg, struct was *w)
 		rect(p, x - 6, w->my + 22, x + 6, w->my + 33, 0);
 		rect(p, x - 4, w->my + 24, x + 4, w->my + 31, 1);
 	}
-	if (msg == M_GOAL && !((G.left >> 3) & 1) && G.left >= 60)
+	if (msg == M_GOAL && G.six_seven) {
+		/* up and down in turn, like weighing something */
+		const int up = (G.left / 43) & 1;	/* (.72 of a second each) */
+
+		text(p, cx - 42, w->my + (up ? 8 : 16), "6", 4, 0);
+		text(p, cx + 22, w->my + (up ? 16 : 8), "7", 4, 0);
+	} else if (msg == M_GOAL && !((G.left >> 3) & 1) && G.left >= 60)
 		rect(p, cx - 76, w->my + 6, cx + 76, w->my + 45, 1);
 }
 

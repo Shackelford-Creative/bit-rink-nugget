@@ -95,7 +95,7 @@ static void the_menu(void)
 /* the record, and what was picked, from one time to the next */
 static void kept(void)
 {
-	static const struct picks start = { ROW_YOU, 2, ROOKIE, { 1, 2 } };
+	static const struct picks start = { ROW_YOU, 2, ROOKIE, { 1, 2 }, 0 };
 	static const struct { int so, period, winner, row, col; } how[] = {
 		{ 0, 3, YOU, LEGEND, 0 }, { 0, 3, CPU, LEGEND, 1 }, { 0, OVERTIME, YOU, LEGEND, 0 }, { 0, OVERTIME, CPU, LEGEND, 2 },
 		{ 2, SHOOTOUT, CPU, LEGEND, 2 }, { 1, SHOOTOUT, YOU, 3, 0 }, { 1, SHOOTOUT, CPU, 3, 1 },
@@ -114,12 +114,12 @@ static void kept(void)
 	}
 	record[1][1] = 300;
 	memcpy(was, record, sizeof was);
-	pick = (struct picks){ ROW_YOU, 0, LEGEND, { 13, 4 } };
+	pick = (struct picks){ ROW_YOU, 0, LEGEND, { 13, 4 }, 1 };
 	keep();
 	memset(record, 0, sizeof record), pick = start;
 	recall();
 	CHECK(!memcmp(was, record, sizeof was), "the record comes back");
-	CHECK(pick.side == 0 && pick.level == LEGEND && pick.team[0] == 13 && pick.team[1] == 4, "and what was picked");
+	CHECK(pick.side == 0 && pick.level == LEGEND && pick.team[0] == 13 && pick.team[1] == 4 && pick.quiet == 1, "and what was picked");
 	for (i = 0; i < nsaved; i++) {
 		memset(record, 0, sizeof record), pick = start;
 		saved[i] ^= 0x40;
@@ -131,6 +131,43 @@ static void kept(void)
 	recall();
 	CHECK(!memcmp(&pick, &start, sizeof pick), "nor half of it");
 	nsaved = 0, memset(record, 0, sizeof record);
+}
+
+/* M turns the sound off and on again, and it stays off in a game */
+static void quiet(void)
+{
+	group = "sound";
+	begin();
+	pick.quiet = 0;
+	hold(4, K_MENU), hold(6, 0), hold(10, K_QUIT);
+	CHECK(menu() == 0 && pick.quiet == 1, "M in the menu: off");
+	engine_start(PRO, 1, 1);
+	beeps = tunes = 0;
+	G.events = EV_SHOT, sounds();
+	G.events = EV_GOAL_YOU, sounds();
+	CHECK(!beeps && !tunes, "nothing's heard");
+	begin();
+	hold(4, K_MENU), hold(6, 0), hold(10, K_QUIT);
+	CHECK(menu() == 0 && !pick.quiet, "and on");
+	beeps = tunes = 0;
+	G.events = EV_SHOT, sounds();
+	G.events = EV_GOAL_CPU, sounds();
+	CHECK(beeps == 1 && tunes == 1, "a beep for a shot and a tune for a goal: %d, %d", beeps, tunes);
+	begin();
+	hold(4, K_MENU), hold(6, 0), hold(40, K_QUIT);
+	play(1, ROOKIE);
+	CHECK(pick.quiet == 1, "M in a game too");
+	pick.quiet = 0;
+	/* number 67 */
+	pick.team[0] = TEAM_67, pick.team[1] = 1;
+	begin(), hold(4, K_QUIT), play(2, PRO);
+	CHECK(G.wears_67 == 1, "your teammate on that team");
+	begin(), hold(4, K_QUIT), play(1, PRO);
+	CHECK(G.wears_67 == -1, "not alone");
+	pick.team[0] = TEAM_67 + 1;
+	begin(), hold(4, K_QUIT), play(2, PRO);
+	CHECK(G.wears_67 == -1, "nor on another team");
+	pick.team[0] = 1, pick.team[1] = 2;
 }
 
 /* the whole program, from opening to closing */
@@ -359,6 +396,7 @@ int main(void)
 	draw_open();
 	the_menu();
 	kept();
+	quiet();
 	whole();
 	pausing();
 	speed();

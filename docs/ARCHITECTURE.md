@@ -20,8 +20,8 @@ this page says how the code does it today.
 | `src/fixed.c`, `fixed.h` | Distances, speeds, directions, square roots and random numbers, in whole numbers | Nothing |
 | `src/draw.c`, `draw.h` | Draws `G` in black and white on a page of memory. It never changes `G` | `engine.h`, `plat.h` for memory and sizes |
 | `src/screens.c`, `paint.h` | The screens where nothing moves, the teams, and what is picked. `paint.h` is the plain drawing it shares with `draw.c`. Kept apart because `draw.c` is compiled for speed, which makes it bigger | `engine.h`, `draw.h` |
-| `src/main.c` | Keeps the record. Reads keys, runs the rules, asks for the drawing, and turns events into beeps | All of them |
-| `src/plat_mac.c` | The screen's two pages, the keys, the clock and beeps | Nugget Linux's library |
+| `src/main.c` | Keeps the record. Reads keys, runs the rules, asks for the drawing, and turns events into beeps and tunes | All of them |
+| `src/plat_mac.c` | The screen's two pages, the keys, the clock, beeps and tunes | Nugget Linux's library |
 | `art/bit-rink.art` | The pictures of the players and crests. Not part of the program: the build puts them at the end of its file (`tools/nugget/add-art.py`) and the game reads them at the start. **Made by** `art/mkart.py` and `art/crests.txt` | |
 | `src/font.h` | The 5 x 7 letters. **Made by** `tools/art/mkfont.py` from `font.txt` | |
 | `src/game.h` | The name, the teams' names, and which pictures. From `art/game.h` when that is there (Bit Rink), and otherwise its own (Nugget Hockey, all open source: [FORKING.md](../FORKING.md)). `tools/game.sh` reads the same for scripts | |
@@ -33,7 +33,7 @@ To bring the game to another machine, write another `plat_*.c`. Nothing else sho
 
 1. `plat_ticks` says how many 1/60 second steps have passed since the last frame.
 2. `engine_step` runs once for each, up to 6, so a game lasts as long on a slow machine as on a fast one.
-3. `G.events` says what happened in the step, and `main.c` beeps for it.
+3. `G.events` says what happened in the step, and `main.c` beeps or plays a tune for it.
 4. `draw_game` draws on the page that isn't shown, and `plat_flip` shows it at the next screen refresh.
 
 ## The rules

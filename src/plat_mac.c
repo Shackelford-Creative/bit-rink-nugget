@@ -278,4 +278,5 @@ void plat_save(const void *from, int n)
 }
 
 void plat_beep(int hz, int ms) { nug_tone(hz, ms); }
+void plat_tune(const char *tune) { nug_play(tune); }
 void *plat_mem(unsigned long n) { return malloc(n); }

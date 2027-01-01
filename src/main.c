@@ -5,14 +5,23 @@
  * clock says, and has each picture drawn on the page that isn't showing. */
 #include "engine.h"
 #include "draw.h"
+#include "game.h"
+
+/* goals have a tune each: nothing much moves meanwhile. (plat.h says how they're written) */
+static const char you_score[] = "T200 V6 G4/16 C5 E5 G5/8 E5/16 G5/4";
+static const char cpu_scores[] = "T180 V6 E4/8 C4 A3/4";
+/* (... and six, seven, six, seven, with the numbers on the screen) */
+static const char six_seven[] = "T83 V6 G4/32 C5 E5 G5/16 R/4 E4/4 G4 E4 G4";
 
 /* the sounds: one voice, and short, because sound costs the processor */
 static void sounds(void)
 {
 	u32 e = G.events;
 
+	if (pick.quiet)
+		return;
 	if (e & (EV_GOAL_YOU | EV_GOAL_CPU))
-		plat_beep(e & EV_GOAL_YOU ? 880 : 220, 90);
+		plat_tune(G.six_seven ? six_seven : e & EV_GOAL_YOU ? you_score : cpu_scores);
 	else if (e & (EV_HORN | EV_FINAL))
 		plat_beep(165, 100);
 	else if (e & EV_GLASS)
@@ -66,17 +75,17 @@ static unsigned test_keys(void)
 
 /* ---- what's kept: the record, and what was picked last ---- */
 
-/* 33 bytes: "BRK" and the layout's version; the game, level and two teams; the
- * record, 12 numbers of two bytes, high byte first; and the sum of all those.
+/* 34 bytes: "BRK" and the layout's version; the game, level and two teams; 1 if
+ * the sound is off; the record, 12 numbers of two bytes, high byte first; and the sum of all those.
  * A new layout needs a new version number, and to read the old (RELEASING.md) */
-#define KEPT	33
+#define KEPT	34
 static void keep(void)
 {
-	unsigned char b[KEPT] = { 'B', 'R', 'K', '1', pick.side, pick.level, pick.team[0], pick.team[1] };
+	unsigned char b[KEPT] = { 'B', 'R', 'K', '1', pick.side, pick.level, pick.team[0], pick.team[1], pick.quiet };
 	int i;
 
 	for (i = 0; i < 12; i++)
-		b[8 + 2 * i] = record[i / 3][i % 3] >> 8, b[9 + 2 * i] = record[i / 3][i % 3];
+		b[9 + 2 * i] = record[i / 3][i % 3] >> 8, b[10 + 2 * i] = record[i / 3][i % 3];
 	for (i = 0; i < KEPT - 1; i++)
 		b[KEPT - 1] += b[i];
 	plat_save(b, KEPT);
@@ -93,11 +102,11 @@ static void recall(void)
 	for (i = 0; i < KEPT - 1; i++)
 		sum += b[i];
 	if (sum != b[KEPT - 1] || b[0] != 'B' || b[1] != 'R' || b[2] != 'K' || b[3] != '1' ||
-	    b[4] > 2 || b[5] > LEGEND || b[6] >= TEAMS || b[7] >= TEAMS || b[6] == b[7])
+	    b[4] > 2 || b[5] > LEGEND || b[6] >= TEAMS || b[7] >= TEAMS || b[6] == b[7] || b[8] > 1)
 		return;
-	pick.side = b[4], pick.level = b[5], pick.team[0] = b[6], pick.team[1] = b[7];
+	pick.side = b[4], pick.level = b[5], pick.team[0] = b[6], pick.team[1] = b[7], pick.quiet = b[8];
 	for (i = 0; i < 12; i++)
-		record[i / 3][i % 3] = b[8 + 2 * i] << 8 | b[9 + 2 * i];
+		record[i / 3][i % 3] = b[9 + 2 * i] << 8 | b[10 + 2 * i];
 }
 
 /* the game that's just over, on the record (a shootout after a tie is an
@@ -158,6 +167,10 @@ static int menu(void)
 			return 2;
 		if (go & K_BOX && have_box)
 			return 3;
+		if (go & K_MENU) {
+			pick.quiet ^= 1;
+			draw_sound();
+		}
 		if (go & (K_LEFT | K_RIGHT))
 			change(go & K_LEFT ? -1 : 1);
 		if (go & (K_UP | K_DOWN)) {
@@ -227,6 +240,8 @@ static int play(int side, int level)
 
 	have_box = 0;
 	engine_start(level, side, test_end ? 1 : plat_ticks() * 2654435761u + 1);
+	if (side == 2 && pick.team[YOU] == TEAM_67)
+		G.wears_67 = 1;		/* (your teammate) */
 	draw_rink();
 	new_ends();
 	period = G.period;
@@ -252,6 +267,8 @@ static int play(int side, int level)
 		}
 		if (k & ~was & K_PAUSE)
 			paused = !paused;
+		if (k & ~was & K_MENU)
+			pick.quiet ^= 1;
 		if (G.phase == PH_BREAK && G.period < 3 && k & ~was & (K_SHOOT | K_OK))
 			G.left = 1;
 		was = k;

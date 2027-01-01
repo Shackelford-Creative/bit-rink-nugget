@@ -42,6 +42,7 @@ void nug_about(const char *t) { (void)t; }
 int nug_window(int w, int h, int f, const char *t) { (void)w, (void)h, (void)f, (void)t; return ++windows; }
 int nug_fullscreen(int on) { if (on && busy) return 0; lent = on; return on; }
 void nug_tone(int hz, int ms) { (void)hz, (void)ms; notes++; }
+void nug_play(const char *tune) { notes += !!*tune; }
 static char said[200];				/* the words put in a window */
 void nug_close(int win) { (void)win; closed_windows++; }
 void nug_text(int win, int x, int y, int font, int color, const char *s, int n)
@@ -252,24 +253,24 @@ static void pictures(void)
 /* the record, to the disk and back, and with a locked disk */
 static void keeping(void)
 {
-	unsigned char b[33], got[33];
+	unsigned char b[34], got[34];
 	int i;
 
 	group = "what's kept";
 	again();
 	plat_open("game");
-	for (i = 0; i < 33; i++)
+	for (i = 0; i < 34; i++)
 		b[i] = i * 7;
-	CHECK(!plat_load(got, 33), "nothing at first");
-	plat_save(b, 33);
-	CHECK(flushed == 1 && disk_n == 33 && memory_n < 0, "on the disk, and the file in memory gone");
-	CHECK(plat_load(got, 33) == 33 && !memcmp(b, got, 33) && memory_n < 0, "and back");
+	CHECK(!plat_load(got, 34), "nothing at first");
+	plat_save(b, 34);
+	CHECK(flushed == 1 && disk_n == 34 && memory_n < 0, "on the disk, and the file in memory gone");
+	CHECK(plat_load(got, 34) == 34 && !memcmp(b, got, 34) && memory_n < 0, "and back");
 	b[3]++;
-	plat_save(b, 33);
-	CHECK(plat_load(got, 33) == 33 && !memcmp(b, got, 33), "over the one before");
+	plat_save(b, 34);
+	CHECK(plat_load(got, 34) == 34 && !memcmp(b, got, 34), "over the one before");
 	locked = 1, b[3]++;
-	plat_save(b, 33);
-	CHECK(plat_load(got, 33) == 33 && got[3] == b[3] - 1, "a locked disk keeps what it had");
+	plat_save(b, 34);
+	CHECK(plat_load(got, 34) == 34 && got[3] == b[3] - 1, "a locked disk keeps what it had");
 	locked = 0;
 	plat_close();
 }
@@ -359,7 +360,8 @@ static void closing(void)
 		n += plat_closed();
 	CHECK(n > 0 && plat_closed(), "hears the desktop, and doesn't forget");
 	plat_beep(440, 20);
-	CHECK(notes == 1, "a beep");
+	plat_tune("C5/8");
+	CHECK(notes == 2, "a beep and a tune");
 	plat_close();
 }
 

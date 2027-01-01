@@ -112,7 +112,7 @@ def unlocked(image, disk, out):
                       *play(101, 175), '240 key M .1', '246 key Q .1'], 262, out, floppy=mine)
     with open(mine, 'rb') as f:
         kept = mkhd.volume(f.read()).get('NugPrefs:' + GAME) or b''
-    check(kept[:4] == b'BRK1' and len(kept) == 33 and sum(kept[26:30]) > 0, f'the record is on the floppy: {kept.hex()}')
+    check(kept[:4] == b'BRK1' and len(kept) == 34 and sum(kept[27:31]) > 0, f'the record is on the floppy: {kept.hex()}')
     run(image, None, OPEN, 96, out + '-again', floppy=mine)
     check(white(out + '-again', 94, 292, 202, 398, 205), 'the shootout is still picked the next time')
 
@@ -181,8 +181,8 @@ def main():
     check(box_up(out, 228), 'the box score after a shootout')
     check(shows(out, 250) == 'desktop', 'M and Q: back to the desktop')
     kept = mkhd.files(hard).get('NugPrefs:' + GAME, b'')
-    won, lost = (int.from_bytes(kept[i:i + 2], 'big') for i in (26, 28))
-    check(kept[:4] == b'BRK1' and len(kept) == 33 and won + lost > 0, f'the record is on the hard disk: {kept.hex()}')
+    won, lost = (int.from_bytes(kept[i:i + 2], 'big') for i in (27, 29))
+    check(kept[:4] == b'BRK1' and len(kept) == 34 and won + lost > 0, f'the record is on the hard disk: {kept.hex()}')
     out = os.path.join(top, 'again')
     run(image, None, apps, 90, out, hard)
     check(white(out, 88, 292, 202, 398, 205), 'the shootout is still picked the next time')

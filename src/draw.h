@@ -22,6 +22,7 @@ struct picks {
 	unsigned char row;		/* the row the arrows change */
 	unsigned char side, level;	/* skaters a side, or 0 for a shootout */
 	unsigned char team[2];		/* yours and the CPU's: never the same */
+	unsigned char quiet;		/* the sound is off */
 };
 extern struct picks pick;
 /* your games: won, lost, and lost in overtime or its shootout; by level, then just shootouts */
@@ -29,6 +30,7 @@ extern unsigned short record[4][3];
 
 void draw_menu(int box);		/* the title and the choices, on both pages (box: there's a game to look back at) */
 void draw_choices(int row);		/* (just one row, and which row it is) */
+void draw_sound(void);			/* (just whether the sound is on) */
 void draw_box(int over);		/* the box score, over the rink or (0) the crowd */
 void draw_speed(int two, int one);	/* the speed test's results: tenths of a picture a second */
 
