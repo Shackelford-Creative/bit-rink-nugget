@@ -40,6 +40,8 @@ typedef struct { i16 x, y; } vec;	/* fx, vel or unit, by use */
 
 /* the direction of (x, y) in *n, and its length in the same measure as x, y */
 i16 norm(i16 x, i16 y, vec *n);
+/* (only the length) */
+i16 length(i16 x, i16 y);
 /* (x, y) no longer than max */
 void limit(vec *v, i16 max);
 /* a . n, n a unit */

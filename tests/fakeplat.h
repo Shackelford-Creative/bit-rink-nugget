@@ -8,7 +8,7 @@
 #define MARK	0xA5
 
 static unsigned char paper[2][GUARD + PAGE + GUARD] __attribute__((aligned(8)));
-static struct { unsigned char *p; unsigned long n; } blocks[32];
+static struct { unsigned char *p; unsigned long n; } blocks[80];
 static int nblocks, shown, flips, opens, closes, beeps, no_memory;
 static unsigned long ticks, flipped_at, frame_ticks = 2;
 static unsigned keys;

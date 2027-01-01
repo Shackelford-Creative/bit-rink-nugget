@@ -13,37 +13,41 @@ static void fresh(void)
 	draw_page(1);
 }
 
+static int side = 1;	/* skaters a side */
+
 static void start(int level)
 {
-	engine_start(level, 5);
+	engine_start(level, side, 5);
 	draw_rink();
 	fresh();
 }
 
 static void menu_screen(void)
 {
-	int level, i;
+	static unsigned char want[PAGE];
+	int level, i, n;
 
 	group = "menu";
-	for (level = ROOKIE; level <= LEGEND; level++) {
-		draw_menu(level);
-		CHECK(!memcmp(plat_page(0), plat_page(1), PAGE), "both pages the same");
-		for (i = 0; i < 3; i++) {
+	for (n = 1; n <= 2; n++)
+		for (level = ROOKIE; level <= LEGEND; level++) {
+			draw_menu(n, level);
+			CHECK(!memcmp(plat_page(0), plat_page(1), PAGE), "both pages the same");
 			/* (the one picked is white, just inside its frame) */
-			int b = ink(0, 114 + i * 98, 174, 200 + i * 98, 178);
+			for (i = 0; i < 3; i++) {
+				int b = ink(0, 114 + i * 98, 174, 200 + i * 98, 178);
 
-			CHECK(i == level ? b == 0 : b == 86 * 4, "level %d, box %d: %d", level, i, b);
+				CHECK(i == level ? b == 0 : b == 86 * 4, "level %d, box %d: %d", level, i, b);
+			}
+			for (i = 1; i <= 2; i++) {
+				int b = ink(0, 114 + (i - 1) * 147, 136, 250 + (i - 1) * 147, 140);
+
+				CHECK(i == n ? b == 0 : b == 136 * 4, "%d a side, box %d: %d", n, i, b);
+			}
 		}
-	}
-	draw_menu(LEGEND);
-	{
-		static unsigned char want[PAGE];
-
-		memcpy(want, plat_page(0), PAGE);
-		draw_menu(ROOKIE);
-		draw_levels(LEGEND);
-		CHECK(!memcmp(want, plat_page(0), PAGE), "changing the level is the same as drawing it all");
-	}
+	memcpy(want, plat_page(0), PAGE);
+	draw_menu(1, ROOKIE);
+	draw_choices(2, LEGEND);
+	CHECK(!memcmp(want, plat_page(0), PAGE), "changing the choices is the same as drawing it all");
 	CHECK(inside(), "drew off the page");
 }
 
@@ -67,9 +71,9 @@ static void rink_shape(void)
  * any trail, missed corner or stale number shows here */
 static void no_trails(void)
 {
-	int level, i, bad = 0, seen = 0, phase = -1;
+	int level, i, bad = 0, seen = 0, phase = -1, called = 0;
 
-	group = "trails";
+	group = side == 1 ? "trails" : "trails, 2 on 2";
 	for (level = ROOKIE; level <= LEGEND; level++) {
 		static unsigned char kept[PAGE];
 		int period, pg = 0;
@@ -78,7 +82,7 @@ static void no_trails(void)
 		start(level);
 		period = G.period;
 		for (i = 0; i < 9000 && G.phase != PH_OVER; i++) {
-			struct input in = { rnd(&r) % 3 - 1, rnd(&r) % 3 - 1, (i >> 2) & 1 };
+			struct input in = { rnd(&r) % 3 - 1, rnd(&r) % 3 - 1, (i >> 2) & 1, (i >> 5) & 1, (i >> 7) & 1 };
 			int n = 1 + (i % 3), k;
 
 			if ((i & 15) > 0)
@@ -88,6 +92,7 @@ static void no_trails(void)
 			if (G.period != period)
 				period = G.period, fresh();
 			pg ^= 1;
+			called += G.call > 0;
 			draw_game(pg);
 			if (G.phase == phase && i % 23)
 				continue;
@@ -103,6 +108,7 @@ static void no_trails(void)
 	}
 	CHECK(!bad, "%d frames were not what a clean drawing is", bad);
 	draw_game(0);
+	CHECK(side == 1 ? !called : called > 100, "calling for the puck: %d", called);
 	CHECK((seen & 31) == 31, "every kind of moment came up: %x", seen);
 	CHECK(inside(), "drew off the page");
 }
@@ -110,20 +116,21 @@ static void no_trails(void)
 /* everyone in every corner, at every pixel's shift */
 static void everywhere(void)
 {
-	int i, k, side;
+	int i, k, end;
 
 	group = "everywhere";
 	start(PRO);
-	for (side = 0; side < 2; side++) {
-		G.period = 1 + side;
+	for (end = 0; end < 2; end++) {
+		G.period = 1 + end;
 		fresh();
 		for (i = 0; i < 4000; i++) {
 			int x = i % 84, y = i * 7 % 104;
 
-			for (k = 0; k < 2; k++) {
-				G.sk[k].p.x = (k ? R_LEFT + R_RIGHT - MAX(R_LEFT, MIN(R_RIGHT, x)) : MAX(R_LEFT, MIN(R_RIGHT, x))) * (1 << 24) + i * 65536 % (1 << 24);
+			for (k = 0; k < G.n; k++) {
+				G.sk[k].p.x = (k & 1 ? R_LEFT + R_RIGHT - MAX(R_LEFT, MIN(R_RIGHT, x)) : MAX(R_LEFT, MIN(R_RIGHT, x))) * (1 << 24) + i * 65536 % (1 << 24);
 				G.sk[k].p.y = MAX(R_TOP, MIN(R_BOTTOM, y)) * (1 << 24);
 			}
+			G.call = i & 64;
 			G.pk = G.sk[0].p;
 			draw_game(i & 1);
 		}
@@ -189,6 +196,38 @@ static void places(void)
 	}
 }
 
+/* in 2-on-2, which one's you: under the arrow, or the HEY! while you call */
+static void marker(void)
+{
+	int period;
+
+	group = "arrow";
+	for (period = 1; period <= 2; period++) {
+		int x, y, arrow, mate, hey;
+
+		start(PRO);
+		G.phase = PH_LIVE;
+		G.period = period;
+		fresh();
+		G.sk[0].p.x = POS(20), G.sk[1].p.x = POS(64), G.sk[2].p.x = POS(30), G.sk[3].p.x = POS(50);
+		G.sk[0].p.y = G.sk[1].p.y = POS(58);	/* (off the lines) */
+		G.sk[2].p.y = G.sk[3].p.y = POS(85);
+		G.pk.x = POS(42), G.pk.y = POS(25);
+		draw_game(0);
+		x = 130 + (period & 1 ? 20 : 64) * 3, y = 15 + (period & 1 ? 58 : 46) * 3 + 6 - 48;
+		arrow = ink(0, x - 14, y, x + 14, y + 9);
+		mate = ink(0, SW - x - 14, y, SW - x + 14, y + 9);
+		CHECK(arrow >= 30 && !mate, "period %d: over you %d, and not your teammate %d", period, arrow, mate);
+		G.call = 60;
+		draw_game(0);
+		hey = ink(0, x - 14, y - 4, x + 14, y + 9);
+		CHECK(hey > arrow + 40, "period %d: HEY! %d", period, hey);
+		G.call = 0;
+		draw_game(0);
+		CHECK(ink(0, x - 14, y, x + 14, y + 9) == arrow, "and the arrow again");
+	}
+}
+
 static void numbers(void)
 {
 	int n, base, was[13];
@@ -248,5 +287,9 @@ int main(void)
 	places();
 	shifts();
 	numbers();
+	side = 2;
+	no_trails();
+	everywhere();
+	marker();
 	return checked("drawing");
 }

@@ -4,14 +4,17 @@
 
 extern vec *engine_test_target;
 
-static struct input none, fwd = { 0, -1, 0 }, press = { 0, 0, 1 };
+static struct input none, fwd = { 0, -1, 0, 0, 0 }, press = { 0, 0, 1, 0, 0 },
+		    pass = { 0, 0, 0, 1, 0 }, call = { 0, 0, 0, 0, 1 };
+
+static int side = 1;	/* skaters a side */
 
 /* past the faceoff: live play, with the puck where a test wants it */
 static void live(int level)
 {
-	engine_start(level, 42);
+	engine_start(level, side, 42);
 	while (G.phase != PH_LIVE) {
-		struct input in = { 0, 0, G.phase == PH_DRAW && (G.now & 4) };
+		struct input in = { 0, 0, G.phase == PH_DRAW && (G.now & 4), 0, 0 };
 		engine_step(&in);
 	}
 	engine_step(&none);
@@ -181,7 +184,7 @@ static void shots(void)
 	put(&G.sk[1].p, 42, 45);
 	put(&G.pk, 42, 51.5);
 	engine_step(&press);
-	CHECK(G.fumble && G.control == YOU && G.pv.y < 0, "poked loose");
+	CHECK(G.m[1].fumble && G.control == YOU && G.pv.y < 0, "poked loose");
 	CHECK(G.poke_wait, "and not again at once");
 }
 
@@ -209,13 +212,13 @@ static void whole_games(void)
 {
 	int level, n;
 
-	group = "whole games";
+	group = side == 1 ? "whole games" : "whole games, 2 on 2";
 	for (level = 0; level < 3; level++)
 		for (n = 0; n < 60; n++) {
 			struct auto_state a = { 7919u * (n + 1), 0, 0, 0, 0 };
 			int periods = 1, was = 1;
 
-			engine_start(level, 99991u * (n + 1));
+			engine_start(level, side, 99991u * (n + 1));
 			while (G.phase != PH_OVER && G.now < 60 * 900) {
 				double tx, ty;
 				struct input in = autopilot(&a, &tx, &ty);
@@ -226,7 +229,7 @@ static void whole_games(void)
 				engine_step(&in);
 				if (G.period != was)
 					periods++, was = G.period;
-				for (i = 0; i < 2; i++)
+				for (i = 0; i < G.n; i++)
 					if (board_distance(G.sk[i].p.x >> 16, G.sk[i].p.y >> 16) > -FX(3.2)) {	/* (a net squeezes them .2 into the boards, as in the original) */
 						CHECK(0, "skater %d off the ice at %f %f", i, UX(G.sk[i].p), UY(G.sk[i].p));
 						goto out;
@@ -259,15 +262,184 @@ static void same_again(void)
 
 	group = "same again";
 	for (k = 0; k < 2; k++) {
-		engine_start(PRO, 7);
+		engine_start(PRO, side, 7);
 		for (i = 0; i < 8000; i++) {
-			struct input in = { (i >> 5) % 3 - 1, (i >> 6) % 3 - 1, (i >> 3) & 1 };
+			struct input in = { (i >> 5) % 3 - 1, (i >> 6) % 3 - 1, (i >> 3) & 1, (i >> 4) & 1, (i >> 9) & 1 };
 			engine_step(&in);
 		}
 		if (!k)
 			one = G;
 	}
 	CHECK(!memcmp(&one, &G, sizeof G), "the same seed and keys, the same game");
+}
+
+/* everyone where a test wants them, standing still, the puck on skater i */
+static void set(double x0, double y0, double x1, double y1, double x2, double y2, double x3, double y3, int i)
+{
+	int k;
+
+	put(&G.sk[0].p, x0, y0), put(&G.sk[1].p, x1, y1), put(&G.sk[2].p, x2, y2), put(&G.sk[3].p, x3, y3);
+	for (k = 0; k < 4; k++) {
+		G.sk[k].v.x = G.sk[k].v.y = 0;
+		G.m[k].think = G.m[k].idea = G.m[k].crash = G.m[k].dash = G.m[k].fumble = 0;
+	}
+	G.pk = G.sk[i].p;
+	G.pk.y += i < 2 ? -POS(5) : POS(5);
+	G.pv.x = G.pv.y = 0;
+	G.pass_to = G.timer_by = G.shot_by = -1;
+	G.call = G.open_wait = G.poke_wait = 0;
+}
+
+static double apart(int i, int j) { return hypot(UX(G.sk[i].p) - UX(G.sk[j].p), UY(G.sk[i].p) - UY(G.sk[j].p)); }
+
+static void passing(void)
+{
+	int i, n, got, over;
+
+	group = "passing";
+	/* the pass goes to your teammate, leading them */
+	for (got = n = 0; n < 50; n++) {
+		live(PRO);
+		G.seed = n * 7919 + 1;
+		set(25, 60, 58, 48, 10, 20, 74, 20, 0);
+		engine_step(&pass);
+		CHECK((G.events & EV_PASS) && G.pass_to == 1 && G.pass_feed, "a pass");
+		CHECK(G.pv.x > 0 && G.pv.y < 0, "toward your teammate: %d, %d", G.pv.x, G.pv.y);
+		for (i = 0; i < 60 && G.pass_to == 1; i++)
+			engine_step(&none);
+		got += G.control == YOU && hypot(UX(G.pk) - UX(G.sk[1].p), UY(G.pk) - UY(G.sk[1].p)) < 9.5;
+	}
+	CHECK(got > 40, "%d of 50 clear passes get there", got);
+	/* its speed is by how far */
+	live(PRO);
+	set(30, 60, 52, 60, 10, 20, 74, 20, 0);
+	engine_step(&pass);
+	i = hypot(G.pv.x, G.pv.y) * 60 / 4096;
+	CHECK(i >= 76 && i <= 84, "80 for 22 units: %d", i);
+	/* straight off a pass you shoot harder, and the puck won at a draw isn't one */
+	live(PRO);
+	set(42, 40, 20, 50, 10, 80, 74, 80, 0);
+	G.timer_by = 0, G.timer_left = 30;
+	engine_step(&press);
+	CHECK(G.events & EV_SHOT, "a one-timer goes at once");
+	CHECK(fabs(hypot(G.pv.x, G.pv.y) * 60 / 4096 - 132) < 4, "132: %f", hypot(G.pv.x, G.pv.y) * 60 / 4096);
+	live(PRO);
+	set(42, 40, 20, 50, 10, 80, 74, 80, 0);
+	G.pass_to = 0, G.pass_left = 60, G.pass_feed = 0;
+	put(&G.pk, 42, 35);
+	G.pv.y = VEL(70);
+	engine_step(&none);
+	engine_step(&none);
+	CHECK(G.timer_by < 0 && G.pass_to < 0, "not off a draw");
+	set(42, 40, 20, 50, 10, 80, 74, 80, 0);
+	G.pass_to = 0, G.pass_left = 60, G.pass_feed = 1;
+	put(&G.pk, 42, 35);
+	G.pv.y = VEL(70);
+	engine_step(&none);
+	engine_step(&none);
+	CHECK(G.timer_by == 0, "but off a pass");
+	/* calling for it: at once if the lane's clear */
+	live(PRO);
+	set(25, 40, 60, 60, 10, 90, 74, 90, 1);
+	engine_step(&call);
+	if (!(G.events & EV_PASS))	/* (your teammate thinks every other step) */
+		engine_step(&call);
+	CHECK((G.events & EV_PASS) && G.pass_to == 0, "passed back when you call");
+	CHECK(G.m[1].dash, "and your teammate goes to the net");
+	/* one in the way: it holds on up to .4 s, then passes whatever */
+	for (over = n = 0; n < 20; n++) {
+		live(PRO);
+		G.seed = n * 7919 + 1;
+		set(20, 40, 64, 40, 50, 40, 36, 40, 1);
+		G.pk.x = G.sk[1].p.x - POS(5), G.pk.y = G.sk[1].p.y;
+		for (i = 0; i < 60 && !(G.events & EV_PASS); i++) {
+			put(&G.sk[2].p, 50, 40), put(&G.sk[3].p, 36, 40);
+			G.m[2].fumble = G.m[3].fumble = 9;
+			engine_step(&call);
+		}
+		if (i > 3 && i <= 28)
+			over++;
+	}
+	CHECK(over >= 15, "held for a lane, but not for long: %d of 20", over);
+	/* and the call runs out */
+	live(PRO);
+	set(25, 80, 60, 80, 42, 30, 60, 30, 2);
+	engine_step(&call);
+	CHECK(G.call == SECS(3) || G.call == SECS(3) - 1, "a call lasts 3 s: %d", G.call);
+	/* you can't poke your own pass, or your teammate */
+	live(PRO);
+	set(42, 60, 42, 50, 10, 20, 74, 20, 1);
+	put(&G.pk, 42, 55);
+	engine_step(&press);
+	CHECK(!(G.events & EV_SHOT) || G.control == YOU, "not your teammate");
+	CHECK(!G.m[1].fumble, "who keeps it");
+	/* there's no passing in 1 on 1 */
+	side = 1;
+	live(ROOKIE);
+	put(&G.sk[0].p, 42, 50), put(&G.pk, 42, 44), put(&G.sk[1].p, 10, 90);
+	engine_step(&pass);
+	engine_step(&call);
+	CHECK(!G.call && G.pass_to < 0, "1 on 1 has no passing");
+	side = 2;
+}
+
+static void together(void)
+{
+	int i, n, level, steps = 0, close = 0, far, open = 0;
+	double gap = 0;
+
+	group = "teammates";
+	live(PRO);
+	CHECK(G.n == 4 && G.cpu == 2 && G.sk[0].side == YOU && G.sk[1].side == YOU && G.sk[2].side == CPU && G.sk[3].side == CPU, "two a side");
+	live(ROOKIE);
+	CHECK(G.goalies, "goalies on every level");
+	/* with the puck on you, your teammate goes to the other side and keeps away */
+	for (n = 0; n < 30; n++) {
+		live(PRO);
+		G.seed = n * 7919 + 1;
+		far = n & 1;
+		set(far ? 62 : 22, 60, 42, 70, 30, 20, 54, 20, 0);
+		for (i = 0; i < 90; i++) {
+			G.pk = G.sk[0].p, G.pk.y -= POS(5);
+			G.pv.x = G.pv.y = 0;
+			G.control = YOU, G.pass_to = -1;
+			G.m[2].fumble = G.m[3].fumble = 9;
+			engine_step(&none);
+		}
+		gap += apart(0, 1);
+		open += far ? UX(G.sk[1].p) < 42 : UX(G.sk[1].p) > 42;
+	}
+	CHECK(gap / 30 > 26, "about 30 apart: %f", gap / 30);
+	CHECK(open > 25, "on the far side: %d of 30", open);
+	/* the CPU's two each take one of yours */
+	live(LEGEND);
+	set(20, 60, 64, 60, 30, 20, 54, 20, 0);
+	for (i = 0; i < 60; i++) {
+		put(&G.sk[0].p, 20, 60), put(&G.sk[1].p, 64, 60), put(&G.pk, 20, 55);
+		engine_step(&none);
+		if (G.phase != PH_LIVE)
+			break;
+	}
+	CHECK(apart(2, 0) < apart(2, 1) && apart(3, 1) < apart(3, 0), "man to man: %f %f", apart(2, 0), apart(3, 1));
+	/* over whole games, teammates don't stand on each other */
+	for (level = 0; level < 3; level++)
+		for (n = 0; n < 6; n++) {
+			struct auto_state a = { 7919u * (n + 1), 0, 0, 0, 0 };
+
+			engine_start(level, 2, 777u * (n + 1));
+			while (G.phase != PH_OVER) {
+				double tx, ty;
+				struct input in = autopilot(&a, &tx, &ty);
+				vec tv = { tx * 256, ty * 256 };
+
+				engine_test_target = &tv;
+				engine_step(&in);
+				if (G.phase == PH_LIVE)
+					steps++, close += (apart(0, 1) < 9) + (apart(2, 3) < 9);
+			}
+			engine_test_target = 0;
+		}
+	CHECK(close < steps / 8, "%.1f%% of the time too close", 100. * close / steps);
 }
 
 int main(void)
@@ -278,6 +450,11 @@ int main(void)
 	skating();
 	shots();
 	saves();
+	whole_games();
+	same_again();
+	side = 2;
+	passing();
+	together();
 	whole_games();
 	same_again();
 	return checked("rules");

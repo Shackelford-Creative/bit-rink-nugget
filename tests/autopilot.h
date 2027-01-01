@@ -15,7 +15,7 @@ static double UY(pos p) { return p.y / 16777216.0; }
  * player steers to a spot, as touch does, not by the eight ways of the keys */
 static struct input autopilot(struct auto_state *a, double *tx, double *ty)
 {
-	struct input in = { 0, 0, 0 };
+	struct input in = { 0 };
 	double px = UX(G.pk), py = UY(G.pk), mx = UX(G.sk[0].p), my = UY(G.sk[0].p);
 	double dx = 42 - px, dy = 14 - py, l = sqrt(dx * dx + dy * dy), bx, by;
 
@@ -37,19 +37,33 @@ static struct input autopilot(struct auto_state *a, double *tx, double *ty)
 			a->t = 0;
 			a->next = 60 * (.05 + .4 * ap_rand(a));
 			a->gap = 60 / (6 + 4 * ap_rand(a));
+			if (G.n > 2)	/* (as balancetest.swift's 2-on-2 does) */
+				a->next = 60 * (.15 + .2 * ap_rand(a)), a->gap = 7.5;
 		}
 		a->was = 1;
 		if (a->t++ >= a->next) {
 			in.shoot = !G.was_down;
-			a->next = a->t - 1 + a->gap * (.8 + .4 * ap_rand(a));
+			a->next = a->t - 1 + a->gap * (G.n > 2 ? 1 : .8 + .4 * ap_rand(a));
 		}
 		return in;
 	}
 	a->was = 0;
 	if (G.phase != PH_LIVE)
 		return in;
-	if (has_puck(0) ? my < 34 && fabs(mx - 42) < 20 && ap_rand(a) < .08
-			: has_puck(1) && !G.poke_wait && hypot(px - mx, py - my) < 13 && ap_rand(a) < .06)
+	if (G.n == 2) {
+		if (has_puck(0) ? my < 34 && fabs(mx - 42) < 20 && ap_rand(a) < .08
+				: has_puck(1) && !G.poke_wait && hypot(px - mx, py - my) < 13 && ap_rand(a) < .06)
+			in.shoot = !G.was_down;
+		return in;
+	}
+	if (has_puck(0)) {
+		if (my < 34 && fabs(mx - 42) < 20 && sees_net(0) && ap_rand(a) < .08)
+			in.shoot = !G.was_down;
+		else if (UY(G.sk[1].p) < my - 12 && ap_rand(a) < .03)
+			in.pass = !G.was_pass;
+	} else if ((has_puck(2) || has_puck(3)) && !has_puck(1) && !G.poke_wait && hypot(px - mx, py - my) < 13 && ap_rand(a) < .06)
 		in.shoot = !G.was_down;
+	else if (has_puck(1) && UY(G.sk[1].p) > 30 && my < UY(G.sk[1].p) && ap_rand(a) < .02)
+		in.call = !G.was_call;
 	return in;
 }

@@ -124,6 +124,28 @@ def puck():
     c.blob(4, 3, 2.9, 2, (BLACK, BLACK)); c.dot(3, 2, WHITE); c.edge(WHITE)
     return c, (4, 3)
 
+def arrow():
+    """over your head in 2-on-2"""
+    c = Canvas(11, 8, False)
+    for r in range(6):
+        for i in range(r, 11 - r): c.set(2 + i, 1 + r, BLACK)
+    c.edge(WHITE)
+    return c, (5, 5)
+
+def hey(font):
+    """the bubble in its place, while you call for the puck"""
+    c = Canvas(20, 12, False)
+    for y in range(1, 12):
+        for x in range(1, 28): c.set(x, y, BLACK if y in (1, 11) or x in (1, 27) else WHITE)
+    for r in range(3):
+        for x in range(12 + r, 17 - r): c.set(x, 12 + r, BLACK)
+    for n, ch in enumerate('HEY!'):
+        for r, row in enumerate(font[ch]):
+            for k, b in enumerate(row):
+                if b == '#': c.set(3 + n * 6 + k, 3 + r, BLACK)
+    c.edge(WHITE)
+    return c, (9, 10)
+
 def bits(c):
     """(mask, black) rows"""
     out = []
@@ -144,6 +166,9 @@ for name, kit in (('solid', SOLID), ('outline', OUTLINE)):
 PICS.append(('the puck', puck()))
 
 FONT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'font.txt')
+FONT = {k: v.split('/') for k, v in (l.split() for l in open(FONT_FILE) if l.strip() and not l.startswith('//'))}
+PICS.append(('the arrow over you', arrow()))
+PICS.append(('calling for a pass', hey(FONT)))
 
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src')

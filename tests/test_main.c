@@ -35,22 +35,28 @@ static void begin(void)
 
 static void the_menu(void)
 {
-	int level;
+	int level, side = 2;
 
 	group = "menu";
 	begin();
 	level = ROOKIE;
 	hold(2, K_RIGHT), hold(20, 0), hold(22, K_RIGHT), hold(24, 0), hold(26, K_RIGHT), hold(28, 0), hold(30, K_SHOOT);
-	CHECK(menu(&level) == 1 && level == LEGEND, "three to the right is Legend, and no farther: %d", level);
+	CHECK(menu(&side, &level) == 1 && level == LEGEND, "three to the right is Legend, and no farther: %d", level);
 	begin();
 	hold(2, K_LEFT), hold(4, 0), hold(6, K_OK);
-	CHECK(menu(&level) == 1 && level == PRO, "a key held is one step: %d", level);
+	CHECK(menu(&side, &level) == 1 && level == PRO, "a key held is one step: %d", level);
+	begin();
+	hold(2, K_UP), hold(4, 0), hold(6, K_OK);
+	CHECK(menu(&side, &level) == 1 && side == 1 && level == PRO, "up is 1 on 1: %d", side);
+	begin();
+	hold(2, K_DOWN), hold(4, 0), hold(6, K_OK);
+	CHECK(menu(&side, &level) == 1 && side == 2 && level == PRO, "down is 2 on 2 again: %d", side);
 	begin();
 	hold(0, K_SHOOT), hold(10, 0), hold(12, K_QUIT);
-	CHECK(menu(&level) == 0 && looks > 10, "a key held since before doesn't count");
+	CHECK(menu(&side, &level) == 0 && looks > 10, "a key held since before doesn't count");
 	begin();
 	closed = 1;
-	CHECK(menu(&level) == 0, "closed from the desktop");
+	CHECK(menu(&side, &level) == 0, "closed from the desktop");
 }
 
 static void whole(void)
@@ -86,7 +92,7 @@ static void pausing(void)
 	begin();
 	each_frame = pause_watch;
 	hold(390, K_PAUSE), hold(395, 0), hold(605, K_PAUSE), hold(610, 0), hold(700, K_QUIT);
-	CHECK(play(ROOKIE) == 0, "quits");
+	CHECK(play(1, ROOKIE) == 0, "quits");
 	CHECK(clock_was == 0, "nothing moves: %d steps", clock_was);
 	CHECK(G.now > now_was + 100, "and it goes on after");
 }
@@ -104,7 +110,7 @@ static void speed(void)
 		frame_ticks = each[i];
 		hold(300, K_QUIT);
 		t = ticks;
-		play(PRO);
+		play(1, PRO);
 		t = ticks - t;
 		if (each[i] <= 6)
 			CHECK(G.now + 2 * each[i] >= t && G.now <= t, "%d blanks a frame: %lu steps in %lu", each[i], (unsigned long)G.now, t);
@@ -140,20 +146,60 @@ static void other_way_up(void)
 		begin();
 		each_frame = push_watch;
 		hold(1, K_UP), hold(20, K_QUIT);
-		play(PRO);
+		play(1, PRO);
 		CHECK(phase_was == 1 ? went < -1 : went > 1, "up, in period %d: %f", phase_was, went);
+	}
+}
+
+/* in 2-on-2: X passes and, without the puck, calls for it, as C does */
+static int passes, calls, give;
+
+static void pass_watch(void)
+{
+	play_script();
+	if (looks == 1)
+		G.phase = PH_LIVE, G.clock = PERIOD - 1, G.pass_to = -1;
+	if (looks == 1 || looks == 3) {
+		G.pk.x = POS(42), G.pk.y = give ? G.sk[0].p.y - POS(6) : POS(20);
+		if (give)
+			G.pk.x = G.sk[0].p.x;
+		G.pv.x = G.pv.y = 0;
+		G.sk[2].p.y = G.sk[3].p.y = POS(20);
+	}
+	passes += G.pass_to == 1 && G.pass_feed;
+	calls += G.call > 0;
+}
+
+static void passing(void)
+{
+	static const unsigned press[2] = { K_PASS, K_CALL };
+	int k;
+
+	group = "passing";
+	for (k = 0; k < 4; k++) {
+		begin();
+		each_frame = pass_watch;
+		give = k < 2, passes = calls = 0;
+		hold(3, press[k & 1]), hold(6, 0), hold(8, K_QUIT);
+		play(2, PRO);
+		CHECK((passes > 0) == (k == 0), "%d: passed %d", k, passes);
+		CHECK((calls > 0) == (k != 0), "%d: called %d", k, calls);
 	}
 }
 
 /* nobody at the keys: it must still get to the end, and wait there */
 static void a_game(void)
 {
+	int side;
+
 	group = "a whole game";
-	begin();
-	CHECK(play(LEGEND) == 0 && closed, "waits at the end till it's closed");
-	CHECK(G.phase == PH_OVER, "the game is over: phase %d", G.phase);
-	CHECK(beeps > 5, "%d sounds", beeps);
-	CHECK(inside(), "drew off the page");
+	for (side = 1; side <= 2; side++) {
+		begin();
+		CHECK(play(side, LEGEND) == 0 && closed, "waits at the end till it's closed");
+		CHECK(G.phase == PH_OVER && G.n == 2 * side, "the game is over: phase %d", G.phase);
+		CHECK(beeps > 5, "%d sounds", beeps);
+		CHECK(inside(), "drew off the page");
+	}
 }
 
 int main(void)
@@ -165,6 +211,7 @@ int main(void)
 	pausing();
 	speed();
 	other_way_up();
+	passing();
 	a_game();
 	return checked("menu and game loop");
 }

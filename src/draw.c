@@ -274,13 +274,21 @@ void draw_rink(void)
 	rect(bg, 14, 96, 116, 97, 0);
 	rect(bg, 14, 150, 116, 151, 0);
 	rect(bg, 14, 218, 116, 219, 0);
-	centered(bg, 65, 228, "1 ON 1", 1, 0);
+	centered(bg, 65, 228, G.n > 2 ? "2 ON 2" : "1 ON 1", 1, 0);
 	centered(bg, 65, 242, levels[G.level], 1, 0);
-	frame(bg, 388, 40, 506, 228, 1, 0);
-	frame(bg, 391, 43, 503, 225, 1, 0);
+	i = G.n > 2 ? 262 : 228;
+	frame(bg, 388, 40, 506, i, 1, 0);
+	frame(bg, 391, 43, 503, i - 3, 1, 0);
 	centered(bg, 447, 52, "KEYS", 1, 0);
 	key(68, "ARROWS", "SKATE");
 	key(98, "SPACE", "SHOOT/POKE");
+	if (G.n > 2) {
+		key(128, "X", "PASS");
+		key(158, "C", "PASS BACK");
+		key(188, "P", "PAUSE");
+		key(218, "Q", "QUIT");
+		return;
+	}
 	key(128, "P", "PAUSE");
 	key(158, "Q", "QUIT");
 	centered(bg, 447, 198, "HOLD SPACE FOR", 1, 0);
@@ -289,7 +297,8 @@ void draw_rink(void)
 
 /* ---- what moves ---- */
 
-enum { NSPR = 5 };	/* two skaters, two goalies, the puck */
+enum { NSPR = 8 };	/* four skaters, two goalies, the puck, and the arrow over you */
+enum { S_GOALIE = 4, S_PUCK = 6, S_ARROW, S_HEY, SLOTS };
 static const u8 pics_for[2][6] = {	/* (in order: you x 2, the CPU x 2, your goalie, theirs) */
 	{ 0, 1, 6, 7, 8, 11 }, { 2, 3, 4, 5, 9, 10 }
 };
@@ -298,9 +307,9 @@ static const u8 pics_for[2][6] = {	/* (in order: you x 2, the CPU x 2, your goal
 #else
 #define PLACES	16
 #endif
-static u8 *ready[7];			/* seven pictures, each at all its places */
-static u16 ready_size[7];
-static const struct pic *who[7];
+static u8 *ready[SLOTS];		/* the pictures in use, each at all its places */
+static u16 ready_size[SLOTS];
+static const struct pic *who[SLOTS];
 static int turned;
 
 /* words across a picture, wherever in its first one it starts */
@@ -358,11 +367,11 @@ static int ready_open(void)
 {
 	int i, k;
 
-	for (i = 0; i < 7; i++) {
+	for (i = 0; i < SLOTS; i++) {
 		u16 big = 0;
 
 		for (k = 0; k < 2; k++) {
-			u16 z = pic_size(&pics[i == 6 ? 12 : pics_for[k][i]]);
+			u16 z = pic_size(&pics[i >= S_PUCK ? i + 6 : pics_for[k][i]]);
 
 			if (z > big)
 				big = z;
@@ -381,7 +390,8 @@ void draw_sides(int switched)
 	turned = switched;
 	for (i = 0; i < 6; i++)
 		get_ready(i, pics_for[switched][i]);
-	get_ready(6, 12);
+	for (; i < SLOTS; i++)
+		get_ready(i, i + 6);
 }
 
 static void stamp(u8 *page, int slot, int x, int y)
@@ -622,8 +632,8 @@ static void score(u8 *page, struct was *w)
 
 /* ---- a frame ---- */
 
-static u8 stride_of[2];
-static pos last_at[2];
+static u8 stride_of[NSKATERS];
+static pos last_at[NSKATERS];
 
 static int put(struct at *a, int slot, const pos *p, int lift)
 {
@@ -677,7 +687,7 @@ static void who_stays(const struct was *w, struct at *old, struct at *now, int n
 				continue;
 			again = 1;
 			for (j = 0; j < w->n; j++)
-				if (old[j].slot == now[i].slot)
+				if (old[j].slot == now[i].slot && old[j].x == now[i].x && old[j].y == now[i].y)
 					old[j].stay = 0;
 		}
 	} while (again);
@@ -690,7 +700,7 @@ void draw_game(int pg)
 	struct at now[NSPR];
 	int i, j, n = 0, msg = message();
 
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < G.n; i++) {
 		struct skater *s = &G.sk[i];
 
 		/* (a stride each 4 units or so skated) */
@@ -698,11 +708,11 @@ void draw_game(int pg)
 			stride_of[i] = 0;
 		else if (ABS(s->p.x - last_at[i].x) + ABS(s->p.y - last_at[i].y) > POS(5))
 			stride_of[i] ^= 1, last_at[i] = s->p;
-		n += put(&now[n], i * 2 + stride_of[i], &s->p, 6);
-		if (G.goalies)
-			n += put(&now[n], 4 + i, &G.go[i].p, 6);
+		n += put(&now[n], s->side * 2 + stride_of[i], &s->p, 6);
 	}
-	n += put(&now[n], 6, &G.pk, 0);
+	for (i = 0; G.goalies && i < 2; i++)
+		n += put(&now[n], S_GOALIE + i, &G.go[i].p, 6);
+	n += put(&now[n], S_PUCK, &G.pk, 0);
 	/* the ones farther down the screen in front */
 	for (i = 1; i < n; i++) {
 		struct at t = now[i];
@@ -711,6 +721,8 @@ void draw_game(int pg)
 			now[j] = now[j - 1];
 		now[j] = t;
 	}
+	if (G.n > 2)	/* (over your head, and everyone's) */
+		n += put(&now[n], G.call ? S_HEY : S_ARROW, &G.sk[0].p, -35);
 	who_stays(w, w->at, now, n);
 	for (i = 0; i < w->n; i++)
 		if (!w->at[i].stay)
@@ -742,21 +754,28 @@ void draw_page(int pg)
 	w->goals[0] = w->goals[1] = w->secs = w->period = 255;
 }
 
-void draw_levels(int level)
+void draw_choices(int side, int level)
 {
 	static const char *const names[] = { "ROOKIE", "PRO", "LEGEND" };
 	int i, pg;
 
-	for (pg = 0; pg < 2; pg++)
+	for (pg = 0; pg < 2; pg++) {
+		for (i = 1; i < 3; i++) {
+			int x = 112 + (i - 1) * 147;
+
+			frame(plat_page(pg), x, 134, x + 141, 166, i != side, 0);
+			centered(plat_page(pg), x + 70, 143, i == 1 ? "1 ON 1" : "2 ON 2", 2, i == side);
+		}
 		for (i = 0; i < 3; i++) {
 			int x = 112 + i * 98;
 
 			frame(plat_page(pg), x, 172, x + 92, 204, i != level, 0);
 			centered(plat_page(pg), x + 46, 181, names[i], 2, i == level);
 		}
+	}
 }
 
-void draw_menu(int level)
+void draw_menu(int side, int level)
 {
 	int pg;
 
@@ -765,13 +784,12 @@ void draw_menu(int level)
 	frame(bg, 99, 43, 413, 107, 1, 0);
 	centered(bg, 256, 52, "BIT RINK", 5, 0);
 	centered(bg, 256, 94, "A RETRO HOCKEY GAME", 1, 0);
-	frame(bg, 96, 130, 416, 250, 1, 0);
-	centered(bg, 256, 142, "1 ON 1", 2, 0);
-	centered(bg, 256, 220, "LEFT AND RIGHT TO CHOOSE, SPACE TO PLAY", 1, 0);
-	centered(bg, 256, 234, "Q TO QUIT", 1, 0);
+	frame(bg, 96, 118, 416, 250, 1, 0);
+	centered(bg, 256, 216, "ARROWS TO CHOOSE, SPACE TO PLAY", 1, 0);
+	centered(bg, 256, 232, "Q TO QUIT", 1, 0);
 	for (pg = 0; pg < 2; pg++)
 		draw_page(pg);
-	draw_levels(level);
+	draw_choices(side, level);
 }
 
 int draw_open(void)

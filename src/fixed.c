@@ -2,37 +2,66 @@
 #include "fixed.h"
 #include "tables.h"
 
+/* a short side over the long one, in 256ths: the one division there is */
+static inline u16 slope(u16 small, u16 big)
+{
+	u32 q = ((u32)small << 8) + (big >> 1);
+
+#ifdef __m68k__
+	__asm__("divu.w %1,%0" : "+d" (q) : "d" (big) : "cc");
+	return q;
+#else
+	return q / big;
+#endif
+}
+
+#define LONGER(big, s)	((big) + (u16)((u32)(u16)(big) * extra[s] >> 16))
+
 i16 norm(i16 x, i16 y, vec *n)
 {
-	i16 ax = x, ay = y, big, k;
-	i32 l;
+	u16 ax = ABS(x), ay = ABS(y), s, l;
+	const i16 *a;
+	i16 along_x, along_y;
 
-	big = ABS(ax);
-	if (ABS(ay) > big)
-		big = ABS(ay);
-	if (!big) {
-		n->x = n->y = 0;
-		return 0;
+	if (ax >= ay) {
+		if (!ax) {
+			n->x = n->y = 0;
+			return 0;
+		}
+		s = slope(ay, ax);
+		a = along + 2 * s;
+		along_x = *a++, along_y = *a;
+		l = LONGER(ax, s);
+	} else {
+		s = slope(ax, ay);
+		a = along + 2 * s;
+		along_y = *a++, along_x = *a;
+		l = LONGER(ay, s);
 	}
-	/* scaled so the bigger side is 1024 .. 2047: then the squared length
-	 * picks its inverse from a table, with no square root and no division */
-	while (big >= 2048)
-		big >>= 1, ax >>= 1, ay >>= 1;
-	while (big < 1024)
-		big <<= 1, ax <<= 1, ay <<= 1;
-	k = inv_len[(u16)((u32)(MUL(ax, ax) + MUL(ay, ay)) >> 15)];
-	n->x = MUL(ax, k) >> 11;
-	n->y = MUL(ay, k) >> 11;
-	l = (MUL(x, n->x) + MUL(y, n->y)) >> 14;
+	n->x = x < 0 ? -along_x : along_x;
+	n->y = y < 0 ? -along_y : along_y;
+	return l > 32767 ? 32767 : l;
+}
+
+i16 length(i16 x, i16 y)
+{
+	u16 ax = ABS(x), ay = ABS(y), s, l;
+
+	if (ax < ay)
+		s = ax, ax = ay, ay = s;
+	if (!ay)
+		return ax;
+	s = slope(ay, ax);
+	l = LONGER(ax, s);
 	return l > 32767 ? 32767 : l;
 }
 
 void limit(vec *v, i16 max)
 {
 	vec n;
-	i16 ax = ABS(v->x), ay = ABS(v->y);
+	u16 ax = ABS(v->x), ay = ABS(v->y);
 
-	if ((i32)ax + ay <= max)
+	if (ax + (u32)ay <= (u16)max)
 		return;
 	if (norm(v->x, v->y, &n) > max) {
 		v->x = MUL(n.x, max) >> 14;
