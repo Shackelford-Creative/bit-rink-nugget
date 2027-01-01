@@ -2,7 +2,8 @@
  *
  * The rink, the boards and the panels are drawn once into bg. Each frame puts
  * bg back where the players were (on the page being drawn, two frames ago),
- * then draws them where they are. Each player's picture is kept ready shifted
+ * then draws them where they are (in one go, from bg, for one that's clear of
+ * the others). Each player's picture is kept ready shifted
  * to all sixteen places in a word, so drawing one is only ANDs and ORs, 32
  * pixels at a time. (SMALL, for the Lisa's memory: to eight places, half the
  * size, and one that starts at an odd byte goes 8 pixels at a time.)
@@ -118,19 +119,23 @@ static void centered(u8 *p, int cx, int y, const char *s, int size, int v)
 }
 
 /* the scoreboard's numerals, of separate lamps */
+static void lamp(u8 *p, int x, int y, char ch, int size)
+{
+	const u8 *g = font + (ch - ' ') * 7;
+	int r, c, x0;
+
+	for (r = 0; r < 7; r++, y += size)
+		for (c = 0, x0 = x; c < 5; c++, x0 += size)
+			if (g[r] & 0x80 >> c)
+				rect(p, x0, y, x0 + size - 1, y + size - 1, 0);
+}
+
 static void lamps(u8 *p, int cx, int y, const char *s, int size)
 {
 	int x = cx - (width(s, size) >> 1);
 
-	for (; *s; s++, x += 6 * size) {
-		const u8 *g = font + (*s - ' ') * 7;
-		int r, c;
-
-		for (r = 0; r < 7; r++)
-			for (c = 0; c < 5; c++)
-				if (g[r] & 0x80 >> c)
-					rect(p, x + c * size, y + r * size, x + (c + 1) * size - 1, y + (r + 1) * size - 1, 0);
-	}
+	for (; *s; s++, x += 6 * size)
+		lamp(p, x, y, *s, size);
 }
 
 /* a ring r0 to r1 half pixels around a corner between pixels (a disk, if r0 is
@@ -394,11 +399,65 @@ void draw_sides(int switched)
 		get_ready(i, i + 6);
 }
 
-static void stamp(u8 *page, int slot, int x, int y)
+/* The rows, where most of a frame's time goes: for each width there is, h rows
+ * from f to q through a picture at d, or from s to d as they are. The C is the
+ * same thing, for other computers; the 68000's own compiler makes a third more
+ * work of it. */
+#ifdef __m68k__
+#define ROWS(h, one, a, b, ...) do { \
+	i16 h_ = (h) - 1, skip_ = STRIDE - 2 * (one); \
+	__asm__ volatile("1:\n\t" __VA_ARGS__ "adda.w %[skip],%[a_]\n\tadda.w %[skip],%[b_]\n\t" \
+		"dbra %[h_],1b"
+#define L_	"move.l (%[a_])+,%[v]\n\tand.l (%[p])+,%[v]\n\tor.l (%[p])+,%[v]\n\tmove.l %[v],(%[b_])+\n\t"
+#define W_	"move.w (%[a_])+,%[v]\n\tand.w (%[p])+,%[v]\n\tor.w (%[p])+,%[v]\n\tmove.w %[v],(%[b_])+\n\t"
+#define STAMP(h, n, f, q, d, rows) ROWS(h, n, f, q, rows) \
+	: [h_] "+d" (h_), [a_] "+a" (f), [b_] "+a" (q), [p] "+a" (d), [v] "=&d" (v_) \
+	: [skip] "d" (skip_) : "cc", "memory"); } while (0)
+#define COPY(h, n, s, d, rows) ROWS(h, n, s, d, rows) \
+	: [h_] "+d" (h_), [a_] "+a" (s), [b_] "+a" (d) : [skip] "d" (skip_) : "cc", "memory"); } while (0)
+#define CL_	"move.l (%[a_])+,(%[b_])+\n\t"
+#define CW_	"move.w (%[a_])+,(%[b_])+\n\t"
+#define STAMP2(h, f, q, d)	do { u32 v_; STAMP(h, 2, f, q, d, L_); } while (0)
+#define STAMP3(h, f, q, d)	do { u32 v_; STAMP(h, 3, f, q, d, L_ W_); } while (0)
+#define STAMP4(h, f, q, d)	do { u32 v_; STAMP(h, 4, f, q, d, L_ L_); } while (0)
+#define COPY1(h, s, d)	COPY(h, 1, s, d, CW_)
+#define COPY3(h, s, d)	COPY(h, 3, s, d, CL_ CW_)
+#define COPY4(h, s, d)	COPY(h, 4, s, d, CL_ CL_)
+#else
+static void stamp_rows(i16 h, i16 n, const u8 *f, u8 *q, const u8 *d)
+{
+	for (; h; h--, f += STRIDE - 2 * n, q += STRIDE - 2 * n) {
+		i16 k = n;
+
+		for (; k > 1; k -= 2, f += 4, q += 4, d += 8)
+			*(u32 *)q = (*(const u32 *)f & *(const u32 *)d) | *(const u32 *)(d + 4);
+		if (k)
+			*(u16 *)q = (*(const u16 *)f & *(const u16 *)d) | *(const u16 *)(d + 2), f += 2, q += 2, d += 4;
+	}
+}
+static void copy_rows(i16 h, i16 n, const u16 *s, u16 *d)
+{
+	i16 k;
+
+	for (; h; h--, s += STRIDE / 2, d += STRIDE / 2)
+		for (k = 0; k < n; k++)
+			d[k] = s[k];
+}
+#define STAMP2(h, f, q, d)	stamp_rows(h, 2, f, q, d)
+#define STAMP3(h, f, q, d)	stamp_rows(h, 3, f, q, d)
+#define STAMP4(h, f, q, d)	stamp_rows(h, 4, f, q, d)
+#define COPY1(h, s, d)	copy_rows(h, 1, s, d)
+#define COPY3(h, s, d)	copy_rows(h, 3, s, d)
+#define COPY4(h, s, d)	copy_rows(h, 4, s, d)
+#endif
+
+/* a picture onto a page, over what's in from there: the page itself, or bg */
+static void stamp(u8 *page, const u8 *from, int slot, int x, int y)
 {
 	const struct pic *p = who[slot];
 	const u8 *d;
 	u8 *q;
+	const u8 *f;
 	i16 h = p->h, r;
 	u16 words = pic_words(p), off = 0, one = ready_size[slot];
 
@@ -413,6 +472,7 @@ static void stamp(u8 *page, int slot, int x, int y)
 		return;
 #ifdef SMALL
 	q = row(page, y) + (x >> 3);
+	f = from + (q - page);
 	if (x & 8) {
 		i16 w, b;
 
@@ -420,86 +480,67 @@ static void stamp(u8 *page, int slot, int x, int y)
 			for (w = words; w > 0; w -= 2) {
 				i16 bytes = w > 1 ? 4 : 2;
 
-				for (b = bytes; b; b--, q++, d++)
-					*q = (*q & d[0]) | d[bytes];
+				for (b = bytes; b; b--, q++, f++, d++)
+					*q = (*f & d[0]) | d[bytes];
 				d += bytes;
 			}
-			q += STRIDE - 2 * words;
+			q += STRIDE - 2 * words, f += STRIDE - 2 * words;
 		} while (--h);
 		return;
 	}
 #else
 	q = row(page, y) + ((x >> 4) << 1);
+	f = from + (q - page);
 #endif
-	/* (the widths there are, each written out: this is where the time goes) */
-#define TWO	*(u32 *)q = (*(u32 *)q & *(const u32 *)d) | *(const u32 *)(d + 4); q += 4; d += 8;
 	if (words == 3)
-		do {
-			TWO
-			*(u16 *)q = (*(u16 *)q & *(const u16 *)d) | *(const u16 *)(d + 2);
-			d += 4;
-			q += STRIDE - 4;
-		} while (--h);
+		STAMP3(h, f, q, d);
 	else if (words == 4)
-		do {
-			TWO TWO
-			q += STRIDE - 8;
-		} while (--h);
+		STAMP4(h, f, q, d);
 	else
-		do {
-			TWO
-			q += STRIDE - 4;
-		} while (--h);
-#undef TWO
+		STAMP2(h, f, q, d);
 }
 
-/* bg back on a page: rows y..y+h-1, the 16-pixel columns that x..x+w-1 is in */
-static void restore(u8 *page, int x, int y, int w, int h)
+/* bg back on a page: n 16-pixel columns from col, rows y up to (not with) end */
+static void restore(u8 *page, i16 col, i16 n, i16 y, i16 end)
 {
-	u16 off, n;
+	u16 off;
 	const u16 *s;
 	u16 *d;
 	i16 rows;
 
 	if (y < 0)
-		h += y, y = 0;
-	if (y + h > SH)
-		h = SH - y;
-	if (h <= 0)
+		y = 0;
+	if (end > SH)
+		end = SH;
+	rows = end - y;
+	if (rows <= 0)
 		return;
-	rows = h;
-	off = ((u16)y << 6) + ((x >> 4) << 1);
-	n = ((x + w - 1) >> 4) - (x >> 4) + 1;
+	off = ((u16)y << 6) + (col << 1);
 	s = (const u16 *)(bg + off);
 	d = (u16 *)(page + off);
 	if (n == 3)
-		do {
-			*(u32 *)d = *(const u32 *)s;
-			d += 2, s += 2;
-			*d = *s;
-			d += STRIDE / 2 - 2, s += STRIDE / 2 - 2;
-		} while (--rows);
+		COPY3(rows, s, d);
 	else if (n == 4)
-		do {
-			*(u32 *)d = *(const u32 *)s;
-			d += 2, s += 2;
-			*(u32 *)d = *(const u32 *)s;
-			d += STRIDE / 2 - 2, s += STRIDE / 2 - 2;
-		} while (--rows);
+		COPY4(rows, s, d);
+	else if (n == 1)
+		COPY1(rows, s, d);
 	else
 		do {
-			u16 k;
+			i16 k;
 
-			for (k = 0; k < n; k++)
-				d[k] = s[k];
-			d += STRIDE / 2, s += STRIDE / 2;
+			for (k = n; k; k--)
+				*d++ = *s++;
+			d += STRIDE / 2 - n, s += STRIDE / 2 - n;
 		} while (--rows);
 }
 
-struct at { i16 x, y; u8 w, h, slot, stay; };
+/* a picture in its place: the 16-pixel columns it's in, and its rows */
+struct at { i16 x, y, end, col, end_col, cols, slot, spare; };	/* (16 bytes: quick to count by) */
 static struct was {
-	struct at at[NSPR];
+	struct at at[2][NSPR];	/* the latest, and the ones before */
+	u8 latest;
 	u8 n, goals[2], period, secs, msg;
+	char clock[4];
 	i16 my, mh;
 } was[2];
 
@@ -616,11 +657,18 @@ static void score(u8 *page, struct was *w)
 		}
 	if (w->secs != secs) {
 		w->secs = secs;
-		rect(page, 18, 160, 112, 190, 1);
 		s[0] = '0' + (secs >= 60), s[1] = ':';
 		i = secs >= 60 ? 0 : secs;
 		s[2] = '0' + i / 10, s[3] = '0' + i % 10, s[4] = 0;
-		lamps(page, 65, 160, s, 4);
+		/* (only the numerals that change) */
+		for (i = 0; i < 4; i++)
+			if (w->clock[i] != s[i]) {
+				const int x = 65 - 46 + i * 24;
+
+				w->clock[i] = s[i];
+				rect(page, x, 160, x + 20, 190, 1);
+				lamp(page, x, 160, s[i], 4);
+			}
 	}
 	if (w->period != G.period) {
 		w->period = G.period;
@@ -635,71 +683,63 @@ static void score(u8 *page, struct was *w)
 static u8 stride_of[NSKATERS];
 static pos last_at[NSKATERS];
 
-static int put(struct at *a, int slot, const pos *p, int lift)
+static void put(struct at *a, int slot, const pos *p, int lift)
 {
 	const struct pic *c = who[slot];
-	i16 x = MUL(p->x >> 16, 3) >> 8, y = MUL(p->y >> 16, 3) >> 8;
+	i16 x = p->x >> 16, y = p->y >> 16;
 
+	/* (times 3, in 16 bits) */
+	x = (u16)(x + (x >> 1)) >> 7, y = (u16)(y + (y >> 1)) >> 7;
 	if (turned)
 		x = RW - x, y = RH - y;
-	a->x = RX + x - c->ax;
-	a->y = RY + y + lift - c->ay;
-	a->w = (c->nb + 1) << 3;	/* (shifted, it reaches into one more byte) */
-	a->h = c->h;
+	a->x = x += RX - c->ax;
+	a->y = y += RY + lift - c->ay;
+	a->end = y + c->h;
 	a->slot = slot;
-	return 1;
+	a->col = x >> 4;
+	a->cols = pic_words(c);
+#ifdef SMALL
+	a->cols += x >> 3 & 1;		/* (it starts at any byte) */
+#endif
+	a->end_col = a->col + a->cols;
 }
 
-/* one that hasn't moved has to be drawn again if another was, or will be, over it */
-static int disturbs(const struct at *a, i16 x, i16 y, i16 w, i16 h)
+static inline __attribute__((always_inline)) int meet(const struct at *a, const struct at *b)
 {
-	/* (16 to spare each side: what's put back goes by whole words) */
-	return a->stay && a->y < y + h && y < a->y + a->h && a->x - 16 < x + w && x - 16 < a->x + a->w;
+	return a->y < b->end && b->y < a->end && a->col < b->end_col && b->col < a->end_col;
 }
 
-/* which of them are on this page already, in the same place, and can stay */
-static void who_stays(const struct was *w, struct at *old, struct at *now, int n)
+/* what o covers and a won't, put back */
+static void leave(u8 *page, const struct at *o, const struct at *a)
 {
-	int i, j, again;
+	i16 y = o->y, end = o->end, left = a->col - o->col, right = o->col + o->cols - a->col - a->cols;
 
-	for (i = 0; i < n; i++)
-		now[i].stay = 0;
-	for (j = 0; j < w->n; j++) {
-		old[j].stay = 0;
-		for (i = 0; i < n; i++)
-			if (now[i].slot == old[j].slot && now[i].x == old[j].x && now[i].y == old[j].y)
-				old[j].stay = now[i].stay = 1;
+	if (!meet(o, a) || (PLACES == 8 && a->x & 8)) {	/* (that one doesn't fill its columns) */
+		restore(page, o->col, o->cols, y, end);
+		return;
 	}
-	do {
-		again = 0;
-		for (i = 0; i < n; i++) {
-			if (!now[i].stay)
-				continue;
-			for (j = 0; j < n && now[i].stay; j++)
-				if (!now[j].stay && disturbs(&now[i], now[j].x, now[j].y, now[j].w, now[j].h))
-					now[i].stay = 0;
-			for (j = 0; j < w->n && now[i].stay; j++)
-				if (!old[j].stay && disturbs(&now[i], old[j].x, old[j].y, old[j].w, old[j].h))
-					now[i].stay = 0;
-			if (w->msg && disturbs(&now[i], SIGN_X, w->my, SIGN_W, w->mh))
-				now[i].stay = 0;
-			if (now[i].stay)
-				continue;
-			again = 1;
-			for (j = 0; j < w->n; j++)
-				if (old[j].slot == now[i].slot && old[j].x == now[i].x && old[j].y == now[i].y)
-					old[j].stay = 0;
-		}
-	} while (again);
+	if (y < a->y)
+		restore(page, o->col, o->cols, y, a->y), y = a->y;
+	if (end > a->end)
+		restore(page, o->col, o->cols, a->end, end), end = a->end;
+	if (left > 0)
+		restore(page, o->col, left, y, end);
+	if (right > 0)
+		restore(page, a->col + a->cols, right, y, end);
 }
 
 void draw_game(int pg)
 {
 	u8 *page = plat_page(pg);
 	struct was *w = &was[pg];
-	struct at now[NSPR];
+	struct at *const old = w->at[w->latest], *const now = w->at[w->latest ^= 1], *a, *o;
+	struct at sign_at;
+	static u8 order[NSPR];		/* (kept: it hardly changes) */
+	u8 how[NSPR];
 	int i, j, n = 0, msg = message();
+	const int arrow = G.n > 2;	/* (the arrow, always last) */
 
+	/* (the same ones in the same order all game long) */
 	for (i = 0; i < G.n; i++) {
 		struct skater *s = &G.sk[i];
 
@@ -708,32 +748,68 @@ void draw_game(int pg)
 			stride_of[i] = 0;
 		else if (ABS(s->p.x - last_at[i].x) + ABS(s->p.y - last_at[i].y) > POS(5))
 			stride_of[i] ^= 1, last_at[i] = s->p;
-		n += put(&now[n], s->side * 2 + stride_of[i], &s->p, 6);
+		put(&now[n++], s->side * 2 + stride_of[i], &s->p, 6);
 	}
 	for (i = 0; G.goalies && i < 2; i++)
-		n += put(&now[n], S_GOALIE + i, &G.go[i].p, 6);
-	n += put(&now[n], S_PUCK, &G.pk, 0);
-	/* the ones farther down the screen in front */
-	for (i = 1; i < n; i++) {
-		struct at t = now[i];
-
-		for (j = i; j && now[j - 1].y + now[j - 1].h > t.y + t.h; j--)
-			now[j] = now[j - 1];
-		now[j] = t;
-	}
+		put(&now[n++], S_GOALIE + i, &G.go[i].p, 6);
+	put(&now[n++], S_PUCK, &G.pk, 0);
 	if (G.n > 2)	/* (over your head, and everyone's) */
-		n += put(&now[n], G.call ? S_HEY : S_ARROW, &G.sk[0].p, -35);
-	who_stays(w, w->at, now, n);
-	for (i = 0; i < w->n; i++)
-		if (!w->at[i].stay)
-			restore(page, w->at[i].x, w->at[i].y, w->at[i].w, w->at[i].h);
-	if (w->msg)
-		restore(page, SIGN_X, w->my, SIGN_W, w->mh);
-	for (i = 0; i < n; i++) {
-		if (!now[i].stay)
-			stamp(page, now[i].slot, now[i].x, now[i].y);
-		w->at[i] = now[i];
+		put(&now[n++], G.call ? S_HEY : S_ARROW, &G.sk[0].p, -37);
+
+	/* the ones farther down the screen in front, and the arrow over all */
+	if (!w->n)
+		for (i = 0; i < n; i++)
+			order[i] = i;
+	for (i = 1; i < n - arrow; i++) {
+		const u8 k = order[i];
+		const i16 end = now[k].end;
+
+		for (j = i; j; j--) {
+			const u8 p = order[j - 1];
+
+			if (now[p].end < end || (now[p].end == end && p < k))
+				break;
+			order[j] = p;
+		}
+		order[j] = k;
 	}
+	/* how each is drawn: straight from bg, over where it was (0), or over
+	 * what's there by then (1), if that has one drawn before it */
+	for (i = 0; i < n; i++) {
+		a = &now[order[i]];
+		how[i] = 0;
+		for (j = 0; j < i; j++)
+			if (meet(a, &now[order[j]])) {
+				how[i] = 1;
+				break;
+			}
+	}
+	sign_at.col = SIGN_X >> 4, sign_at.cols = SIGN_W >> 4, sign_at.end_col = sign_at.col + sign_at.cols;
+	sign_at.y = 74, sign_at.end = 276;	/* (wherever it is) */
+	if (w->msg != msg && w->msg)
+		restore(page, sign_at.col, sign_at.cols, w->my, w->my + w->mh);
+	/* what they leave behind, all before anyone's drawn */
+	for (i = 0; w->n && i < n; i++) {
+		const int k = order[i];
+
+		a = &now[k], o = &old[k];
+		if (how[i])
+			restore(page, o->col, o->cols, o->y, o->end);
+		else if (a->x != o->x || a->y != o->y || a->slot != o->slot)
+			leave(page, o, a);
+		else {
+			/* it can stay (2), if nobody's over it or was, nor a message */
+			for (j = 0; j < n && (j == k || (!meet(a, &old[j]) && !meet(a, &now[j]))); j++)
+				;
+			if (j == n && !((msg | w->msg) && meet(a, &sign_at)))
+				how[i] = 2;
+		}
+	}
+	for (i = 0; i < n; i++)
+		if (how[i] != 2) {
+			a = &now[order[i]];
+			stamp(page, how[i] ? page : bg, a->slot, a->x, a->y);
+		}
 	w->n = n;
 	if (msg)
 		say(page, msg, w);
@@ -752,6 +828,8 @@ void draw_page(int pg)
 		*d++ = *s++;
 	w->n = w->msg = 0;
 	w->goals[0] = w->goals[1] = w->secs = w->period = 255;
+	for (i = 0; i < 4; i++)
+		w->clock[i] = 0;
 }
 
 void draw_choices(int side, int level)

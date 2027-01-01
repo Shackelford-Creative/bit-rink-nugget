@@ -47,5 +47,6 @@ docker run --rm -e NET=1 -e CROSS=m68k-macplus-uclinux-uclibc- \
     /userland/build-userland.sh 2>&1 | tail -20
     /scripts/kbuild.sh > /tmp/kernel.log 2>&1 || { tail -40 /tmp/kernel.log; exit 1; }
     /scripts/mkimage.sh /home/build/work/rootfs-desktop /image/image.bin
-    chmod -R a+rX /home/build/x-tools /home/build/work/sysroot-bb'
+    # (what is in it, which is ours here; the directory itself is not)
+    chmod -R a+rX /home/build/x-tools/* /home/build/work/sysroot-bb'
 cp "$D/out/image.bin" "$D/image.bin"

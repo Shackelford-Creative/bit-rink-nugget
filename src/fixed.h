@@ -38,6 +38,10 @@ typedef struct { i16 x, y; } vec;	/* fx, vel or unit, by use */
 /* 16 x 16 -> 32: a single muls on the 68000 */
 #define MUL(a, b)	((i32)(i16)(a) * (i16)(b))
 
+/* something times a unit, back down by ONE: >> 14, but a 68000 is far quicker at
+ * taking a top half than at shifting */
+#define BY_ONE(v)	((i16)((i32)((u32)(v) << 2) >> 16))
+
 /* the direction of (x, y) in *n, and its length in the same measure as x, y */
 i16 norm(i16 x, i16 y, vec *n);
 /* (only the length) */
@@ -45,7 +49,7 @@ i16 length(i16 x, i16 y);
 /* (x, y) no longer than max */
 void limit(vec *v, i16 max);
 /* a . n, n a unit */
-#define DOT(ax, ay, n)	((i16)((MUL(ax, (n).x) + MUL(ay, (n).y)) >> 14))
+#define DOT(ax, ay, n)	BY_ONE(MUL(ax, (n).x) + MUL(ay, (n).y))
 
 /* sine and cosine: 256 to a full turn, 1 = ONE */
 i16 isin(i16 a);

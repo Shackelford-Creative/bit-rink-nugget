@@ -2,57 +2,60 @@
 #include "fixed.h"
 #include "tables.h"
 
-/* a short side over the long one, in 256ths: the one division there is */
-static inline u16 slope(u16 small, u16 big)
+/* the slope of a line, its short side over its long one: where its direction
+ * and length are in the table. The one division there is */
+static inline __attribute__((always_inline)) const u16 *slope(u16 small, u16 big)
 {
-	u32 q = ((u32)small << 8) + (big >> 1);
-
 #ifdef __m68k__
-	__asm__("divu.w %1,%0" : "+d" (q) : "d" (big) : "cc");
-	return q;
+	u32 q;
+
+	__asm__("moveq #0,%0\n\tmove.w %1,%0\n\tlsl.l #8,%0\n\tdivu.w %2,%0\n\tlsl.w #3,%0"
+		: "=&d" (q) : "d" (small), "d" (big) : "cc");
+	return (const u16 *)((const u8 *)along + (i16)q);
 #else
-	return q / big;
+	return along + ((u32)small << 8) / big * 4;
 #endif
 }
 
-#define LONGER(big, s)	((big) + (u16)((u32)(u16)(big) * extra[s] >> 16))
+#define LONGER(big, extra)	((big) + (u16)((u32)(u16)(big) * (extra) >> 16))
 
 i16 norm(i16 x, i16 y, vec *n)
 {
-	u16 ax = ABS(x), ay = ABS(y), s, l;
-	const i16 *a;
-	i16 along_x, along_y;
+	u16 ax = ABS(x), ay = ABS(y), l;
+	const u16 *a;
+	i16 nx, ny;
 
 	if (ax >= ay) {
 		if (!ax) {
 			n->x = n->y = 0;
 			return 0;
 		}
-		s = slope(ay, ax);
-		a = along + 2 * s;
-		along_x = *a++, along_y = *a;
-		l = LONGER(ax, s);
+		a = slope(ay, ax);
+		nx = *a++, ny = *a++;
+		l = LONGER(ax, *a);
 	} else {
-		s = slope(ax, ay);
-		a = along + 2 * s;
-		along_y = *a++, along_x = *a;
-		l = LONGER(ay, s);
+		a = slope(ax, ay);
+		ny = *a++, nx = *a++;
+		l = LONGER(ay, *a);
 	}
-	n->x = x < 0 ? -along_x : along_x;
-	n->y = y < 0 ? -along_y : along_y;
+	if (x < 0)
+		nx = -nx;
+	n->x = nx;
+	if (y < 0)
+		ny = -ny;
+	n->y = ny;
 	return l > 32767 ? 32767 : l;
 }
 
 i16 length(i16 x, i16 y)
 {
-	u16 ax = ABS(x), ay = ABS(y), s, l;
+	u16 ax = ABS(x), ay = ABS(y), l;
 
 	if (ax < ay)
-		s = ax, ax = ay, ay = s;
+		l = ax, ax = ay, ay = l;
 	if (!ay)
 		return ax;
-	s = slope(ay, ax);
-	l = LONGER(ax, s);
+	l = LONGER(ax, slope(ay, ax)[2]);
 	return l > 32767 ? 32767 : l;
 }
 
@@ -64,8 +67,8 @@ void limit(vec *v, i16 max)
 	if (ax + (u32)ay <= (u16)max)
 		return;
 	if (norm(v->x, v->y, &n) > max) {
-		v->x = MUL(n.x, max) >> 14;
-		v->y = MUL(n.y, max) >> 14;
+		v->x = BY_ONE(MUL(n.x, max));
+		v->y = BY_ONE(MUL(n.y, max));
 	}
 }
 

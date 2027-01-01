@@ -291,8 +291,8 @@ static void aim_at(int i, i16 x, i16 y)
 	    norm(x - FX(R_CX), y - line, &n) < m) {
 		if (!n.x && !n.y)
 			n.y = s->side == YOU ? ONE : -ONE;
-		x = FX(R_CX) + (MUL(n.x, m) >> 14);
-		y = line + (MUL(n.y, m) >> 14);
+		x = FX(R_CX) + (BY_ONE(MUL(n.x, m)));
+		y = line + (BY_ONE(MUL(n.y, m)));
 	}
 	s->t.x = x;
 	s->t.y = y;
@@ -325,12 +325,18 @@ static void steer(const pos *p, vec *v, const vec *t, i16 top, i16 acc, i16 gain
 #define STEP(v)	((i32)(v) << 16 >> 4)
 #define MOVE(p, v)	((p).x += STEP((v).x), (p).y += STEP((v).y))
 
+/* out on the open ice, clear of the boards, the nets and the creases */
+#define OPEN_ICE(p, r)	(PX(p) >= FX(R_LEFT) + (r) && PX(p) <= FX(R_RIGHT) - (r) && \
+			 PY(p) >= FX(LINE_TOP + 8) && PY(p) <= FX(LINE_BOT - 8))
+
 static void move_skater(struct skater *s)
 {
 	i16 line = LINE(s->side), m = CREASE + FX(1.5), dx, dy, vn;
 	vec n;
 
 	MOVE(s->p, s->v);
+	if (OPEN_ICE(s->p, BODY))
+		return;
 	hit_boards(&s->p, &s->v, BODY, 38);	/* (.15) */
 	if (PY(s->p) < FX(LINE_TOP) + BODY)
 		hit_net(1, &s->p, &s->v, BODY, 0, 26);
@@ -423,8 +429,8 @@ static int path_blocked(i16 *x, i16 *y)
 /* the puck to the front of skater i's stick, facing n, unless something's in the way */
 static void puck_to_front(int i, const vec *n)
 {
-	i16 x = PX(G.sk[i].p) + (MUL(n->x, REACH + PUCKR) >> 14);
-	i16 y = PY(G.sk[i].p) + (MUL(n->y, REACH + PUCKR) >> 14);
+	i16 x = PX(G.sk[i].p) + (BY_ONE(MUL(n->x, REACH + PUCKR)));
+	i16 y = PY(G.sk[i].p) + (BY_ONE(MUL(n->y, REACH + PUCKR)));
 
 	if (board_distance(x, y) < -PUCKR && !path_blocked(&x, &y)) {
 		if (known)
@@ -444,8 +450,8 @@ int sees_net(int i)
 	if (s->side == YOU ? PY(G.pk) <= line : PY(G.pk) >= line)
 		return 0;
 	norm(FX(R_CX) - PX(s->p), line + INTO(s->side) * FX(2) - PY(s->p), &n);
-	x = PX(s->p) + (MUL(n.x, REACH + PUCKR) >> 14);
-	y = PY(s->p) + (MUL(n.y, REACH + PUCKR) >> 14);
+	x = PX(s->p) + (BY_ONE(MUL(n.x, REACH + PUCKR)));
+	y = PY(s->p) + (BY_ONE(MUL(n.y, REACH + PUCKR)));
 	return !path_blocked(&x, &y);
 }
 
@@ -485,8 +491,8 @@ static void shoot(int i, i16 speed, i16 error, int aimed)
 	norm(x - PX(s->p), line - PY(s->p), &n);
 	puck_to_front(i, &n);
 	norm(x - PX(G.pk), line - PY(G.pk), &n);
-	G.pv.x = MUL(n.x, speed) >> 14;
-	G.pv.y = MUL(n.y, speed) >> 14;
+	G.pv.x = BY_ONE(MUL(n.x, speed));
+	G.pv.y = BY_ONE(MUL(n.y, speed));
 	G.touch = G.control = s->side;
 	/* harder shots ride up more often: (speed - 60) / 100, .15 to .65 */
 	high = (speed - VEL(60)) / (VEL(100) / 64);
@@ -523,8 +529,8 @@ static void kick(int i, int j)
 	norm(x - PX(s->p), y - PY(s->p), &n);
 	puck_to_front(i, &n);
 	norm(x - PX(G.pk), y - PY(G.pk), &n);
-	G.pv.x = MUL(n.x, speed) >> 14;
-	G.pv.y = MUL(n.y, speed) >> 14;
+	G.pv.x = BY_ONE(MUL(n.x, speed));
+	G.pv.y = BY_ONE(MUL(n.y, speed));
 	G.touch = G.control = s->side;
 	if (G.shot_by >= 0 && G.shot_by != s->side)
 		G.shot_by = -1;
@@ -550,8 +556,8 @@ static void hit_puck(int i)
 		return;
 	if (!d)
 		n.y = s->side == YOU ? -ONE : ONE;
-	x = PX(s->p) + (MUL(n.x, m) >> 14);
-	y = PY(s->p) + (MUL(n.y, m) >> 14);
+	x = PX(s->p) + (BY_ONE(MUL(n.x, m)));
+	y = PY(s->p) + (BY_ONE(MUL(n.y, m)));
 	path_blocked(&x, &y);
 	G.pk.x = (i32)x << 16;
 	G.pk.y = (i32)y << 16;
@@ -560,8 +566,8 @@ static void hit_puck(int i)
 		return;
 	if (G.pass_to == i) {
 		/* soft hands: taken, not knocked away */
-		G.pv.x = s->v.x + (MUL(n.x, VEL(4)) >> 14);
-		G.pv.y = s->v.y + (MUL(n.y, VEL(4)) >> 14);
+		G.pv.x = s->v.x + (BY_ONE(MUL(n.x, VEL(4))));
+		G.pv.y = s->v.y + (BY_ONE(MUL(n.y, VEL(4))));
 		G.pass_to = -1;
 		if (G.pass_feed)
 			G.timer_by = i, G.timer_left = 60;
@@ -643,8 +649,8 @@ static void stop_shot(int k, const vec *n, i16 rel)
 
 		kick = CLAMP(kick, VEL(26), VEL(48));
 		G.pk.y = g->p.y + out * ((i32)(PAD + FX(.2)) << 16);
-		G.pv.x = MUL(isin(a), kick) >> 14;
-		G.pv.y = out * (MUL(icos(a), kick) >> 14);
+		G.pv.x = BY_ONE(MUL(isin(a), kick));
+		G.pv.y = out * (BY_ONE(MUL(icos(a), kick)));
 		G.rebound_age = 0;
 		G.rebound_off = k;
 		G.events |= EV_REBOUND;
@@ -722,8 +728,8 @@ static void release_held(void)
 	G.pk.x = g->p.x + side * POS(5);
 	G.pk.y = g->p.y + out * POS(1.5);
 	a = rnd_in(&G.seed, RAD(1.3), RAD(1.5));
-	G.pv.x = side * (MUL(isin(a), VEL(48)) >> 14);
-	G.pv.y = out * (MUL(icos(a), VEL(48)) >> 14);
+	G.pv.x = side * (BY_ONE(MUL(isin(a), VEL(48))));
+	G.pv.y = out * (BY_ONE(MUL(icos(a), VEL(48))));
 }
 
 /* the puck's near a skater of the other side, in close and not just shot */
@@ -747,23 +753,6 @@ static void think_goalie(int k)
 	i16 track, lunge, react, error, angle, far = 48, lo, hi, x, y;
 	int in;
 
-	if (k == CPU) {
-		track = L->g_track, lunge = L->g_lunge, react = L->g_react;
-		error = L->g_error, angle = L->g_angle;
-		if (DUO) {
-			track = D->g_track, lunge = D->g_lunge, react = D->g_react;
-			error = D->g_error, angle = D->g_angle, far = D->g_out;
-		}
-		/* (a game that's got away from you, below Legend) */
-		if (G.level != LEGEND && G.goals[CPU] >= G.goals[YOU] + 3) {
-			react += (react >> 2) + (react >> 4);
-			error += FX(2);
-		}
-	} else if (DUO) {
-		track = VEL(20), lunge = VEL(36), react = SECS(.58), error = FX(9), angle = 256, far = 56;
-	} else {
-		track = VEL(10), lunge = VEL(22), react = SECS(.6), error = FX(9), angle = 102;
-	}
 	in = carried_in(k, line);
 	g->timer--;
 	if (in && g->timer > SECS(.05))
@@ -771,6 +760,23 @@ static void think_goalie(int k)
 	if (g->timer <= 0) {
 		i16 coming = -G.pv.y * out;
 
+		if (k == CPU) {
+			track = L->g_track, lunge = L->g_lunge, react = L->g_react;
+			error = L->g_error, angle = L->g_angle;
+			if (DUO) {
+				track = D->g_track, lunge = D->g_lunge, react = D->g_react;
+				error = D->g_error, angle = D->g_angle, far = D->g_out;
+			}
+			/* (a game that's got away from you, below Legend) */
+			if (G.level != LEGEND && G.goals[CPU] >= G.goals[YOU] + 3) {
+				react += (react >> 2) + (react >> 4);
+				error += FX(2);
+			}
+		} else if (DUO) {
+			track = VEL(20), lunge = VEL(36), react = SECS(.58), error = FX(9), angle = 256, far = 56;
+		} else {
+			track = VEL(10), lunge = VEL(22), react = SECS(.6), error = FX(9), angle = 102;
+		}
 		g->timer = react;
 		x = PX(G.pk);
 		y = line + out * (far << 4);
@@ -803,7 +809,10 @@ static void think_goalie(int k)
 		g->t.y = CLAMP(y, lo, hi);
 	}
 	/* (always between two places inside its crease, so it stays there) */
-	steer(&g->p, &g->v, &g->t, g->top, ACC(600), 21);
+	if (!DUO || (PY(G.pk) - FX(R_CY)) * out < 0)
+		steer(&g->p, &g->v, &g->t, g->top, ACC(600), 21);
+	else if ((int)(G.now & 1) == k)	/* (the puck's at the other end: every other step) */
+		steer(&g->p, &g->v, &g->t, g->top, ACC(1200), 21);
 	MOVE(g->p, g->v);
 	g->p.x = CLAMP(g->p.x, POS(R_CX - 4), POS(R_CX + 4));
 }
@@ -870,8 +879,8 @@ static void decide(int i, int foe, int mode)
 
 		d = MUL(d, 115) >> 8;
 		d = CLAMP(d, FX(9), FX(16));
-		tx = FX(R_CX) + (MUL(n.x, d) >> 14);
-		ty = FX(LINE_TOP) + (MUL(n.y, d) >> 14);
+		tx = FX(R_CX) + (BY_ONE(MUL(n.x, d)));
+		ty = FX(LINE_TOP) + (BY_ONE(MUL(n.y, d)));
 		goto there;
 	}
 	/* get behind the puck on the line to the goal, then drive through it; a
@@ -889,14 +898,14 @@ static void decide(int i, int foe, int mode)
 		/* the wrong side of it: swing around */
 		i16 side = MUL(mx - px, -n.y) + MUL(my - py, n.x) >= 0 ? 1 : -1;
 
-		tx = px + side * (i16)(MUL(-n.y, FX(8)) >> 14) - (i16)(MUL(n.x, FX(6)) >> 14);
-		ty = py + side * (i16)(MUL(n.x, FX(8)) >> 14) - (i16)(MUL(n.y, FX(6)) >> 14);
+		tx = px + side * (i16)(BY_ONE(MUL(-n.y, FX(8)))) - (i16)(BY_ONE(MUL(n.x, FX(6))));
+		ty = py + side * (i16)(BY_ONE(MUL(n.x, FX(8)))) - (i16)(BY_ONE(MUL(n.y, FX(6))));
 	} else if (far < FX(6) || along > (i16)(MUL(far, B->strike) >> 8)) {
-		tx = px + (i16)(MUL(n.x, FX(8)) >> 14);
-		ty = py + (i16)(MUL(n.y, FX(8)) >> 14);
+		tx = px + (i16)(BY_ONE(MUL(n.x, FX(8))));
+		ty = py + (i16)(BY_ONE(MUL(n.y, FX(8))));
 	} else {
-		tx = px - (i16)(MUL(n.x, FX(8)) >> 14);
-		ty = py - (i16)(MUL(n.y, FX(8)) >> 14);
+		tx = px - (i16)(BY_ONE(MUL(n.x, FX(8))));
+		ty = py - (i16)(BY_ONE(MUL(n.y, FX(8))));
 	}
 there:
 	G.m[i].goal_t.x = tx;
@@ -1043,8 +1052,8 @@ static void spread_out(vec *w, i16 gap)
 		return;
 	if (d <= FX(2) && norm(FX(R_CX) - yx, FX(LINE_BOT) - yy, &n) <= FX(1))
 		n.x = 0, n.y = ONE;
-	w->x = yx + (MUL(n.x, gap) >> 14);
-	w->y = yy + (MUL(n.y, gap) >> 14);
+	w->x = yx + (BY_ONE(MUL(n.x, gap)));
+	w->y = yy + (BY_ONE(MUL(n.y, gap)));
 	w->x = CLAMP(w->x, FX(R_LEFT) + r, FX(R_RIGHT) - r);
 	w->y = CLAMP(w->y, FX(R_TOP) + r, FX(R_BOTTOM) - r);
 	/* squeezed against the boards: across the ice instead */
@@ -1069,13 +1078,13 @@ static void mate_to(const vec *w, i16 near)
 		n.x = yx < FX(R_CX) ? ONE : -ONE, n.y = 0;
 	norm(w->x - mx, w->y - my, &to);
 	k = DOT(n.x, n.y, to);
-	side.x = n.x - (MUL(to.x, k) >> 14);
-	side.y = n.y - (MUL(to.y, k) >> 14);
+	side.x = n.x - (BY_ONE(MUL(to.x, k)));
+	side.y = n.y - (BY_ONE(MUL(to.y, k)));
 	if (norm(side.x, side.y, &side) > ONE / 5)
 		n = side;
 	push = near - d;
 	push = push > FX(16) ? FX(40) : (push * 5) >> 1;
-	aim_at(MATE, mx + (MUL(to.x, FX(10)) >> 14) + (MUL(n.x, push) >> 14), my + (MUL(to.y, FX(10)) >> 14) + (MUL(n.y, push) >> 14));
+	aim_at(MATE, mx + (BY_ONE(MUL(to.x, FX(10)))) + (BY_ONE(MUL(n.x, push))), my + (BY_ONE(MUL(to.y, FX(10)))) + (BY_ONE(MUL(n.y, push))));
 }
 
 /* a pass, and off to the net for one back */
@@ -1109,18 +1118,18 @@ static void answer_call(void)
 	norm(yx - PX(me->p), yy - PY(me->p), &n);
 	kx = k.x, ky = k.y;
 	for (j = 0; j < 4 && !best; j++) {
-		k.x = kx - (i16)(MUL(n.y, step[j] * 256) >> 14);
-		k.y = ky + (i16)(MUL(n.x, step[j] * 256) >> 14);
+		k.x = kx - (i16)(BY_ONE(MUL(n.y, step[j] * 256)));
+		k.y = ky + (i16)(BY_ONE(MUL(n.x, step[j] * 256)));
 		if (lane_clear(&k, yx, yy, CPU))
 			best = step[j];
 	}
 	if (!best) {
-		i16 ox = -(MUL(n.y, FX(12)) >> 14), oy = MUL(n.x, FX(12)) >> 14;
+		i16 ox = -(BY_ONE(MUL(n.y, FX(12)))), oy = BY_ONE(MUL(n.x, FX(12)));
 
 		best = room(CPU, PX(me->p) + ox, PY(me->p) + oy) >= room(CPU, PX(me->p) - ox, PY(me->p) - oy) ? 1 : -1;
 	}
 	best = best > 0 ? FX(14) : -FX(14);
-	aim_at(MATE, PX(me->p) - (i16)(MUL(n.y, best) >> 14), PY(me->p) + (i16)(MUL(n.x, best) >> 14));
+	aim_at(MATE, PX(me->p) - (i16)(BY_ONE(MUL(n.y, best))), PY(me->p) + (i16)(BY_ONE(MUL(n.x, best))));
 	G.pv = me->v;			/* (and brings the puck along) */
 }
 
@@ -1227,15 +1236,15 @@ static void think_mate(void)
 		d = MUL(norm(FX(R_CX) - w.x, FX(LINE_BOT) - w.y, &n), 90) >> 8;	/* (.35) */
 		if (d > FX(8))
 			d = FX(8);
-		aim_at(MATE, w.x + (MUL(n.x, d) >> 14), w.y + (MUL(n.y, d) >> 14));
+		aim_at(MATE, w.x + (BY_ONE(MUL(n.x, d))), w.y + (BY_ONE(MUL(n.y, d))));
 		return;
 	}
 	w.x = PX(G.pk), w.y = PY(G.pk);
 	gap = MUL(norm(FX(R_CX) - w.x, FX(LINE_BOT) - w.y, &n), 141) >> 8;	/* (.55) */
 	if (gap > FX(24))
 		gap = FX(24);
-	w.x += MUL(n.x, gap) >> 14;
-	w.y += MUL(n.y, gap) >> 14;
+	w.x += BY_ONE(MUL(n.x, gap));
+	w.y += BY_ONE(MUL(n.y, gap));
 	spread_out(&w, yours < FX(12) ? FX(34) : FX(26));
 	mate_to(&w, near);
 }
@@ -1256,7 +1265,7 @@ static void think_pair(int i, int nearest)
 		if (DOT(PX(me->p) - PX(G.pk), PY(me->p) - PY(G.pk), n) > FX(2) && puck_dist(i) < D->poke)
 			brain(i, man, ATTACK);
 		else
-			aim_at(i, PX(G.pk) + (MUL(n.x, FX(7.5)) >> 14), PY(G.pk) + (MUL(n.y, FX(7.5)) >> 14));
+			aim_at(i, PX(G.pk) + (BY_ONE(MUL(n.x, FX(7.5)))), PY(G.pk) + (BY_ONE(MUL(n.y, FX(7.5)))));
 	} else if (have || (with < 0 && nearest == i))
 		brain(i, man, ATTACK);
 	else if (crashing(i))
@@ -1270,7 +1279,7 @@ static void think_pair(int i, int nearest)
 		d = MUL(norm(FX(R_CX) - w.x, FX(LINE_TOP) - w.y, &n), 90) >> 8;
 		if (d > (w.y < FX(44) ? FX(10) : FX(7)))
 			d = w.y < FX(44) ? FX(10) : FX(7);
-		aim_at(i, w.x + (MUL(n.x, d) >> 14), w.y + (MUL(n.y, d) >> 14));
+		aim_at(i, w.x + (BY_ONE(MUL(n.x, d))), w.y + (BY_ONE(MUL(n.y, d))));
 	}
 }
 
@@ -1291,8 +1300,8 @@ static void keep_apart(int side)
 	if (a < 0 || (!a && qx > FX(R_CX)))
 		p.x = -p.x, p.y = -p.y;
 	/* (aside by .9 to .45 ahead, 16 away) */
-	aim_at(go, qx + (MUL(p.x, FX(14.31)) >> 14) + (MUL(lane.x, FX(7.155)) >> 14),
-	       qy + (MUL(p.y, FX(14.31)) >> 14) + (MUL(lane.y, FX(7.155)) >> 14));
+	aim_at(go, qx + (BY_ONE(MUL(p.x, FX(14.31)))) + (BY_ONE(MUL(lane.x, FX(7.155)))),
+	       qy + (BY_ONE(MUL(p.y, FX(14.31)))) + (BY_ONE(MUL(lane.y, FX(7.155)))));
 }
 
 static void think_cpu(void)
@@ -1384,8 +1393,8 @@ static void poke(void)
 	c = &G.sk[who < 0 ? G.cpu : who];
 	G.poke_wait = SECS(.6);
 	norm(PX(G.pk) - PX(me->p), PY(G.pk) - PY(me->p), &n);
-	me->v.x += MUL(n.x, VEL(28)) >> 14;
-	me->v.y += MUL(n.y, VEL(28)) >> 14;
+	me->v.x += BY_ONE(MUL(n.x, VEL(28)));
+	me->v.y += BY_ONE(MUL(n.y, VEL(28)));
 	if (!there || rnd(&G.seed) > L->pokes)
 		return;
 	/* clear of them, and never back toward your own net */
@@ -1396,8 +1405,8 @@ static void poke(void)
 	if (ABS(m.x) < 4915)
 		m.x = G.pk.x >= c->p.x ? 9830 : -9830;
 	norm(m.x, m.y, &n);
-	G.pv.x = c->v.x + (MUL(n.x, VEL(70)) >> 14);
-	G.pv.y = c->v.y + (MUL(n.y, VEL(70)) >> 14);
+	G.pv.x = c->v.x + (BY_ONE(MUL(n.x, VEL(70))));
+	G.pv.y = c->v.y + (BY_ONE(MUL(n.y, VEL(70))));
 	if (G.pv.y > 0)
 		G.pv.y = 0;
 	limit(&G.pv, PUCKMAX);
@@ -1542,8 +1551,8 @@ static void settle_draw(int you)
 		G.poke_wait = 60;
 	G.pk.x = (i32)G.dot.x << 16;
 	G.pk.y = (i32)(G.dot.y + back * FX(2)) << 16;
-	G.pv.x = MUL(isin(a), VEL(40)) >> 14;
-	G.pv.y = back * (MUL(icos(a), VEL(40)) >> 14);
+	G.pv.x = BY_ONE(MUL(isin(a), VEL(40)));
+	G.pv.y = back * (BY_ONE(MUL(icos(a), VEL(40))));
 	G.touch = G.control = you ? YOU : CPU;
 	G.pass_to = you ? 0 : G.cpu;
 	G.pass_feed = 0;
@@ -1667,6 +1676,7 @@ static void scored(int side)
 /* the puck's move, in one go or (fast) two */
 static void move_puck(void)
 {
+	struct skater *s;
 	int n = ABS(G.pv.x) > VEL(64) || ABS(G.pv.y) > VEL(64) ? 2 : 1, half = n - 1, i;
 	i16 hit, x, y;
 
@@ -1674,14 +1684,20 @@ static void move_puck(void)
 		G.pk.x += STEP(G.pv.x) >> half;
 		G.pk.y += STEP(G.pv.y) >> half;
 		/* sticks first; then the boards and nets have the last word */
-		for (i = 0; i < G.n; i++)
-			hit_puck(i);
+		for (i = 0, s = G.sk; i < G.n; i++, s++) {
+			y = PY(G.pk) - PY(s->p);
+			if (ABS(y) < REACH + PUCKR)
+				hit_puck(i);
+		}
 		if (G.goalies) {
 			goalie_block(CPU);
 			goalie_block(YOU);
 			if (G.held_by >= 0)
 				return;
 		}
+		limit(&G.pv, PUCKMAX);
+		if (OPEN_ICE(G.pk, PUCKR))
+			continue;
 		hit = hit_boards(&G.pk, &G.pv, PUCKR, 200);	/* (.78) */
 		if (hit > VEL(25) && !G.board_gap) {
 			G.events |= EV_BOARDS;
@@ -1722,10 +1738,11 @@ static void move_puck(void)
 
 static void skate(void)
 {
-	int i, j;
+	struct skater *a, *b, *const end = G.sk + G.n;
+	int i = 0;
 
-	for (i = 0; i < G.n; i++) {
-		struct skater *s = &G.sk[i];
+	for (a = G.sk; a < end; a++, i++) {
+		struct skater *s = a;
 		i16 top = s->top;
 
 		if (i == 0 && charge_level())
@@ -1738,12 +1755,20 @@ static void skate(void)
 			else if (lead >= 3)
 				top = MUL(top, 271) >> 8;	/* (1.06) */
 		}
-		steer(&s->p, &s->v, &s->t, top, s->acc, 13);
+		/* (in 2-on-2 the computer's go by every other step, like their thoughts) */
+		if (!DUO || !i)
+			steer(&s->p, &s->v, &s->t, top, s->acc, 13);
+		else if ((G.now & 1) == (s->side == YOU))
+			steer(&s->p, &s->v, &s->t, top, 2 * s->acc, 13);
 		move_skater(s);
 	}
-	for (i = 0; i < G.n; i++)
-		for (j = i + 1; j < G.n; j++)
-			collide(&G.sk[i], &G.sk[j]);
+	for (a = G.sk; a < end; a++)
+		for (b = a + 1; b < end; b++) {
+			i16 dy = PY(b->p) - PY(a->p);
+
+			if (ABS(dy) < 2 * BODY)
+				collide(a, b);
+		}
 }
 
 /* stuck on the boards or stopped too long: a whistle and a new faceoff */

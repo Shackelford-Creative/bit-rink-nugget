@@ -34,5 +34,5 @@ for a, c in prof:
     count[name + ' ' + (t[i][1] if i >= 0 else '?')] += c
 for who in ('kernel', 'game', 'other'):
     print('%5.1f%% %s' % (100 * sum(c for n, c in count.items() if n.startswith(who)) / total, who))
-for n, c in count.most_common(32):
+for n, c in count.most_common(int(sys.argv[5]) if len(sys.argv) > 5 else 32):
     print('%5.1f%%   %s' % (100 * c / total, n))

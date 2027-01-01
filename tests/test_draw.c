@@ -214,7 +214,7 @@ static void marker(void)
 		G.sk[2].p.y = G.sk[3].p.y = POS(85);
 		G.pk.x = POS(42), G.pk.y = POS(25);
 		draw_game(0);
-		x = 130 + (period & 1 ? 20 : 64) * 3, y = 15 + (period & 1 ? 58 : 46) * 3 + 6 - 48;
+		x = 130 + (period & 1 ? 20 : 64) * 3, y = 15 + (period & 1 ? 58 : 46) * 3 + 6 - 50;
 		arrow = ink(0, x - 14, y, x + 14, y + 9);
 		mate = ink(0, SW - x - 14, y, SW - x + 14, y + 9);
 		CHECK(arrow >= 30 && !mate, "period %d: over you %d, and not your teammate %d", period, arrow, mate);
