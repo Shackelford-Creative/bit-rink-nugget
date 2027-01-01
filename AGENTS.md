@@ -17,9 +17,9 @@ and [Clean up disk space](https://github.com/Shackelford-Creative/shackelford-cr
   stop and ask the owner.
 - **The current game is the template.** Screens, layout, lettering and art start from Bit Rink's standard
   look and are reworked into black and white, so the two look related. Show mockups before building new art.
-- **Two required systems.** Every change must work on the Macintosh Plus, SE and Classic with 4 MB (including
-  the single-floppy system, which has no sound) and on the Lisa 2/10 with 2 MB. Faster machines only add to
-  the look and sound.
+- **Two required systems.** Every change must work on the Macintosh Plus, SE and Classic with 4 MB
+  (Nugget's two-disk set or its hard disk version: its single 800K disk can't open other floppies) and on the
+  Lisa 2/10 with 2 MB. Faster machines only add to the look and sound.
 - **The rules never touch the machine.** Rule code knows nothing about screens, keys or sound, and builds
   and runs its tests on any modern computer.
 - **Whole-number maths.** No floating point in the game. Avoid division and 32-bit multiplication in

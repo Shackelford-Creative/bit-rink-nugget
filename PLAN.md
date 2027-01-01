@@ -23,11 +23,11 @@ The port targets two systems, read from Nugget Linux’s own documents on 2027-0
 | Processor | 68000 at 7.83 MHz | 68000 at 5 MHz |
 | Memory | 4 MB, a few hundred KB free with the desktop running | 2 MB, about 120 KB free |
 | Screen | 512 x 342, black and white, two pages for smooth animation | 720 x 364, black and white, tall pixels, one page |
-| Sound | One voice, and none on the single-floppy system | None |
+| Sound | One voice | None |
 | Disks | 800K floppies or a hard disk | 5 MB ProFile hard disk |
 | Animation in Nugget’s own games | 15 to 24 frames a second full screen | About 9 to 18 frames a second in a window |
 
-The reading used here is that “minimum system supported” means the Lisa 2/10, and “stated supported system” means the Plus, SE and Classic with 4 MB. The Mac boot disks stop with a message below 4 MB, so on a Mac there is no smaller setup to support. On the Mac, the game must also run from the single-floppy system, which has no sound.
+The reading used here is that “minimum system supported” means the Lisa 2/10, and “stated supported system” means the Plus, SE and Classic with 4 MB. The Mac boot disks stop with a message below 4 MB, so on a Mac there is no smaller setup to support. Nugget’s single-floppy disk (nugget-68k-800k.dsk) cannot open other floppies, so the game needs Nugget’s two-disk set or its hard disk version.
 
 Nugget Linux also has newer ports in progress on the nugdesk branch: 68030 and 68040 Macs such as the SE/30, a PowerPC 601 card and the color NeXTstation. They are much faster and have far more memory, so they are not a design limit. The same C source can be built for them later, and that work is listed as an optional last step.
 
@@ -48,7 +48,7 @@ The rules carry over and the code does not. Bit Rink’s rules live in about 4,7
 | The 6-7 moment | Kept as a short on-screen message and jingle |
 | Team colors, home and away kits | Changed: one team is drawn solid and the other in outline |
 | Shaded sprites, lit rink, animated crowd, resurfacer | Changed: simple black and white sprites, the same rink markings in plain lines, and a still crowd |
-| Organ tunes, crowd noise and chants | Changed: short beeps and jingles on the Mac, silence on the Lisa and the single-floppy system |
+| Organ tunes, crowd noise and chants | Changed: short beeps and jingles on the Mac, silence on the Lisa |
 | First-person shootout view | Changed: the shootout is played from above |
 | Achievements and badges | Left out of the first version |
 | Playoffs and the Bit Cup | Left out of the first version |
@@ -100,7 +100,7 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 
 **Lisa controls.** On the Mac a full-screen game reads which keys are held. On the Lisa a game runs in a window, and Nugget’s guide only promises typed keys, the mouse and the held Option keys there. The first Lisa step checks whether held keys can be read. If they cannot, the skater follows the mouse pointer, the button shoots and the Option keys pass, which is how Nugget’s own Lisa games are played.
 
-**Sound on the Mac.** Sound costs about 9 to 13% of the processor while a note plays, so sounds stay short and there is no background music or crowd. A Sound setting turns it off. The single-floppy system has no sound, and the game detects that and plays silently.
+**Sound on the Mac.** Sound costs about 9 to 13% of the processor while a note plays, so sounds stay short and there is no background music or crowd. A Sound setting turns it off.
 
 ## Memory, speed and disk budgets
 
@@ -135,13 +135,13 @@ William set the goal on 2027-01-01: he sends someone a link, they download one f
 
 **One floppy image.** Each release on the repository’s GitHub page carries `bit-rink.dsk` and `bit-rink.image`, the same 800K Macintosh floppy in the two forms Nugget Linux’s own disks use. It works in a Floppy Emu, on a real floppy and in an emulator. The release page says which Nugget Linux release it was built against and gives the three steps to play.
 
-**Runs off the disk.** With Nugget Linux running, the player puts the disk in, opens its icon, opens its Games folder and opens Bit Rink. Nothing is copied to the hard disk. The saved record is kept on the floppy when it is not locked, and the game plays without saving when it is. On the single-floppy system the disk is swapped in, as Nugget’s own games disk is.
+**Runs off the disk.** With Nugget Linux running, the player puts the disk in, opens its icon, opens its Games folder and opens Bit Rink. Nothing is copied to the hard disk. The saved record is kept on the floppy when it is not locked, and the game plays without saving when it is. On a Mac with one drive, the disk goes in once Nugget Linux is up, as Nugget’s own games disk does.
 
 **Installable.** To keep the game, the player drags Bit Rink from the floppy into the Games folder on Nugget HD, and it is in the Apps menu from then on. This is how Nugget Linux installs every app, so no installer is written. The game is one file with its art inside it, at most about 64 KB on the Mac. That is about 1% of the 5 MB hard disk, and it fills less than a tenth of the floppy, so other apps can share the same floppy.
 
 **The Lisa.** Nugget Linux keeps the Lisa’s apps on its ProFile hard disk, and its documents give no way to add an app from a floppy. Until a way is found, the Lisa gets the game as a copy of Nugget’s Lisa disk image with Bit Rink added, built by a script in the repository. How the Lisa takes an added app is checked in build step 3.
 
-**Tested on Nugget Linux itself.** Every build step, and every release disk, is run on Nugget Linux in an emulator: the disk is put into a clean Nugget Linux, the game is started from the floppy and played, then dragged to the hard disk and started from there. This is done on the Mac systems, including the single-floppy system, and on the Lisa. A disk that has not passed is not released. The Mac Plus tests run on the repository’s own stand-in for a Mac Plus (`tools/plus`), which needs no ROM file.
+**Tested on Nugget Linux itself.** Every build step, and every release disk, is run on Nugget Linux in an emulator: the disk is put into a clean Nugget Linux, the game is started from the floppy and played, then dragged to the hard disk and started from there. This is done on the Mac systems and on the Lisa. A disk that has not passed is not released. The Mac Plus tests run on the repository’s own stand-in for a Mac Plus (`tools/plus`), which needs no ROM file.
 
 ## Enhancements on stronger hardware
 
@@ -154,7 +154,7 @@ The game starts from the Lisa’s version and adds to it on each stronger machin
 | 3. Faster Macs | SE/30 and other 68030 and 68040 Macs, the PowerPC 601 card | 60 frames a second, a moving crowd, celebrations, longer tunes, and room for playoffs, achievements and the first-person shootout |
 | 4. Color | Color 68030 and 68040 Macs, the NeXTstation Color | Team colors with home and away kits, colored crests and ice, larger sprites on the NeXT’s 1120 x 832 screen |
 
-**How the game picks its level.** Each machine family gets its own build from the same source, because Nugget uses a different compiler for each. Inside a build, the game asks the machine what it has: screen size, colors, free memory and sound. It turns on only what fits, so a Mac Plus started from the single floppy still plays, silently.
+**How the game picks its level.** Each machine family gets its own build from the same source, because Nugget uses a different compiler for each. Inside a build, the game asks the machine what it has: screen size, colors, free memory and sound. It turns on only what fits.
 
 **How the design allows it.** The rules never see the level. The art is kept as sets: a small black and white set, a fuller black and white set, and a color set. Extras such as the crowd, celebrations and music are separate parts that a build can leave out. Adding a level means adding art and a screen part, not touching the rules.
 
@@ -169,8 +169,8 @@ The game passes only when it passes on every system in this table. A system that
 | Rule tests, written before each rule | Any modern computer | Each rule does what Bit Rink’s does |
 | Hundreds of computer-against-computer games | Any modern computer | Goals, shots and saves per game are close to Bit Rink’s |
 | Processor cost per frame | The 68000 simulator used for the speed test | Each frame stays inside its speed budget |
-| Mac Plus, single-floppy system | MAME on William’s Mac, scripted | Starts, plays a full game, silent, within memory |
-| Mac Plus, two-floppy and hard disk systems | MAME, then Snow by hand | The same, with sound |
+| Mac Plus, two-disk system | The stand-in (tools/plus), on GitHub Actions | Starts from the game’s floppy, plays, quits, within memory and speed |
+| Mac Plus, hard disk system | MAME, then Snow by hand | The same, with sound |
 | Mac SE and Mac Classic | MAME | Keyboard and screen work on the other two stated Macs |
 | Lisa 2/10 | LisaEm with Nugget’s patch | Starts from the hard disk, plays a full game, within 120 KB |
 | A real Plus or Lisa | Only if William has one | What emulators get wrong, mainly speed |
