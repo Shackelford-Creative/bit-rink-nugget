@@ -39,7 +39,7 @@ jobs:
         run: |
           gh run download "$(gh run list -w nugget.yml -c "$GITHUB_SHA" -s success -L 1 --json databaseId -q '.[0].databaseId')" -n floppies-and-screens -D got
           mkdir out
-          find got -name '*.dsk' -o -name '*.image' | xargs -I{} cp {} out/
+          cp got/*.dsk got/*.image out/	# (not what is further down: the tests leave floppies of their own there)
           ls -l out
       - name: Pack the source
         run: |

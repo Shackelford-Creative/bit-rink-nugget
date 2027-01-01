@@ -103,13 +103,41 @@ def check(ok, what):
     bad += not ok
 
 
+def shootout(image, opening, t, then, out, hard=None, floppy=None):
+    """a whole shootout that starts at second t, and the lines to do once its box score is up, in
+    seconds from there. Says which second that was.
+
+    How long a shootout takes is up to its dice, and a tap of Space on the box score starts the
+    next one. So the made-up keys first play on for two minutes, to see when a box score is up.
+    The same keys always play the same game: the second time they stop right there."""
+    kept = hard or floppy
+    if kept:
+        shutil.copyfile(kept, kept + '.before')
+    keys = list(play(t, t + 130))
+    look = out + '-look'
+    run(image, None, [*opening, *keys], t + 130, look, hard, floppy)
+    for s in range(t + 20, t + 130):
+        if box_up(look, s):
+            if kept:
+                shutil.copyfile(kept + '.before', kept)
+            lines = [x for x in keys if float(x.split()[0]) < s]
+            for x in then:
+                after, what = x.split(' ', 1)
+                lines.append(f'{s + float(after):g} {what}')
+            run(image, None, [*opening, *lines], s + 26, out, hard, floppy)
+            if box_up(out, s + 1):  # (if not, a Space was on its way just then)
+                return s
+    check(False, 'a shootout ends within two minutes')
+    sys.exit(1)
+
+
 def unlocked(image, disk, out):
     """a floppy that isn't locked, and no hard disk: the record and the picks are kept on it"""
     os.makedirs(out, exist_ok=True)
     mine = os.path.join(out, 'mine.dsk')
     shutil.copyfile(disk, mine)
-    run(image, None, [*OPEN, '94 key DOWN .1', '95 key DOWN .1', '96 key RIGHT .1', '97 key SPACE .1',
-                      *play(101, 175), '240 key M .1', '246 key Q .1'], 262, out, floppy=mine)
+    shootout(image, [*OPEN, '94 key DOWN .1', '95 key DOWN .1', '96 key RIGHT .1', '97 key SPACE .1'], 101,
+             ['2 key M .1', '8 key Q .1'], out, floppy=mine)
     with open(mine, 'rb') as f:
         kept = mkhd.volume(f.read()).get('NugPrefs:' + GAME) or b''
     check(kept[:4] == b'BRK1' and len(kept) == 34 and sum(kept[27:31]) > 0, f'the record is on the floppy: {kept.hex()}')
@@ -176,10 +204,10 @@ def main():
     # a whole shootout: its box score, the record on the disk, and what was picked there again the next time
     apps = ['60 move 52 9', '60.5 down', '61.5 move 70 43', '62.5 move 120 44', '63.5 move 170 44', '66 up']
     out = os.path.join(top, 'shootout-end')
-    run(image, None, [*apps, '84 key DOWN .1', '85 key DOWN .1', '86 key RIGHT .1', '87 key SPACE .1', *play(91, 165),
-                      '230 key M .1', '240 key Q .1'], 252, out, hard)
-    check(box_up(out, 228), 'the box score after a shootout')
-    check(shows(out, 250) == 'desktop', 'M and Q: back to the desktop')
+    up = shootout(image, [*apps, '84 key DOWN .1', '85 key DOWN .1', '86 key RIGHT .1', '87 key SPACE .1'], 91,
+                  ['2 key M .1', '12 key Q .1'], out, hard)
+    check(box_up(out, up + 1), 'the box score after a shootout')
+    check(shows(out, up + 24) == 'desktop', 'M and Q: back to the desktop')
     kept = mkhd.files(hard).get('NugPrefs:' + GAME, b'')
     won, lost = (int.from_bytes(kept[i:i + 2], 'big') for i in (27, 29))
     check(kept[:4] == b'BRK1' and len(kept) == 34 and won + lost > 0, f'the record is on the hard disk: {kept.hex()}')
