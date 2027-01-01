@@ -53,7 +53,7 @@ The rules carry over and the code does not. Bit Rink’s rules live in about 4,7
 | Shoot, pass, pass back, faceoffs | Kept |
 | Pulling the goalie in the last 30 seconds of the 3rd | Kept |
 | Box score after each game | Kept, as a text screen |
-| Win, loss and overtime-loss record | Kept, saved on the disk the game runs from |
+| Win, loss and overtime-loss record | Kept, by level, on the apps disk in the desktop’s own settings folder (NugPrefs), like Nugget’s own games. Not saved when that disk is locked |
 | The 6-7 moment | Kept as a short on-screen message and jingle |
 | Team colors, home and away kits | Changed: one team is drawn solid and the other in outline |
 | Shaded sprites, lit rink, animated crowd, resurfacer | Changed: simple black and white sprites, the same rink markings in plain lines, and a still crowd |
@@ -93,6 +93,8 @@ The game is split the way Bit Rink is: a rules part that knows nothing about the
 
 **How those terms are written (Fable's review, approved by William on 2027-01-01).** The code is GPL version 2 only. The art (players, crests, title) is copyright Shackelford Creative, LLC, on its own terms. The name is a trademark, which is what protects a name. The design of the screens is not reserved, because the code that draws them is GPL. Three build steps follow from this, and the first two come before any release: (1) the pictures move out of the program into data it reads at the start, attached to the end of the game's file (built 2027-01-01; opens from a floppy, a hard disk and the Apps menu); (2) each release carries a source note, and the one-disk version a source archive; (3) every source file starts with its license line. A lawyer should read NAME-AND-LOOK.md before the first release.
 
+**Nugget Hockey, the stand-in (William, 2027-01-01).** Forking has to be easy, and the copyrighted art stays in its own files. So Bit Rink’s name and art are all in `art/`, and without that folder the same game builds as Nugget Hockey, with a name, teams and plain pictures that are all open source. [FORKING.md](FORKING.md) has the steps.
+
 ## Screen, art, controls and sound
 
 The game’s screens follow the current Bit Rink, as William decided on 2027-01-01: the same screens in the same order, and the same upright rink with a net at the top and bottom. Bit Rink’s rink is 84 by 104 units and is drawn today at 168 x 208 pixels. The port draws it at three times the units, 252 x 312, which fits both screens whole, so nothing scrolls. The scoreboard, crests and key hints sit beside the rink, much like the iPad’s sideways layout. The speed tests used a sideways rink with sprites of a similar size, so their results still apply.
@@ -113,7 +115,7 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 
 **Teams, crests and the box score (mockup `design/mockups/teams-crests-box-score.png`, approved by William on 2027-01-01).**
 
-- **Crests.** Each of Bit Rink's fourteen crests keeps its 16 x 16 drawing and its 7 x 7 mark. A color becomes black, white, a half dot pattern or a light dot pattern by how bright it is, and the outline stays black. Three sizes are drawn from it: 32 x 32 on the menu (each art pixel as 2 x 2), 16 x 16 on the scoreboard, and the mark in the box score at 14 x 14. On a black panel a crest sits on a white plate two pixels wider all round. Crests that read poorly after the conversion (Thunder Hawks, Screwdrivers, Rubber Ducks at least) are redrawn by hand in `tools/art/mkart.py`.
+- **Crests.** Each of Bit Rink's fourteen crests keeps its 16 x 16 drawing and its 7 x 7 mark. A color becomes black, white, a half dot pattern or a light dot pattern by how bright it is, and the outline stays black. Three sizes are drawn from it: 32 x 32 on the menu (each art pixel as 2 x 2), 16 x 16 on the scoreboard, and the mark in the box score at 7 x 7. On a black panel a crest sits on a white plate two pixels wider all round. Crests that read poorly after the conversion (Thunder Hawks, Screwdrivers, Rubber Ducks at least) are redrawn by hand in `art/crests.txt`.
 - **Menu.** Two rows above the game and level rows: YOU and CPU, each with the crest, the team's name and arrows. Up and down move between the four rows, left and right change the row, Space plays. The two rows never show the same team: changing one past the other skips it. The choices are remembered while the game runs, and saved with the record.
 - **Scoreboard.** The words YOU and CPU become each team's three letters (CAR, WLV), with its 16 x 16 crest to the left of the score.
 - **Players.** Unchanged: your team is drawn dark and the other team white.

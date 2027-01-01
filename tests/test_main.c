@@ -34,36 +34,100 @@ static void begin(void)
 	each_frame = play_script;
 }
 
+/* press and let go, one after the other; then Space, or Q */
+static int press(const unsigned *k, int n, unsigned last)
+{
+	int i;
+
+	begin();
+	for (i = 0; i < n; i++)
+		hold(2 + 4 * i, k[i]), hold(4 + 4 * i, 0);
+	hold(2 + 4 * n, last);
+	return menu();
+}
+
+#define PRESS(...)	press((const unsigned[]){ __VA_ARGS__ }, sizeof (const unsigned[]){ __VA_ARGS__ } / sizeof(unsigned), K_SHOOT)
+
 static void the_menu(void)
 {
-	int level, side = 2;
+	int i;
 
 	group = "menu";
+	pick.row = ROW_LEVEL, pick.level = ROOKIE;
+	CHECK(PRESS(K_RIGHT, K_RIGHT, K_RIGHT) == 1 && pick.level == LEGEND, "three to the right is Legend, and no farther: %d", pick.level);
 	begin();
-	level = ROOKIE;
-	hold(2, K_RIGHT), hold(20, 0), hold(22, K_RIGHT), hold(24, 0), hold(26, K_RIGHT), hold(28, 0), hold(30, K_SHOOT);
-	CHECK(menu(&side, &level) == 1 && level == LEGEND, "three to the right is Legend, and no farther: %d", level);
-	begin();
-	hold(2, K_LEFT), hold(4, 0), hold(6, K_OK);
-	CHECK(menu(&side, &level) == 1 && level == PRO, "a key held is one step: %d", level);
-	begin();
-	hold(2, K_UP), hold(4, 0), hold(6, K_OK);
-	CHECK(menu(&side, &level) == 1 && side == 1 && level == PRO, "up is 1 on 1: %d", side);
-	begin();
-	hold(2, K_DOWN), hold(4, 0), hold(6, K_OK);
-	CHECK(menu(&side, &level) == 1 && side == 2 && level == PRO, "down is 2 on 2 again: %d", side);
-	begin();
-	hold(2, K_DOWN), hold(4, 0), hold(6, K_OK);
-	CHECK(menu(&side, &level) == 1 && side == 0, "and once more, the shootout: %d", side);
-	begin();
-	hold(2, K_UP), hold(4, 0), hold(6, K_OK);
-	CHECK(menu(&side, &level) == 1 && side == 2, "up from there is 2 on 2: %d", side);
+	hold(2, K_LEFT), hold(14, 0), hold(16, K_OK);
+	CHECK(menu() == 1 && pick.level == PRO, "a key held is one step: %d", pick.level);
+	pick.row = ROW_GAME, pick.side = 2;
+	CHECK(PRESS(K_LEFT) == 1 && pick.side == 1 && pick.level == PRO, "left is 1 on 1: %d", pick.side);
+	CHECK(PRESS(K_LEFT) == 1 && pick.side == 1, "and no farther: %d", pick.side);
+	CHECK(PRESS(K_RIGHT, K_RIGHT) == 1 && pick.side == 0, "the other end's the shootout: %d", pick.side);
+	pick.row = ROW_YOU;
+	CHECK(PRESS(K_UP) == 1 && pick.row == ROW_YOU, "the top row");
+	CHECK(PRESS(K_DOWN, K_DOWN, K_DOWN, K_DOWN) == 1 && pick.row == ROW_LEVEL, "the bottom one: %d", pick.row);
+	pick.row = ROW_YOU, pick.team[0] = 1, pick.team[1] = 2;
+	CHECK(PRESS(K_RIGHT) == 1 && pick.team[0] == 3, "past the CPU's team: %d", pick.team[0]);
+	CHECK(PRESS(K_LEFT) == 1 && pick.team[0] == 1, "and back: %d", pick.team[0]);
+	CHECK(PRESS(K_LEFT, K_LEFT) == 1 && pick.team[0] == 13, "round from the first to the last: %d", pick.team[0]);
+	CHECK(PRESS(K_DOWN, K_RIGHT) == 1 && pick.team[1] == 3, "the CPU's: %d", pick.team[1]);
+	for (i = 0; i < 40; i++) {
+		pick.row = i & 1;
+		change(i % 3 ? 1 : -1);
+		CHECK(pick.team[0] != pick.team[1] && pick.team[0] < TEAMS && pick.team[1] < TEAMS, "never the same team");
+	}
 	begin();
 	hold(0, K_SHOOT), hold(10, 0), hold(12, K_QUIT);
-	CHECK(menu(&side, &level) == 0 && looks > 10, "a key held since before doesn't count");
+	CHECK(menu() == 0 && looks > 10, "a key held since before doesn't count");
+	have_box = 0;
+	CHECK(PRESS(K_BOX) == 1, "B does nothing without a game");
+	have_box = 1;
+	CHECK(press(0, 0, K_BOX) == 3, "and shows the last one's box score");
+	have_box = 0;
 	begin();
 	closed = 1;
-	CHECK(menu(&side, &level) == 0, "closed from the desktop");
+	CHECK(menu() == 0, "closed from the desktop");
+	pick.row = ROW_YOU, pick.side = 2, pick.level = ROOKIE, pick.team[0] = 1, pick.team[1] = 2;
+}
+
+/* the record, and what was picked, from one time to the next */
+static void kept(void)
+{
+	static const struct picks start = { ROW_YOU, 2, ROOKIE, { 1, 2 } };
+	static const struct { int so, period, winner, row, col; } how[] = {
+		{ 0, 3, YOU, LEGEND, 0 }, { 0, 3, CPU, LEGEND, 1 }, { 0, OVERTIME, YOU, LEGEND, 0 }, { 0, OVERTIME, CPU, LEGEND, 2 },
+		{ 2, SHOOTOUT, CPU, LEGEND, 2 }, { 1, SHOOTOUT, YOU, 3, 0 }, { 1, SHOOTOUT, CPU, 3, 1 },
+	};
+	static unsigned short was[4][3];
+	int i;
+
+	group = "record";
+	engine_start(LEGEND, 1, 1);
+	for (i = 0; i < 7; i++) {
+		memcpy(was, record, sizeof was);
+		G.so = how[i].so, G.period = how[i].period, G.winner = how[i].winner;
+		count_game();
+		was[how[i].row][how[i].col]++;
+		CHECK(!memcmp(was, record, sizeof was), "game %d is counted in its place", i);
+	}
+	record[1][1] = 300;
+	memcpy(was, record, sizeof was);
+	pick = (struct picks){ ROW_YOU, 0, LEGEND, { 13, 4 } };
+	keep();
+	memset(record, 0, sizeof record), pick = start;
+	recall();
+	CHECK(!memcmp(was, record, sizeof was), "the record comes back");
+	CHECK(pick.side == 0 && pick.level == LEGEND && pick.team[0] == 13 && pick.team[1] == 4, "and what was picked");
+	for (i = 0; i < nsaved; i++) {
+		memset(record, 0, sizeof record), pick = start;
+		saved[i] ^= 0x40;
+		recall();
+		saved[i] ^= 0x40;
+		CHECK(!memcmp(&pick, &start, sizeof pick) && !record[1][1], "byte %d spoiled: none of it's used", i);
+	}
+	nsaved = 5;
+	recall();
+	CHECK(!memcmp(&pick, &start, sizeof pick), "nor half of it");
+	nsaved = 0, memset(record, 0, sizeof record);
 }
 
 static void whole(void)
@@ -233,6 +297,22 @@ static void passing(void)
 }
 
 /* nobody at the keys: it must still get to the end, and wait there */
+static unsigned at_end;
+static void tap_at_end(void)
+{
+	static int since;
+
+	keys = 0;
+	if (G.phase != PH_OVER)
+		since = 0;
+	else if (++since < 20)
+		keys = since & 2 ? K_SHOOT : 0;		/* (still tapping away) */
+	else if (since == 60)
+		keys = at_end;
+	if (++looks > 200000)
+		closed = 1;
+}
+
 static void a_game(void)
 {
 	int side;
@@ -240,11 +320,22 @@ static void a_game(void)
 	group = "a whole game";
 	for (side = 0; side <= 2; side++) {
 		begin();
+		saves = 0;
 		CHECK(play(side, LEGEND) == 0 && closed, "waits at the end till it's closed");
 		CHECK(G.phase == PH_OVER && G.winner >= 0 && G.n == (G.so ? 1 : 2 * side), "the game is over: phase %d", G.phase);
+		CHECK(saves == 1 && have_box, "it's on the record, once: %d", saves);
 		CHECK(beeps > 5, "%d sounds", beeps);
 		CHECK(inside(), "drew off the page");
 	}
+	for (side = 0; side < 3; side++) {
+		begin();
+		each_frame = tap_at_end;
+		at_end = side == 0 ? K_SHOOT : side == 1 ? K_MENU : K_QUIT;
+		CHECK(play(0, ROOKIE) == (side == 0) && !closed, "Space plays again, M and Q go to the menu: %d", side);
+	}
+	begin();
+	hold(300, K_QUIT);
+	CHECK(play(1, PRO) == 0 && !have_box, "no box score for a game that's left");
 }
 
 int main(void)
@@ -252,6 +343,7 @@ int main(void)
 	guard_pages();
 	draw_open();
 	the_menu();
+	kept();
 	whole();
 	pausing();
 	speed();

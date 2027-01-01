@@ -60,33 +60,130 @@ static unsigned test_keys(void)
 	return G.phase == PH_DRAW ? G.now & 8 ? K_SHOOT : 0 : k;
 }
 
-/* the menu: 0 to quit, 2 for the speed test */
-static int menu(int *side, int *level)
-{
-	unsigned was = ~0u, k;
+/* ---- what's kept: the record, and what was picked last ---- */
 
-	draw_menu(*side, *level);
+#define KEPT	33
+static void keep(void)
+{
+	unsigned char b[KEPT] = { 'B', 'R', 'K', '1', pick.side, pick.level, pick.team[0], pick.team[1] };
+	int i;
+
+	for (i = 0; i < 12; i++)
+		b[8 + 2 * i] = record[i / 3][i % 3] >> 8, b[9 + 2 * i] = record[i / 3][i % 3];
+	for (i = 0; i < KEPT - 1; i++)
+		b[KEPT - 1] += b[i];
+	plat_save(b, KEPT);
+}
+
+/* (anything that isn't right leaves it all as it starts) */
+static void recall(void)
+{
+	unsigned char b[KEPT], sum = 0;
+	int i;
+
+	if (plat_load(b, KEPT) != KEPT)
+		return;
+	for (i = 0; i < KEPT - 1; i++)
+		sum += b[i];
+	if (sum != b[KEPT - 1] || b[0] != 'B' || b[1] != 'R' || b[2] != 'K' || b[3] != '1' ||
+	    b[4] > 2 || b[5] > LEGEND || b[6] >= TEAMS || b[7] >= TEAMS || b[6] == b[7])
+		return;
+	pick.side = b[4], pick.level = b[5], pick.team[0] = b[6], pick.team[1] = b[7];
+	for (i = 0; i < 12; i++)
+		record[i / 3][i % 3] = b[8 + 2 * i] << 8 | b[9 + 2 * i];
+}
+
+/* the game that's just over, on the record (a shootout after a tie is an
+ * overtime loss, as Bit Rink has it) */
+static void count_game(void)
+{
+	unsigned short *r = &record[G.so == 1 ? 3 : G.level][G.winner == YOU ? 0 : G.so != 1 && G.period >= OVERTIME ? 2 : 1];
+
+	if (*r < 9999)
+		++*r;
+}
+
+/* ---- the menu ---- */
+
+/* the arrows, left or right: the row's next choice */
+static void change(int by)
+{
+	static const u8 order[3] = { 2, 0, 1 };		/* (1 on 1, 2 on 2, shootout) */
+	static const u8 at[3] = { 1, 2, 0 };
+	int n;
+
+	switch (pick.row) {
+	case ROW_YOU:
+	case ROW_CPU:
+		n = pick.team[pick.row];
+		do
+			n = n + by < 0 ? TEAMS - 1 : n + by == TEAMS ? 0 : n + by;
+		while (n == pick.team[!pick.row]);
+		pick.team[pick.row] = n;
+		break;
+	case ROW_GAME:
+		n = order[pick.side] + by;
+		pick.side = at[CLAMP(n, 0, 2)];
+		break;
+	case ROW_LEVEL:
+		n = pick.level + by;
+		pick.level = CLAMP(n, ROOKIE, LEGEND);
+	}
+	draw_choices(pick.row);
+}
+
+static int have_box;		/* G is a game that got to its end */
+
+/* 0 to quit, 1 to play, 2 for the speed test, 3 for the box score */
+static int menu(void)
+{
+	unsigned was = ~0u, k, go;
+
+	draw_menu(have_box);
 	for (;;) {
 		k = plat_keys();
-		if ((k & ~was & K_QUIT) || plat_closed())
+		go = k & ~was;
+		if ((go & K_QUIT) || plat_closed())
 			return 0;
-		if (k & ~was & (K_SHOOT | K_OK))
+		if (go & (K_SHOOT | K_OK))
 			return 1;
-		if (k & ~was & K_TEST)
+		if (go & K_TEST)
 			return 2;
-		if (k & ~was & (K_LEFT | K_RIGHT)) {
-			*level += k & K_LEFT ? -1 : 1;
-			*level = CLAMP(*level, ROOKIE, LEGEND);
-			draw_choices(*side, *level);
-		}
-		if (k & ~was & (K_UP | K_DOWN)) {
-			/* (down goes 1 on 1, 2 on 2, shootout) */
-			*side = (*side + (k & K_UP ? 2 : 1)) % 3;
-			draw_choices(*side, *level);
+		if (go & K_BOX && have_box)
+			return 3;
+		if (go & (K_LEFT | K_RIGHT))
+			change(go & K_LEFT ? -1 : 1);
+		if (go & (K_UP | K_DOWN)) {
+			const int from = pick.row, to = from + (go & K_UP ? -1 : 1);
+
+			if (to >= 0 && to < ROWS_N) {
+				pick.row = to;
+				draw_choices(from);
+				draw_choices(to);
+			}
 		}
 		was = k;
 		plat_wait();
 		plat_flip();
+	}
+}
+
+/* waits for one of these keys, pressed from now on (not by someone still
+ * tapping away at the game): which, or 0 if the desktop wants us gone */
+static unsigned wait_key(unsigned want, unsigned long ignore)
+{
+	unsigned long start = plat_ticks();
+	unsigned was = ~0u, k;
+
+	for (;;) {
+		plat_wait();
+		plat_flip();
+		if (plat_closed())
+			return 0;
+		k = plat_keys();
+		if (k & ~was & want && plat_ticks() - start >= ignore)
+			return k & ~was & want;
+		was = k;
 	}
 }
 
@@ -114,13 +211,14 @@ static void to_input(unsigned k, struct input *in)
 		in->dx = -in->dx, in->dy = -in->dy;
 }
 
-/* a game: 0 to leave it. 2: the speed test's over */
+/* a game: 0 to leave it, 1 for another. 2: the speed test's over */
 static int play(int side, int level)
 {
 	unsigned k = 0, was = ~0u;
 	unsigned long last;
 	int period, pane = 0, paused = 0;
 
+	have_box = 0;
 	engine_start(level, side, test_end ? 1 : plat_ticks() * 2654435761u + 1);
 	draw_rink();
 	new_ends();
@@ -147,8 +245,6 @@ static int play(int side, int level)
 		}
 		if (k & ~was & K_PAUSE)
 			paused = !paused;
-		if (G.phase == PH_OVER && k & ~was & (K_SHOOT | K_OK))
-			return 1;
 		if (G.phase == PH_BREAK && G.period < 3 && k & ~was & (K_SHOOT | K_OK))
 			G.left = 1;
 		was = k;
@@ -163,6 +259,17 @@ static int play(int side, int level)
 				to_input(test_keys(), &in);
 			engine_step(&in);
 			sounds();
+		}
+		if (G.phase == PH_OVER) {
+			/* (the last of it on the page that shows, for behind the box score) */
+			plat_wait();
+			draw_game(plat_back());
+			plat_flip();
+			have_box = 1;
+			count_game();
+			draw_box(1);
+			keep();
+			return !!(wait_key(K_SHOOT | K_OK | K_MENU | K_QUIT, 45) & (K_SHOOT | K_OK));
 		}
 		if (G.period != period || G.pane != pane) {
 			period = G.period, pane = G.pane;
@@ -188,35 +295,33 @@ static int speed_of(int side)
 
 static void speed_test(void)
 {
-	unsigned k, go, was = ~0u;
 	int two = speed_of(2), one = two < 0 ? -1 : speed_of(1);
 
 	if (one < 0)
 		return;
 	draw_speed(two, one);
-	do {
-		plat_wait();
-		plat_flip();
-		k = plat_keys();
-		go = k & ~was;
-		was = k;
-	} while (!(go & (K_SHOOT | K_OK | K_QUIT)) && !plat_closed());
+	wait_key(K_SHOOT | K_OK | K_QUIT, 0);
 }
 
 int main(int argc, char **argv)
 {
-	int go, side = 2, level = ROOKIE;	/* (Bit Rink starts on 2 on 2 as well) */
+	int go;
 
 	if (!plat_open(argc > 0 ? argv[0] : 0))
 		return 1;
-	if (draw_open())
-		while ((go = menu(&side, &level))) {
+	if (draw_open()) {
+		recall();
+		while ((go = menu())) {
 			if (go == 2)
 				speed_test();
-			else
-				while (play(side, level))
+			else if (go == 3) {
+				draw_box(0);
+				wait_key(K_SHOOT | K_OK | K_MENU | K_QUIT | K_BOX, 0);
+			} else
+				while (play(pick.side, pick.level))
 					;
 		}
+	}
 	plat_close();
 	return 0;
 }

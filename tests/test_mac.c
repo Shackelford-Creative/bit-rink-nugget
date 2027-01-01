@@ -6,7 +6,9 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 
-static int fake_open(const char *name, int flags);
+static int fake_open(const char *name, int flags, ...);
+static long fake_write(int fd, const void *from, unsigned long n);
+static int fake_unlink(const char *name);
 static long fake_read(int fd, void *to, unsigned long n);
 static int fake_ioctl(int fd, unsigned long what, ...);
 static long fake_lseek(int fd, long to, int how);
@@ -16,12 +18,16 @@ static int fake_close(int fd);
 #define ioctl	fake_ioctl
 #define lseek	fake_lseek
 #define close	fake_close
+#define write	fake_write
+#define unlink	fake_unlink
 #include "../src/plat_mac.c"
 #undef open
 #undef read
 #undef ioctl
 #undef lseek
 #undef close
+#undef write
+#undef unlink
 #include <stdarg.h>
 
 static unsigned char screens[2][STRIDE * SH];
@@ -50,9 +56,51 @@ static long fake_lseek(int fd, long to, int how)
 	return fd == 12 ? file_at = how == SEEK_END ? file_n + to : to : -1;
 }
 
-static int fake_open(const char *name, int flags)
+/* the apps disk's one file, and the file in memory it goes by */
+static unsigned char on_disk[64], in_memory[64];
+static int disk_n = -1, memory_n = -1, folder, locked, asked, flushed;
+
+static int fake_unlink(const char *name) { (void)name; memory_n = -1; return 0; }
+static long fake_write(int fd, const void *from, unsigned long n)
 {
-	(void)flags;
+	if (fd != 13)
+		return -1;
+	memcpy(in_memory, from, memory_n = n);
+	return n;
+}
+
+int nug_disk(const char *req, void (*k)(const char *, void *), void *ctx)
+{
+	(void)k, (void)ctx;
+	asked++;
+	if (!strcmp(req, "c\t@0:NugPrefs:" GAME "\t/tmp/.bitrink")) {
+		if (disk_n < 0)
+			return -1;
+		memcpy(in_memory, on_disk, memory_n = disk_n);
+	} else if (locked)
+		return -1;
+	else if (!strcmp(req, "k\t@0:NugPrefs"))
+		folder = 1;
+	else if (!strcmp(req, "x\t@0:NugPrefs:" GAME))
+		disk_n = -1;
+	else if (!strcmp(req, "c\t/tmp/.bitrink\t@0:NugPrefs:" GAME)) {
+		if (!folder || disk_n >= 0 || memory_n < 0)
+			return -1;
+		memcpy(on_disk, in_memory, disk_n = memory_n);
+	} else if (!strcmp(req, "f\t@0"))
+		flushed++;
+	else
+		CHECK(0, "asked the desktop for %s", req);
+	return 0;
+}
+
+static int fake_open(const char *name, int flags, ...)
+{
+	if (!strcmp(name, "/tmp/.bitrink")) {
+		if (flags & O_CREAT)
+			memory_n = 0;
+		return memory_n < 0 ? -1 : 13;
+	}
 	if (!strcmp(name, "game")) {
 		files_open++;
 		return 12;
@@ -66,6 +114,11 @@ static long fake_read(int fd, void *to, unsigned long n)
 {
 	int k = n / sizeof queue[0];
 
+	if (fd == 13) {
+		n = (long)n < memory_n ? n : (unsigned long)memory_n;
+		memcpy(to, in_memory, n);
+		return n;
+	}
 	if (fd == 12) {
 		if ((long)n > file_n - file_at)
 			n = file_n - file_at;
@@ -174,6 +227,30 @@ static void pictures(void)
 	CHECK(!plat_open(0) && !plat_open("nothing"), "no file");
 }
 
+static void keeping(void)
+{
+	unsigned char b[33], got[33];
+	int i;
+
+	group = "what's kept";
+	again();
+	plat_open("game");
+	for (i = 0; i < 33; i++)
+		b[i] = i * 7;
+	CHECK(!plat_load(got, 33), "nothing at first");
+	plat_save(b, 33);
+	CHECK(flushed == 1 && disk_n == 33 && memory_n < 0, "on the disk, and the file in memory gone");
+	CHECK(plat_load(got, 33) == 33 && !memcmp(b, got, 33) && memory_n < 0, "and back");
+	b[3]++;
+	plat_save(b, 33);
+	CHECK(plat_load(got, 33) == 33 && !memcmp(b, got, 33), "over the one before");
+	locked = 1, b[3]++;
+	plat_save(b, 33);
+	CHECK(plat_load(got, 33) == 33 && got[3] == b[3] - 1, "a locked disk keeps what it had");
+	locked = 0;
+	plat_close();
+}
+
 static void wraps(void)
 {
 	group = "the count of blanks";
@@ -211,7 +288,7 @@ static void the_keys(void)
 	static const struct { int code; unsigned k; } all[] = {
 		{ KEY_UP, K_UP }, { KEY_W, K_UP }, { KEY_DOWN, K_DOWN }, { KEY_S, K_DOWN }, { KEY_LEFT, K_LEFT },
 		{ KEY_A, K_LEFT }, { KEY_RIGHT, K_RIGHT }, { KEY_D, K_RIGHT }, { KEY_SPACE, K_SHOOT },
-		{ KEY_G, K_PULL }, { KEY_T, K_TEST }, { KEY_X, K_PASS }, { KEY_TAB, K_PASS }, { KEY_C, K_CALL },
+		{ KEY_G, K_PULL }, { KEY_T, K_TEST }, { KEY_B, K_BOX }, { KEY_M, K_MENU }, { KEY_X, K_PASS }, { KEY_TAB, K_PASS }, { KEY_C, K_CALL },
 		{ KEY_P, K_PAUSE }, { KEY_Q, K_QUIT }, { KEY_ESC, K_QUIT }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
 	};
 	unsigned i;
@@ -262,6 +339,7 @@ int main(void)
 {
 	screen();
 	pictures();
+	keeping();
 	wraps();
 	refusals();
 	the_keys();

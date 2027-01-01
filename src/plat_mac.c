@@ -14,6 +14,7 @@
 #include <linux/input.h>
 #include "nugapp.h"
 #include "plat.h"
+#include "game.h"
 #include "version.h"
 
 #define MACPLUSFB_PAGE		_IOW('F', 0x90, int)		/* show page 0 or 1 */
@@ -39,7 +40,7 @@ unsigned long plat_ticks(void)
 	return v & 0x7fffffff;
 }
 
-/* The pictures (art/bit-rink.art) are at the end of the program's own file, as
+/* The pictures (ART_FILE, in game.h) are at the end of the program's own file, as
  * they have terms of their own: NAME-AND-LOOK.md. Last come its length, "BRA1"
  * and the 8 bytes that tell the desktop it's an app. */
 #define ART_MOST	32768
@@ -78,9 +79,9 @@ int plat_open(const char *self)
 
 	if (nug_init() < 0)
 		return 0;
-	nug_about("Bit Rink " VERSION "\nA retro hockey game. Arrows skate, Space shoots, X passes, G pulls the goalie, P pauses, Q quits.");
+	nug_about(GAME " " VERSION "\nA retro hockey game. Arrows skate, Space shoots, X passes, G pulls the goalie, P pauses, Q quits.");
 	/* (a window first: the desktop's "Opening..." box goes then) */
-	if (nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, "Bit Rink") < 0)
+	if (nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, GAME) < 0)
 		return 0;
 	read_art(self);
 	if (!art)
@@ -142,7 +143,7 @@ static const struct { unsigned short code, k; } does[] = {
 	{ KEY_LEFT, K_LEFT }, { KEY_A, K_LEFT }, { KEY_RIGHT, K_RIGHT }, { KEY_D, K_RIGHT },
 	{ KEY_SPACE, K_SHOOT }, { KEY_X, K_PASS }, { KEY_TAB, K_PASS }, { KEY_C, K_CALL },
 	{ KEY_P, K_PAUSE }, { KEY_Q, K_QUIT }, { KEY_ESC, K_QUIT },
-	{ KEY_G, K_PULL }, { KEY_T, K_TEST }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
+	{ KEY_G, K_PULL }, { KEY_T, K_TEST }, { KEY_B, K_BOX }, { KEY_M, K_MENU }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
 };
 static unsigned held;
 
@@ -187,6 +188,45 @@ int plat_closed(void)
 			if (e.type == NUG_CLOSED)
 				closed = 1;
 	return closed;
+}
+
+/* On the apps disk, in the folder where the desktop and its apps keep theirs:
+ * the desktop's disk helper does it, by way of a file in memory */
+#define KEEP_TMP	"/tmp/.bitrink"
+#define KEEP_AT		"@0:NugPrefs:" GAME
+
+int plat_load(void *to, int n)
+{
+	int fd, got = 0;
+
+	unlink(KEEP_TMP);
+	if (nug_disk("c\t" KEEP_AT "\t" KEEP_TMP, 0, 0) < 0)
+		return 0;
+	fd = open(KEEP_TMP, O_RDONLY);
+	if (fd >= 0) {
+		got = read(fd, to, n);
+		close(fd);
+	}
+	unlink(KEEP_TMP);
+	return got > 0 ? got : 0;
+}
+
+void plat_save(const void *from, int n)
+{
+	int fd = open(KEEP_TMP, O_WRONLY | O_CREAT | O_TRUNC, 0600), ok;
+
+	if (fd < 0)
+		return;
+	ok = write(fd, from, n) == n;
+	close(fd);
+	if (ok) {
+		/* (the folder, if it isn't there; the old one out, the new one in) */
+		nug_disk("k\t@0:NugPrefs", 0, 0);
+		nug_disk("x\t" KEEP_AT, 0, 0);
+		nug_disk("c\t" KEEP_TMP "\t" KEEP_AT, 0, 0);
+		nug_disk("f\t@0", 0, 0);		/* (written out) */
+	}
+	unlink(KEEP_TMP);
 }
 
 void plat_beep(int hz, int ms) { nug_tone(hz, ms); }

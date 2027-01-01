@@ -8,7 +8,8 @@ this page says how the code does it today.
     main.c       the menu and the game loop
       |-- engine.c   the rules           (whole-number maths in fixed.c)
       |     `-- shootout.c   the shootout's
-      |-- draw.c     the screens         (players' pictures in art/bit-rink.art)
+      |-- draw.c     the rink and play   (pictures in art/bit-rink.art)
+      |-- screens.c  the menu, the box score, the speed test's results
       `-- plat.h     what a machine does for the game
             `-- plat_mac.c   Mac Plus, SE and Classic, through Nugget Linux
 
@@ -18,10 +19,12 @@ this page says how the code does it today.
 | `src/shootout.c`, `rules.h` | The shootout: whose try it is, the shooter, the goalie, the count. It uses `G`'s own skater, goalies and puck, so the drawing needs little that's new. `rules.h` is what it shares with `engine.c` | `engine.h` |
 | `src/fixed.c`, `fixed.h` | Distances, speeds, directions, square roots and random numbers, in whole numbers | Nothing |
 | `src/draw.c`, `draw.h` | Draws `G` in black and white on a page of memory. It never changes `G` | `engine.h`, `plat.h` for memory and sizes |
-| `src/main.c` | Reads keys, runs the rules, asks for the drawing, and turns events into beeps | All of them |
+| `src/screens.c`, `paint.h` | The screens where nothing moves, the teams, and what is picked. `paint.h` is the plain drawing it shares with `draw.c`. Kept apart because `draw.c` is compiled for speed, which makes it bigger | `engine.h`, `draw.h` |
+| `src/main.c` | Keeps the record. Reads keys, runs the rules, asks for the drawing, and turns events into beeps | All of them |
 | `src/plat_mac.c` | The screen's two pages, the keys, the clock and beeps | Nugget Linux's library |
-| `art/bit-rink.art` | The pictures of the players and crests. Not part of the program: the build puts them at the end of its file (`tools/nugget/add-art.py`) and the game reads them at the start. **Made by** `tools/art/mkart.py` and `art/crests.txt` | |
-| `src/font.h` | The 5 x 7 letters. **Made by** `tools/art/mkart.py` from `font.txt` | |
+| `art/bit-rink.art` | The pictures of the players and crests. Not part of the program: the build puts them at the end of its file (`tools/nugget/add-art.py`) and the game reads them at the start. **Made by** `art/mkart.py` and `art/crests.txt` | |
+| `src/font.h` | The 5 x 7 letters. **Made by** `tools/art/mkfont.py` from `font.txt` | |
+| `src/game.h` | The name, the teams' names, and which pictures. From `art/game.h` when that is there (Bit Rink), and otherwise its own (Nugget Hockey, all open source: [FORKING.md](../FORKING.md)). `tools/game.sh` reads the same for scripts | |
 | `src/tables.h`, `tables_draw.h` | Lookup tables. `tables.h` is **made by** `src/mktables.py` | |
 
 To bring the game to another machine, write another `plat_*.c`. Nothing else should need to know.

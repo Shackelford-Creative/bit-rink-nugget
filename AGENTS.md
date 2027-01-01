@@ -23,8 +23,8 @@ Those links may not open for outside contributors. [CONTRIBUTING.md](CONTRIBUTIN
 | Build Nugget Linux, then the floppy (Docker) | `tools/nugget/build.sh DIR`, then `tools/nugget/app.sh DIR` |
 | Play it on Nugget Linux | `tests/nugget.py IMAGE.bin build/bit-rink.dsk SCREENS` |
 
-- `art/bit-rink.art`, `src/font.h` and `src/tables.h` are made by scripts (`tools/art/mkart.py`, `src/mktables.py`).
-  Change those, or `art/crests.txt` for a crest.
+- `art/bit-rink.art`, `tools/art/plain.art`, `src/font.h` and `src/tables.h` are made by scripts (`art/mkart.py`,
+  `tools/art/plain.py`, `tools/art/mkfont.py`, `src/mktables.py`). Change those, or `art/crests.txt` for a crest.
 - A change to what is documented changes the document in the same commit: README.md for players,
   CONTRIBUTING.md for how to build, docs/ARCHITECTURE.md for how it works, PLAN.md for what is planned.
 - Versions follow SemVer. A change players would notice adds a line to CHANGELOG.md, and may raise the version in
@@ -52,8 +52,12 @@ Those links may not open for outside contributors. [CONTRIBUTING.md](CONTRIBUTIN
   their own ROMs. `.gitignore` lists the usual names.
 - **The name and the art stay Shackelford Creative's** ([NAME-AND-LOOK.md](NAME-AND-LOOK.md)); the code is GPL
   version 2 only, with `SPDX-License-Identifier: GPL-2.0-only` at the top of each file. Don't add art from anywhere
-  else, and keep the two apart: pictures in `art/` and `tools/art/mkart.py`, code elsewhere. Never
-  compile a picture into the program: it reads `art/bit-rink.art`, which the build puts at the end of its file.
+  else, and keep the two apart: copyrighted pictures, the name and the teams only in `art/` (and pictures of
+  them in `design/`), code elsewhere, which uses `GAME` and `tools/game.sh` for the name. Never compile a picture into the program:
+  it reads `art/bit-rink.art`, which the build puts at the end of its file.
+- **Forks are welcome and stay easy** ([FORKING.md](FORKING.md), for people and agents). Without `art/` and `design/`
+  the same game builds as Nugget Hockey, whose name, teams and pictures are all open source and made from nothing of
+  Bit Rink's. Keep both building and passing. Asked to release a changed version, follow FORKING.md.
 - **Player-facing words** call Bit Rink a retro hockey game.
 
 ## Who does what

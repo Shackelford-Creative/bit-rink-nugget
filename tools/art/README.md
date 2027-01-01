@@ -1,16 +1,12 @@
-# The pictures
+# Free pictures and letters
 
-    python3 tools/art/mkart.py [--preview FILE.pgm]
+All of this is under the GPL, like the code. Bit Rink's own art is not: it's in [art/](../../art/README.md).
 
-writes two files:
+| File | What it is |
+| --- | --- |
+| `plain.py` | Writes `plain.art`: the plain players and crests of Nugget Hockey, the game without `art` ([FORKING.md](../../FORKING.md)) |
+| `pack.py` | The layout of a file of pictures, for `plain.py` and `art/mkart.py` |
+| `font.txt` | The 5 x 7 letters |
+| `mkfont.py` | Writes `src/font.h` from them |
 
-- `art/bit-rink.art`: each pose of the skaters and goalies, in the solid and the outlined kit, and the fourteen
-  teams' crests. It isn't part of the program: the build puts it at the end of the game's file
-  (`tools/nugget/add-art.py`), and the game reads it at the start. `main()` in the script has its layout.
-- `src/font.h`: the letters, from `font.txt`.
-
-The players are Bit Rink's, drawn again by the script for a screen of black and white pixels: to change one, change
-the script. The crests are in `art/crests.txt`, a character a pixel: change them there. `--preview` also makes a
-picture of the players.
-
-The pictures have terms of their own: [NAME-AND-LOOK.md](../../NAME-AND-LOOK.md).
+To see the game with them, build a copy of the repository without the `art` folder.

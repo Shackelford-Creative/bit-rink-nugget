@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
+#include "../../src/game.h"
 | (this section goes first in the program, where the simulator starts)
 	.section .text.unlikely,"ax"
 	.globl _start
@@ -86,6 +87,6 @@ __modsi3:
 	.section .rodata
 	.globl art_start, art_end
 art_start:
-	.incbin "art/bit-rink.art"
+	.incbin ART_FILE
 art_end:
 	.section .note.GNU-stack,"",@progbits

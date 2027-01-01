@@ -22,13 +22,21 @@ jobs:
           persist-credentials: false
       - name: The made files match what makes them
         run: |
-          python3 tools/art/mkart.py
+          python3 tools/art/mkfont.py
+          python3 tools/art/plain.py
+          [ ! -d art ] || python3 art/mkart.py
           python3 src/mktables.py
           git diff --exit-code
       - name: Rules, drawing, menu and Macintosh part
         run: tests/run.sh
       - name: The same, watching for memory mistakes
         run: SANITIZE="-fsanitize=address,undefined -fno-sanitize=shift,alignment -fno-sanitize-recover=all" tests/run.sh
+      - name: Without Bit Rink's art and name, as a fork has it
+        run: |
+          rm -rf art design
+          tests/run.sh
+          [ "$(tools/game.sh GAME)" != "Bit Rink" ]
+          ! grep -rn '"Bit Rink' src tools
 
   simulated-68000:
     name: Whole games on a simulated 68000

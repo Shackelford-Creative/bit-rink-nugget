@@ -14,9 +14,10 @@ t() {	# name, sources and options
   $CC -o "build/$n" "tests/$n.c" "$@" -lm && "build/$n" || bad=1
 }
 t test $RULES
-t test_draw $RULES src/draw.c
-t test_draw -DSMALL $RULES src/draw.c	# (the Lisa's)
-t test_main $RULES src/draw.c
+t test_draw $RULES src/draw.c src/screens.c
+t test_draw -DSMALL $RULES src/draw.c src/screens.c	# (the Lisa's)
+t test_draw -DSTAND_IN $RULES src/draw.c src/screens.c	# (Nugget Hockey's: src/game.h)
+t test_main $RULES src/draw.c src/screens.c
 t test_mac -Itests/fake -Isrc
 if [ "$1" = balance ]; then
   t balance $RULES >/dev/null 2>&1; build/balance "${2:-1500}"

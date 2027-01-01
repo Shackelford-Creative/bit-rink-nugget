@@ -211,7 +211,7 @@ static void saves(void)
 
 static void whole_games(void)
 {
-	int level, n;
+	int level, n, assists = 0;
 
 	group = side == 1 ? "whole games" : "whole games, 2 on 2";
 	for (level = 0; level < 3; level++)
@@ -250,11 +250,23 @@ out:
 			CHECK(periods == 3 || periods == 4, "%d periods", periods);
 			CHECK(G.shots[YOU] == G.goals[YOU] + G.saves[CPU] && G.shots[CPU] == G.goals[CPU] + G.saves[YOU],
 			      "shots are goals and saves");
+			{
+				int i, yours = G.by[NSKATERS - 1], theirs = G.by[NSKATERS], helped = 0;
+
+				for (i = 0; i < 2 * side; i++)
+					*(i < side ? &yours : &theirs) += G.by[i];
+				for (i = 0; i <= NSKATERS; i++)
+					helped += G.helped[i];
+				CHECK(yours == G.goals[YOU] && theirs == G.goals[CPU], "every goal is someone's");
+				CHECK(helped <= yours + theirs, "and has one assist at most");
+				assists += helped;
+			}
 			CHECK(G.winner >= 0 && !!G.so == (G.goals[0] == G.goals[1]), "there's always a winner, by a shootout if it's tied");
 			CHECK(G.so ? G.so_goals[G.winner] > G.so_goals[!G.winner] : G.goals[G.winner] > G.goals[!G.winner], "who has more");
 			CHECK(!G.so || (periods == 4 && G.so == 2), "a shootout only after overtime");
 			CHECK(periods == 3 || abs(G.goals[0] - G.goals[1]) <= 1, "overtime is sudden death");
 		}
+	CHECK(side == 1 || assists > 60, "passes lead to goals: %d assists in 180 games", assists);
 }
 
 static void same_again(void)
@@ -293,6 +305,78 @@ static void set(double x0, double y0, double x1, double y1, double x2, double y2
 }
 
 static double apart(int i, int j) { return hypot(UX(G.sk[i].p) - UX(G.sk[j].p), UY(G.sk[i].p) - UY(G.sk[j].p)); }
+
+/* the puck over their line (or yours), last played by skater i of that side */
+static void tap_in(int who, int i, int feeder)
+{
+	const int top = who == YOU;
+
+	G.touch = G.control = who;
+	G.latest[who] = i;
+	G.feed[who] = feeder;
+	G.go[!who].p.x = POS(10);
+	put(&G.pk, 42, top ? 15 : 89);
+	G.pv.x = 0, G.pv.y = top ? -VEL(60) : VEL(60);
+	for (i = 0; i < 20 && G.phase == PH_LIVE; i++)
+		engine_step(&none);
+}
+
+static void box_score(void)
+{
+	int i;
+
+	group = "box score";
+	side = 2;
+	live(PRO);
+	CHECK(G.feed[YOU] == -1 && G.feed[CPU] == -1, "nobody's set anyone up yet");
+	set(20, 60, 64, 60, 10, 50, 74, 50, 0);
+	tap_in(YOU, 1, 0);
+	CHECK(G.goals[YOU] == 1 && G.by[1] == 1 && !G.by[0] && G.helped[0] == 1 && !G.helped[1], "your teammate's, from your pass");
+	live(PRO);
+	set(20, 60, 64, 60, 10, 50, 74, 50, 0);
+	tap_in(YOU, 0, 0);
+	CHECK(G.by[0] == 1 && !G.helped[0], "nobody sets up their own");
+	live(PRO);
+	set(20, 60, 64, 60, 10, 50, 74, 50, 0);
+	G.feed[CPU] = 3;
+	tap_in(CPU, 2, 3);
+	CHECK(G.goals[CPU] == 1 && G.by[2] == 1 && G.helped[3] == 1, "the CPU's wing sets up its center");
+	/* a pass counts till the other side has the puck */
+	live(PRO);
+	set(25, 60, 58, 48, 10, 20, 74, 20, 0);
+	engine_step(&pass);
+	CHECK(G.feed[YOU] == 0 && G.latest[YOU] == 0, "your pass");
+	for (i = 0; i < 60 && G.latest[YOU] != 1; i++)
+		engine_step(&none);
+	CHECK(G.latest[YOU] == 1 && G.feed[YOU] == 0, "your teammate has it");
+	set(25, 60, 58, 48, 42, 52, 74, 20, 2);
+	G.pv.x = 0, G.pv.y = -VEL(6);
+	for (i = 0; i < 60 && G.control != CPU; i++)
+		engine_step(&none);
+	CHECK(G.control == CPU && G.feed[YOU] == -1, "and then the CPU does");
+	/* an extra skater has a line of its own */
+	live(PRO);
+	CHECK(box_line(0) == 0 && box_line(3) == 3, "a line each");
+	G.extra = 4, G.sk[4].side = CPU;
+	CHECK(box_line(4) == NSKATERS, "the CPU's extra skater");
+	G.sk[4].side = YOU;
+	CHECK(box_line(4) == NSKATERS - 1, "yours");
+	/* the percentages, in thousandths and hundredths */
+	engine_start(PRO, 2, 3);
+	CHECK(save_rate(YOU) == -1 && draw_rate(YOU) == -1, "nothing to go by");
+	G.saves[YOU] = 8, G.goals[CPU] = 1;
+	CHECK(save_rate(YOU) == 889, "8 of 9: %d", save_rate(YOU));
+	G.goals[CPU] = 2, G.empty[CPU] = 1;
+	CHECK(save_rate(YOU) == 889, "an empty net's isn't the goalie's");
+	G.goals[CPU] = G.empty[CPU] = 0;
+	CHECK(save_rate(YOU) == 1000, "every one");
+	G.draws = 8, G.draws_won = 5;
+	CHECK(draw_rate(YOU) == 63 && draw_rate(CPU) == 38, "%d and %d", draw_rate(YOU), draw_rate(CPU));
+	engine_start(ROOKIE, 1, 3);
+	G.saves[YOU] = 3;
+	CHECK(save_rate(YOU) == -1, "no goalies in Rookie's 1 on 1");
+	side = 1;
+}
 
 static void passing(void)
 {
@@ -907,6 +991,7 @@ int main(void)
 	saves();
 	whole_games();
 	same_again();
+	box_score();
 	pulling();
 	late_games();
 	broken();

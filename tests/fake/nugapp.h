@@ -9,3 +9,4 @@ int nug_window(int w, int h, int flags, const char *title);
 int nug_fullscreen(int on);
 int nug_event(struct nug_event *e, int ms);
 void nug_tone(int hz, int ms);
+int nug_disk(const char *req, void (*k)(const char *line, void *ctx), void *ctx);

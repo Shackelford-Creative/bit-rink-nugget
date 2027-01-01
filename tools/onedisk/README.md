@@ -8,7 +8,8 @@ game put in, and the shell tools the game doesn't need left out to make room. Ab
 | --- | --- |
 | `base.sh` | Makes the smaller system, inside Nugget's build container. `tools/nugget/build.sh` runs it |
 | `busybox.frag` | Which shell tools are left out |
-| `desktop.py`, `loader.py`, `logo.txt` | The disk's own name, and opening the game at the start |
+| `desktop.py`, `loader.py` | The disk's own name (from `tools/game.sh`), and opening the game at the start |
+| `logo.txt` | Nugget Hockey's logo. Bit Rink's is `art/logo.txt` |
 | `onedisk.sh DIR` | Puts the game in and writes `build/bit-rink-one-disk.dsk` and `.image` |
 
     tools/onedisk/onedisk.sh ~/nugget-kit/onedisk     # after tools/nugget/app.sh; needs genromfs, zopfli, machfs

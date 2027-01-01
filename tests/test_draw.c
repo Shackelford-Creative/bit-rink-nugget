@@ -2,6 +2,7 @@
 /* test_draw.c: the drawing's tests, on a made-up machine */
 #include "check.h"
 #include "fakeplat.h"
+#include "../src/paint.h"
 
 #define MIN(a, b)	((a) < (b) ? (a) : (b))
 #define MAX(a, b)	((a) > (b) ? (a) : (b))
@@ -27,30 +28,143 @@ static void start(int level)
 static void menu_screen(void)
 {
 	static unsigned char want[PAGE];
-	int level, i, n;
+	static const int y0[] = { 102, 150, 200, 232 }, left[] = { 290, 112, 201 }, right[] = { 400, 196, 285 };
+	int i, k, row, t;
 
 	group = "menu";
-	for (n = 0; n <= 2; n++)
-		for (level = ROOKIE; level <= LEGEND; level++) {
-			draw_menu(n, level);
+	for (row = 0; row < ROWS_N; row++)
+		for (k = 0; k < 3; k++) {
+			pick.row = row, pick.side = pick.level = k;
+			draw_menu(0);
 			CHECK(!memcmp(plat_page(0), plat_page(1), PAGE), "both pages the same");
-			/* (the one picked is white, just inside its frame) */
+			/* (what's picked is white, just inside its frame) */
 			for (i = 0; i < 3; i++) {
-				int b = ink(0, 114 + i * 98, 190, 200 + i * 98, 193);
+				int b = ink(0, 114 + i * 98, 234, 200 + i * 98, 237), w = right[i] - left[i] - 4;
 
-				CHECK(i == level ? b == 0 : b == 86 * 3, "level %d, box %d: %d", level, i, b);
+				CHECK(i == k ? b == 0 : b == 86 * 3, "level %d, box %d: %d", k, i, b);
+				b = ink(0, left[i] + 2, 202, right[i] - 2, 205);
+				CHECK(i == k ? b == 0 : b == w * 3, "%d a side, box %d: %d", k, i, b);
 			}
-			for (i = 0; i <= 2; i++) {
-				int x = i == 2 ? 261 : 114, y = i ? 126 : 155, b = ink(0, x, y, x + 136, y + 3);
-
-				CHECK(i == n ? b == 0 : b == 136 * 3, "%d a side, box %d: %d", n, i, b);
-			}
+			for (i = 0; i < 2; i++)
+				CHECK((ink(0, 200, y0[i] + 2, 390, y0[i] + 5) == 0) == (i == row), "row %d, team %d", row, i);
+			for (i = 0; i < 4; i++)
+				CHECK((ink(0, 102, y0[i], 110, y0[i] + 26) < 8 * 26) == (i == row), "row %d is pointed at, not %d", row, i);
 		}
-	memcpy(want, plat_page(0), PAGE);
-	draw_menu(1, ROOKIE);
-	draw_choices(2, LEGEND);
-	CHECK(!memcmp(want, plat_page(0), PAGE), "changing the choices is the same as drawing it all");
+	/* every team fits, and changing a row is the same as drawing it all */
+	for (t = 0; t < TEAMS; t++) {
+		pick.row = ROW_YOU, pick.team[0] = t, pick.team[1] = (t + 5) % TEAMS;
+		draw_menu(1);
+		CHECK(ink(0, 376, 102, 383, 146) == 0 && ink(0, 376, 152, 383, 192) == 7 * 40, "%s stays clear of the arrow", teams[t].name);
+		memcpy(want, plat_page(0), PAGE);
+		pick.row = ROW_LEVEL, pick.side = 1, pick.level = LEGEND, pick.team[0] = 3, pick.team[1] = 4;
+		draw_menu(1);
+		pick.side = pick.level = 2;
+		draw_choices(ROW_GAME), draw_choices(ROW_LEVEL);
+		pick.row = ROW_YOU, pick.team[0] = t, pick.team[1] = (t + 5) % TEAMS;
+		for (i = 0; i < ROWS_N; i++)
+			draw_choices(i);
+		CHECK(!memcmp(want, plat_page(0), PAGE) && !memcmp(want, plat_page(1), PAGE), "a row at a time is the same");
+	}
+	pick.team[0] = 1, pick.team[1] = 2, pick.side = 2;
 	CHECK(inside(), "drew off the page");
+}
+
+/* src/game.h: what a fork changes has to fit */
+static void names(void)
+{
+	int i, j;
+
+	group = "src/game.h";
+	CHECK(strlen(GAME) && strlen(GAME) <= 27 && !strchr(GAME, ':'), "GAME: a file's name on the floppy");
+	CHECK(strlen(GAME_TITLE) <= 16 && strlen(GAME_LINE) <= 50 && strlen(GAME_HOME) <= 50, "the title and the two lines");
+	CHECK(!strpbrk(GAME_TITLE GAME_LINE GAME_HOME, "abcdefghijklmnopqrstuvwxyz"), "capitals only: there are no small letters");
+	for (i = 0; i < TEAMS; i++) {
+		CHECK(teams[i].name && strlen(teams[i].name) <= 15 && strlen(teams[i].code) == 3, "team %d", i + 1);
+		for (j = 0; j < i; j++)
+			CHECK(strcmp(teams[i].code, teams[j].code), "%s twice", teams[i].code);
+	}
+}
+
+/* each crest is what art/crests.txt says, at each size, wherever it starts */
+static void crest_shapes(void)
+{
+	static char rows[TEAMS][23][20];
+	char line[80];
+	FILE *f = fopen("art/crests.txt", "r");
+	int t = -1, r = 0, x, y, at, size, bad = 0;
+
+	group = "crests";
+	if (strcmp(ART_FILE, "art/bit-rink.art"))
+		return;		/* (other pictures, which have no such drawing) */
+	while (f && fgets(line, sizeof line, f)) {
+		if (!strncmp(line, "team ", 5)) {
+			line[strcspn(line, "\n")] = 0;
+			t++, r = 0;
+			CHECK(t < TEAMS && !strcmp(line + 5, teams[t].name), "the same teams in the same order: %s", line + 5);
+		} else if (t >= 0 && t < TEAMS && strchr(".#_%:", line[0]) && r < 23)
+			memcpy(rows[t][r++], line, 16);
+	}
+	if (f)
+		fclose(f);
+	CHECK(t == TEAMS - 1, "%d teams", t + 1);
+	for (t = 0; t < TEAMS; t++)
+		for (at = 0; at < 8; at++)
+			for (size = 1; size <= 2; size++) {
+				u8 *p = plat_page(0);
+				const int mark = size == 1 && at & 1, n = mark ? 7 : 16;
+
+				memset(p, 0xff, PAGE);
+				crest(p, 40 + at, 30, t, size, mark);
+				for (y = -3; y < n * size + 3; y++)
+					for (x = -3; x < n * size + 3; x++) {
+						const int out = x < 0 || y < 0 || x >= n * size || y >= n * size;
+						const int off = x < -2 || y < -2 || x >= n * size + 2 || y >= n * size + 2;
+						const char c = out ? '_' : rows[t][(mark ? 16 : 0) + y / size][x / size];
+						const int want = off || c == '#' || (c == '%' && (x ^ y) & 1) || (c == ':' && !(x & 1) && !(y & 1));
+
+						bad += black(0, 40 + at + x, 30 + y) != want;
+					}
+			}
+	CHECK(!bad, "%d pixels aren't the crest's", bad);
+}
+
+static int lit(int x0, int y0, int x1, int y1) { return (x1 - x0) * (y1 - y0) - ink(0, x0, y0, x1, y1); }
+
+static void boxes(void)
+{
+	int k;
+
+	group = "box score";
+	for (k = 0; k <= 2; k++) {
+		int y, lines = 0;
+
+		engine_start(PRO, k, 5);
+		draw_rink();
+		fresh();
+		draw_game(0), draw_game(1);
+		G.phase = PH_OVER, G.winner = YOU, G.period = k ? 3 : SHOOTOUT;
+		G.goals[0] = 12, G.goals[1] = 10, G.shots[0] = 112, G.shots[1] = 250, G.saves[0] = 240, G.saves[1] = 100;
+		G.draws = 27, G.draws_won = 27;
+		G.by[0] = 12, G.by[NSKATERS] = 3, G.by[NSKATERS - 1] = 1, G.helped[1] = 9;
+		record[1][0] = 9999, record[1][1] = 9999, record[1][2] = 9999;
+		record[3][0] = record[3][1] = 1;
+		draw_box(1);
+		CHECK(!memcmp(plat_page(0), plat_page(1), PAGE), "both pages the same");
+		for (y = 206; y < 278; y += 12)
+			lines += lit(390, y, 402, y + 7) > 0;
+		CHECK(lines == (k ? 2 * k + 2 : 0), "%d a side: %d skaters", k, lines);
+		CHECK(lit(66, 32, 71, 312) == 0 && lit(441, 32, 446, 312) == 0, "nothing touches the frame");
+		CHECK((lit(72, 140, 440, 180) > 0) == (k > 0), "no tables for a shootout");
+		CHECK(!ink(0, 20, 300, 21, 301) == !ink(1, 20, 300, 21, 301), "the game's behind it");
+		G.by[NSKATERS] = G.by[NSKATERS - 1] = 0;
+		G.so = k ? 2 : 1, G.so_goals[0] = 3, G.so_goals[1] = 2, G.winner = CPU;
+		draw_box(0);
+		for (lines = 0, y = 206; y < 278; y += 12)
+			lines += lit(390, y, 402, y + 7) > 0;
+		CHECK(lines == 2 * k, "no line for an extra skater with no points: %d", lines);
+		CHECK(inside(), "drew off the page");
+	}
+	memset(record, 0, sizeof record);
 }
 
 static void rink_shape(void)
@@ -371,13 +485,13 @@ static void numbers(void)
 	start(PRO);
 	G.goals[YOU] = 0;
 	draw_game(0);
-	base = 94 * 30 - ink(0, 18, 62, 112, 92);
+	base = 64 * 30 - ink(0, 48, 62, 112, 92);
 	CHECK(base > 0 && base % 9 == 0, "whole lamps: %d", base);
 	for (n = 0; n <= 12; n++) {
 		G.goals[YOU] = G.goals[CPU] = n;
 		draw_game(0);
-		was[n] = 94 * 30 - ink(0, 18, 62, 112, 92);
-		CHECK(was[n] == 94 * 30 - ink(0, 18, 116, 112, 146), "%d: yours and the CPU's are alike", n);
+		was[n] = 64 * 30 - ink(0, 48, 62, 112, 92);
+		CHECK(was[n] == 64 * 30 - ink(0, 48, 116, 112, 146), "%d: yours and the CPU's are alike", n);
 		if (n > 9)
 			CHECK(was[n] == was[1] + was[n - 10], "%d is a 1 and a %d", n, n - 10);
 	}
@@ -423,6 +537,9 @@ int main(void)
 #endif
 	}
 	menu_screen();
+	names();
+	crest_shapes();
+	boxes();
 	rink_shape();
 	no_trails(0);
 	everywhere();

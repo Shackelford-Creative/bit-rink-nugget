@@ -10,7 +10,7 @@ mkdir -p build
 cc -O2 -I"$M" -o build/sim tools/sim/sim.c "$M"/m68kcpu.o "$M"/m68kops.o "$M"/m68kdasm.o "$M"/softfloat/softfloat.o -lm
 m68k-linux-gnu-gcc -m68000 ${OPT:--Os} -ffreestanding -fno-builtin -fno-pic -fomit-frame-pointer -nostdlib -static -Wall \
   -Wl,-Ttext=0x1000 -Wl,--build-id=none -o build/game.elf tools/sim/start.S \
-  src/main.c src/draw.c src/engine.c src/shootout.c src/fixed.c tools/sim/plat_sim.c
+  src/main.c src/draw.c src/screens.c src/engine.c src/shootout.c src/fixed.c tools/sim/plat_sim.c
 m68k-linux-gnu-objcopy -O binary build/game.elf build/game.bin
 [ -n "$3" ] && mkdir -p "$3"
 exec build/sim build/game.bin "$@"

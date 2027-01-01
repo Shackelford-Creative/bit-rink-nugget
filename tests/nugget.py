@@ -7,7 +7,8 @@ floppy, its Games folder and Bit Rink, plays 2 on 2 on each level, 1 on 1 on the
 hardest and a shootout for a minute and a half each, quits to the desktop, and starts and quits it again. Then it drags the game to a hard
 disk, starts again with no floppy and opens it from the Apps menu. It fails if the game isn't on the
 screen when it should be, if the desktop isn't back after, or if play averages
-under LEAST frames a second. OUTDIR keeps the screens. MAC=build/snowplus
+under LEAST frames a second. Last, a whole shootout: the box score comes up, and the record is on the hard
+disk and read again the next time. OUTDIR keeps the screens. MAC=build/snowplus
 plays it on Snow's Macintosh Plus instead (without the hard disk, which that has
 no way to start from).
 """
@@ -23,11 +24,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'plus'
 import mkhd
 
 # frames a second, by skaters a side (0: a shootout). PLAN.md's goal is 30; 2 on 2 is at 28 to 30
-# so far, so this only keeps it from getting slower
-LEAST = {0: 30, 1: 30, 2: 27}
+# so far, so this only keeps it from getting slower. One game differs from the next by up to 1.4 (six of the
+# same build: 26.7 to 28.1, averaging 27.4), so 2 on 2's three games also have an average to keep
+LEAST = {0: 30, 1: 30, 2: 26}
+AVERAGE = 27
 MAC = os.environ.get('MAC') or os.path.join(os.path.dirname(__file__), '..', 'build', 'plus')
+GAME = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'game.sh'), 'GAME'], capture_output=True, text=True, check=True).stdout.strip()
 SNOW = 'snowplus' in MAC
 if SNOW:  # (it counts only pictures that differ, and is a little slower)
+    AVERAGE = 20
     LEAST = {0: 0, 1: 30, 2: 20}	# (and a shootout stands still between tries)
 # (the desktop's there at about 50 seconds: the kernel looks for SCSI devices first)
 OPEN = ['60 move 467 158', '60.5 dbl', '68 move 66 68', '68.5 dbl', '76 move 82 88', '76.5 dbl']
@@ -69,6 +74,17 @@ def shows(out, secs):
     return 'desktop' if black < .1 else 'game' if black > .6 else '?'
 
 
+def white(out, secs, x0, y0, x1, y1):
+    with open(os.path.join(out, f'f{round(secs * 60.15 / 60) * 60:06d}.pbm'), 'rb') as f:
+        bits = f.read()[-64 * 342:]
+    return not any(bits[y * 64 + x // 8] >> (7 - x % 8) & 1 for y in range(y0, y1) for x in range(x0, x1))
+
+
+def box_up(out, secs):
+    """the box score's panel: its frame's white line, and black inside it"""
+    return white(out, secs, 60, 30, 61, 310) and not white(out, secs, 62, 30, 63, 310)
+
+
 bad = 0
 
 
@@ -85,8 +101,8 @@ def main():
     for side, level in ((2, 0), (2, 1), (2, 2), (1, 2), (0, 1)):
         name = f'{f"{side} on {side}" if side else "Shootout"}, {("Rookie", "Pro", "Legend")[level]}'
         out = os.path.join(top, name.lower().replace(', ', '-').replace(' ', '-'))
-        # (the menu starts on 2 on 2, Rookie)
-        picks = ['UP'] * (side == 1) + ['DOWN'] * (side == 0) + ['RIGHT'] * level
+        # (the menu starts on your team, with 2 on 2 and Rookie picked)
+        picks = ['DOWN'] * 2 + ['LEFT'] * (side == 1) + ['RIGHT'] * (side == 0) + ['DOWN'] + ['RIGHT'] * level
         t = 94 + len(picks)
         lines = OPEN + [f'{94 + i} key {k} .1' for i, k in enumerate(picks)]
         lines += [f'{t} key SPACE .1', f'{t + 4} mark PLAY', *play(t + 4, t + 94), f'{t + 95} mark AFTER']
@@ -94,12 +110,17 @@ def main():
     # (each on a Mac of its own, as many at once as there are processors)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         said = list(pool.map(lambda g: run(image, disk, g[4], g[3] + 96, g[2]), games))
+    twos = []
     for (side, name, out, t, _), said in zip(games, said):
         check(shows(out, 58) == 'desktop', f'{name}: the desktop starts')
         check(shows(out, 92) == 'game', f'{name}: the game opens from the floppy')
         check(shows(out, t + 90) == 'game', f'{name}: still playing after a period')
         fps = re.search(r'PLAY: ([\d.]+) frames a second.*', said)
+        if fps and side == 2:
+            twos.append(float(fps[1]))
         check(fps and float(fps[1]) >= LEAST[side], f'{name}: {fps[0] if fps else "no frame rate"}')
+    mean = sum(twos) / len(twos)
+    check(len(twos) == 3 and mean >= AVERAGE, f'2 on 2 averages {mean:.1f} frames a second')
     out = os.path.join(top, 'quit')
     run(image, disk, OPEN + ['94 key SPACE .1', '102 key P .1', '104 key P .1', '106 key Q .1', '109 key Q .1',
                              '118 dbl', '136 key Q .1'], 146, out)
@@ -119,7 +140,7 @@ def main():
                       '101 up'], 125, os.path.join(top, 'install'), hard)
     with open(disk, 'rb') as f:
         floppy = mkhd.volume(f.read())
-    check(mkhd.files(hard).get('Games:Bit Rink') == floppy['Games:Bit Rink'], 'dragged to the hard disk')
+    check(mkhd.files(hard).get('Games:' + GAME) == floppy['Games:' + GAME], 'dragged to the hard disk')
     out = os.path.join(top, 'installed')
     run(image, None, ['60 move 52 9', '60.5 down', '61.5 move 70 43', '62.5 move 120 44', '63.5 move 170 44', '66 up',
                       '84 key SPACE .1', '92 key P .1', '94 key P .1', '96 key Q .1', '99 key Q .1'], 110, out, hard)
@@ -127,6 +148,19 @@ def main():
     check(shows(out, 82) == 'game', 'opened from the Apps menu')
     check(shows(out, 94) == 'game', 'a game, from the hard disk')
     check(shows(out, 106) == 'desktop', 'and back to the desktop')
+    # a whole shootout: its box score, the record on the disk, and what was picked there again the next time
+    apps = ['60 move 52 9', '60.5 down', '61.5 move 70 43', '62.5 move 120 44', '63.5 move 170 44', '66 up']
+    out = os.path.join(top, 'shootout-end')
+    run(image, None, [*apps, '84 key DOWN .1', '85 key DOWN .1', '86 key RIGHT .1', '87 key SPACE .1', *play(91, 165),
+                      '230 key M .1', '240 key Q .1'], 252, out, hard)
+    check(box_up(out, 228), 'the box score after a shootout')
+    check(shows(out, 250) == 'desktop', 'M and Q: back to the desktop')
+    kept = mkhd.files(hard).get('NugPrefs:' + GAME, b'')
+    won, lost = (int.from_bytes(kept[i:i + 2], 'big') for i in (26, 28))
+    check(kept[:4] == b'BRK1' and len(kept) == 33 and won + lost > 0, f'the record is on the hard disk: {kept.hex()}')
+    out = os.path.join(top, 'again')
+    run(image, None, apps, 90, out, hard)
+    check(white(out, 88, 292, 202, 398, 205), 'the shootout is still picked the next time')
     sys.exit(1 if bad else 0)
 
 

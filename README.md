@@ -47,8 +47,15 @@ keep it, drag Bit Rink into the Games folder on your hard disk: it is then in th
 | C | Call for a pass back (2-on-2) |
 | G | Pull your goalie for an extra skater, in the last 30 seconds of the 3rd when you're behind |
 | P | Pause |
+| B | In the menu, after a game: its box score again |
 | T | In the menu: a one-minute speed test, the same game on every machine. On a real Mac, please send us a photo of the result |
 | Q | Quit: once to the menu, twice to the desktop |
+
+On the menu, up and down move between the rows: your team, the CPU's, the game and the level. Left and right change
+the one the arrow points at.
+
+After a game comes its box score, with your record on that level. The record is saved on the disk your Nugget Linux
+apps are on. When that disk is locked, and on the one-disk version, it starts over each time.
 
 A game still tied after overtime goes to a shootout, which is also in the menu by itself: five tries each, then
 sudden death. You skate in by yourself. Hold Space and let go to shoot: steer left or right as you do to pick that
@@ -83,6 +90,8 @@ Contributions are welcome, and you don't need an old computer to make one. Start
 | [PLAN.md](PLAN.md) | The plan and design |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [RELEASING.md](RELEASING.md) | How versions are numbered (SemVer) and released |
+| [FORKING.md](FORKING.md) | How to make your own version |
+| [art/](art/README.md) | Bit Rink's name and copyrighted pictures, all in one place |
 | [NAME-AND-LOOK.md](NAME-AND-LOOK.md) | What you may do with the name and the art |
 | `src/` | The game |
 | [tests/](tests/README.md) | The tests, and how the rules compare with Bit Rink's |
@@ -97,7 +106,8 @@ part of Nugget Linux and is not endorsed by it.
 Bit Rink is free to play, copy and share. The code is open source, under the GNU General Public License version 2
 ([LICENSE](LICENSE)), as Nugget Linux's app library is. The art (the players, crests and title) is copyright
 Shackelford Creative, LLC, and "Bit Rink" is its trademark: if you share a changed version, give it its own name
-and pictures. Official Nugget Linux releases may include the game as it is. [NAME-AND-LOOK.md](NAME-AND-LOOK.md) has the details. The Apple and web
+and pictures. [FORKING.md](FORKING.md) makes that quick: delete two folders, and the same game builds as
+Nugget Hockey, which is open source to the last picture. Official Nugget Linux releases may include the game as it is. [NAME-AND-LOOK.md](NAME-AND-LOOK.md) has the details. The Apple and web
 versions are separate, and none of this covers them.
 
 ROM files are not included and must not be added. The emulators here need none.

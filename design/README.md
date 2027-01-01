@@ -1,5 +1,7 @@
 # Design
 
+These are pictures of Bit Rink's art, **copyright Shackelford Creative, LLC**, and not under the GPL: [NAME-AND-LOOK.md](../NAME-AND-LOOK.md).
+
 `mockups/` holds pictures only. No game code draws them yet.
 
 | File | What it shows |

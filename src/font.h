@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-only */
-/* made by tools/art/mkart.py from font.txt: change that, not this */
+/* made by tools/art/mkfont.py from font.txt: change that, not this */
 /* 5 x 7 letters, from space; a byte a row, the left dot the top bit */
 static const unsigned char font[413] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,

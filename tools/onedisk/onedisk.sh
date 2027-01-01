@@ -7,9 +7,11 @@ set -e
 D=$(cd "$1" && pwd)
 cd "$(dirname "$0")/../.."
 W=build/onedisk
+GAME=$(tools/game.sh GAME)
+DISK=build/$(tools/game.sh GAME_FILE)-one-disk.dsk
 mkdir -p $W/root
 cp -a "$D/root/." $W/root/
-install -m 755 "build/Bit Rink" "$W/root/apps/Bit Rink"
+install -m 755 "build/$GAME" "$W/root/apps/$GAME"
 genromfs -f $W/romfs.bin -d $W/root -V macplus
 zopfli --gzip -c $W/romfs.bin > $W/romfs.gz
 python3 -I - "$D" $W <<'PY'
@@ -22,5 +24,5 @@ with open(w + '/stream.bin', 'wb') as f:
 PY
 [ "$(stat -c %s $W/stream.bin)" -le 798000 ] || { echo "too big for one disk: $(stat -c %s $W/stream.bin) bytes"; exit 1; }
 python3 "$D/mkfloppy.py" --header "$D/bootblock-header.bin" --boot "$D/boot.bin" --stage2 "$D/stage2.bin" \
-  --stream "base,,$W/stream.bin" --volname "Bit Rink" --out build/bit-rink-one-disk.dsk
+  --stream "base,,$W/stream.bin" --volname "$GAME" --out "$DISK"
 echo "one disk: $(stat -c %s $W/stream.bin) bytes of system and game"

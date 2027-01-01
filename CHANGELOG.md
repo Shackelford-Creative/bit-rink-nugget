@@ -15,6 +15,10 @@ The first version.
   itself from the menu.
 - Sticks break on hard shots, glass breaks behind the nets, and now and then the puck goes over it. Play then starts
   again from the nearest end's face-off dot.
+- Fourteen teams with their crests: pick yours and the CPU's on the menu. The scoreboard shows both.
+- A box score after each game: goals, shots, save and faceoff percentages, and each skater's goals and assists. B on
+  the menu shows it again.
+- Your record on each level, saved with the teams you picked, unless the disk is locked.
 - A floppy for Nugget Linux on a Macintosh Plus, SE or Classic with 4 MB. The game can be copied to a hard disk.
 - A one-disk version that starts the Mac straight into the game.
 - A speed test in the menu, for real machines.

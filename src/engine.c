@@ -449,8 +449,16 @@ static void new_aim(int i)
 	G.m[i].aim = CLAMP(away, -FX(8), FX(8));
 }
 
-/* a shot by skater i: aimed is -1 left, 1 right, 0 for the side away from the
- * other skater, or the middle of an empty net */
+/* skater i has the puck in hand: the other side's latest pass doesn't count now */
+static void played(int i)
+{
+	const int side = SIDE(i);
+
+	G.touch = G.control = side;
+	G.latest[side] = i;
+	G.feed[side ^ 1] = -1;
+}
+
 /* its stick breaks on the shot: the puck dribbles off, somewhere toward the net */
 static APART void snap(int i)
 {
@@ -465,7 +473,7 @@ static APART void snap(int i)
 	norm(FX(R_CX) - PX(G.pk), LINE(s->side) - PY(G.pk), &n);
 	G.pv.x = (MUL(s->v.x, 102) >> 8) + (i16)(MUL((MUL(n.x, icos(a)) - MUL(n.y, isin(a))) >> 14, speed) >> 14);
 	G.pv.y = (MUL(s->v.y, 102) >> 8) + (i16)(MUL((MUL(n.x, isin(a)) + MUL(n.y, icos(a))) >> 14, speed) >> 14);
-	G.touch = G.control = s->side;
+	played(i);
 	if (G.timer_by == i)
 		G.timer_by = -1;
 	G.events |= EV_SNAP;
@@ -482,6 +490,8 @@ static void new_sticks(void)
 		G.m[i].bare = 0;
 }
 
+/* a shot by skater i: aimed is -1 left, 1 right, 0 for the side away from the
+ * other skater, or the middle of an empty net */
 static void shoot(int i, i16 speed, i16 error, int aimed)
 {
 	struct skater *s = &G.sk[i];
@@ -521,7 +531,7 @@ static void shoot(int i, i16 speed, i16 error, int aimed)
 	norm(x - PX(G.pk), line - PY(G.pk), &n);
 	G.pv.x = BY_ONE(MUL(n.x, speed));
 	G.pv.y = BY_ONE(MUL(n.y, speed));
-	G.touch = G.control = s->side;
+	played(i);
 	/* harder shots ride up more often: (speed - 60) / 100, .15 to .65 */
 	high = (speed - VEL(60)) / (VEL(100) / 64);
 	high = CLAMP(high, 10, 42);
@@ -564,9 +574,10 @@ static void kick(int i, int j, i16 error)
 	norm(x - PX(G.pk), y - PY(G.pk), &n);
 	G.pv.x = BY_ONE(MUL(n.x, speed));
 	G.pv.y = BY_ONE(MUL(n.y, speed));
-	G.touch = G.control = s->side;
+	played(i);
 	if (G.shot_by >= 0 && G.shot_by != s->side)
 		G.shot_by = -1;
+	G.feed[s->side] = i;
 	G.pass_to = j;
 	G.pass_left = 120;
 	G.pass_feed = 1;
@@ -605,7 +616,7 @@ static void hit_puck(int i)
 		rebound(&G.pv, &n, rel, 102);		/* (.4) */
 		G.pv.x += MUL(s->v.x, 77) >> 8;
 		G.pv.y += MUL(s->v.y, 77) >> 8;
-		G.touch = s->side;
+		G.touch = s->side, G.latest[s->side] = i;
 		return;
 	}
 	if (G.pass_to == i) {
@@ -629,10 +640,10 @@ static void hit_puck(int i)
 		G.events |= EV_HIT;
 		G.hit_gap = SECS(.12);
 	}
-	G.touch = s->side;
+	G.touch = s->side, G.latest[s->side] = i;
 	/* a soft touch takes control; a hard shot glancing off stays the shooter's */
 	if (rel < VEL(40))
-		G.control = s->side;
+		played(i);
 	if (s->side == CPU) {
 		if (your_pass())
 			G.pass_to = -1;
@@ -1697,7 +1708,7 @@ static void poke(void)
 	limit(&G.pv, PUCKMAX);
 	G.m[who].fumble = SECS(.5);
 	G.timer_by = -1;
-	G.touch = G.control = YOU;
+	played(0);
 	G.events |= EV_HIT;
 }
 
@@ -1839,7 +1850,8 @@ static void settle_draw(int you)
 	G.pk.y = (i32)(G.dot.y + back * FX(2)) << 16;
 	G.pv.x = BY_ONE(MUL(isin(a), VEL(40)));
 	G.pv.y = back * (BY_ONE(MUL(icos(a), VEL(40))));
-	G.touch = G.control = you ? YOU : CPU;
+	played(you ? 0 : G.cpu);
+	G.feed[YOU] = G.feed[CPU] = -1;
 	G.pass_to = you ? 0 : G.cpu;
 	G.pass_feed = 0;
 	G.pass_left = 60;
@@ -1944,12 +1956,20 @@ static void extra_on(int k)
 /* off again: always the last one, so nobody else's number changes */
 static void extra_off(void)
 {
+	int i;
+
 	if (G.extra < 0)
 		return;
 	if (G.pass_to == G.extra)
 		G.pass_to = -1;
 	if (G.timer_by == G.extra)
 		G.timer_by = -1;
+	for (i = 0; i < 2; i++) {
+		if (G.latest[i] == G.extra)
+			G.latest[i] = i ? G.cpu : 0;
+		if (G.feed[i] == G.extra)
+			G.feed[i] = -1;
+	}
 	G.extra = G.outlet = -1;
 	G.n = 2 * G.side;
 	G.next[G.cpu - 1] = G.next[G.n - 1] = -1;
@@ -2139,8 +2159,32 @@ static void end_period(void)
 		finish();
 }
 
+int box_line(int i) { return i == G.extra ? NSKATERS - 1 + SIDE(i) : i; }
+
+int save_rate(int side)
+{
+	const int saves = G.saves[side], shots = saves + G.goals[side ^ 1] - G.empty[side ^ 1];
+
+	return G.had_goalies && shots > 0 ? (saves * 1000L + (shots >> 1)) / shots : -1;
+}
+
+int draw_rate(int side)
+{
+	const int won = side == YOU ? G.draws_won : G.draws - G.draws_won;
+
+	return G.draws ? (won * 100 + (G.draws >> 1)) / G.draws : -1;
+}
+
 static void scored(int side)
 {
+	const int who = G.latest[side], from = G.feed[side];
+
+	/* (the last one on that side to touch it, however long ago; and whoever
+	 * passed, if the other side didn't put it in) */
+	G.by[box_line(who)]++;
+	if (from >= 0 && from != who && G.touch == side)
+		G.helped[box_line(from)]++;
+	G.feed[YOU] = G.feed[CPU] = -1;
 	G.goals[side]++;
 	G.shots[side]++;
 	G.into_empty = net_empty(side ^ 1);
@@ -2302,7 +2346,9 @@ void engine_start(int level, int side, u32 seed)
 	G.level = level;
 	G.seed = seed ? seed : 1;
 	/* Rookie 1-on-1 has open nets */
-	G.goalies = level != ROOKIE || side == 2;
+	G.had_goalies = G.goalies = level != ROOKIE || side == 2;
+	G.latest[CPU] = side;
+	G.feed[YOU] = G.feed[CPU] = -1;
 	G.period = 1;
 	G.clock = PERIOD;
 	G.winner = -1;

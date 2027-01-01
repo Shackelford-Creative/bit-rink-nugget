@@ -13,8 +13,21 @@ void draw_sides(int switched);		/* which ends: gets the players ready */
 void draw_rink(void);			/* the whole rink screen, kept to one side */
 void draw_page(int page);		/* that, onto a page */
 void draw_game(int page);		/* what moved, and any message */
-void draw_menu(int side, int level);	/* the title and the choices, on both pages */
-void draw_choices(int side, int level);	/* (just the choices: skaters a side or 0 for a shootout, and the level) */
+
+/* what's picked on the menu (screens.c) */
+enum { ROW_YOU, ROW_CPU, ROW_GAME, ROW_LEVEL, ROWS_N };
+struct picks {
+	unsigned char row;		/* the row the arrows change */
+	unsigned char side, level;	/* skaters a side, or 0 for a shootout */
+	unsigned char team[2];		/* yours and the CPU's: never the same */
+};
+extern struct picks pick;
+/* your games: won, lost, and lost in overtime or its shootout; by level, then just shootouts */
+extern unsigned short record[4][3];
+
+void draw_menu(int box);		/* the title and the choices, on both pages (box: there's a game to look back at) */
+void draw_choices(int row);		/* (just one row, and which row it is) */
+void draw_box(int over);		/* the box score, over the rink or (0) the crowd */
 void draw_speed(int two, int one);	/* the speed test's results: tenths of a picture a second */
 
 #endif

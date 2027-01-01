@@ -12,7 +12,8 @@ enum {	/* keys, held down */
 	K_PAUSE = 32, K_QUIT = 64, K_OK = 128,
 	K_PASS = 256,		/* (without the puck, it calls for one) */
 	K_CALL = 512, K_TEST = 1024,
-	K_PULL = 2048		/* pull your goalie */
+	K_PULL = 2048,		/* pull your goalie */
+	K_BOX = 4096, K_MENU = 8192
 };
 
 int plat_open(const char *self);	/* 0 if the screen can't be had (self: the program's own file) */
@@ -27,5 +28,8 @@ unsigned plat_keys(void);		/* what's held; a tap between reads counts */
 int plat_closed(void);			/* the desktop wants us gone */
 void plat_beep(int hz, int ms);
 void *plat_mem(unsigned long n);
+/* the few bytes kept from one time to the next. Saving may fail (a locked disk), and the game goes on */
+void plat_save(const void *from, int n);
+int plat_load(void *to, int n);		/* how many there were */
 
 #endif

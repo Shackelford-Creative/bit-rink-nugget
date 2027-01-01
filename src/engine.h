@@ -117,6 +117,10 @@ struct game {
 	i16 left;		/* steps left in this phase (not live, not draw) */
 	i16 clock;		/* steps left in the period */
 	u8 goals[2], shots[2], saves[2], draws, draws_won;
+	u8 by[NSKATERS + 1], helped[NSKATERS + 1];	/* goals and assists: see box_line */
+	i8 latest[2];		/* the last of each side to touch the puck: the one who scores */
+	i8 feed[2];		/* who made each side's latest pass, or -1: an assist */
+	u8 had_goalies;
 	u32 now;		/* steps since the start */
 	u32 events;		/* in the last step */
 	u8 events_goal;		/* whose the latest goal was */
@@ -188,6 +192,12 @@ int sees_net(int i);
 int charge_level(void);
 /* you can pull your goalie now */
 int can_pull(void);
+
+/* the box score. Where skater i's goals and assists are kept: its own number,
+ * but for an extra one, whose side's is NSKATERS - 1 (yours) or NSKATERS */
+int box_line(int i);
+int save_rate(int side);	/* in thousandths, or -1: no goalie, or no shots */
+int draw_rate(int side);	/* faceoffs won, in hundredths, or -1 */
 
 /* for the tests */
 struct so_test { vec to; i8 way; u8 shoot; };

@@ -40,7 +40,7 @@ static void stop(const char *why, unsigned a)
 }
 static unsigned rd8(unsigned a) { a &= 0xFFFFFF; return a < sizeof mem ? mem[a] : 0; }
 
-/* left and right to the level, space; then skating about, tapping and shooting */
+/* to the level on the menu, space; then skating about, tapping and shooting */
 static unsigned keys(void)
 {
 	unsigned t = start ? ticks() - start : 0, k = 0;
@@ -49,7 +49,8 @@ static unsigned keys(void)
 	if (!r) r = getenv("SEED") ? atoi(getenv("SEED")) : 1;
 
 	if (t < 240)
-		return t < 30 ? 0 : t < 50 && level > 0 ? 8 : t > 90 && t < 110 && level > 1 ? 8 : t > 180 && t < 200 ? 16 : 0;
+		/* (down to the level's row, right, space: each for 10 blanks) */
+		return t % 20 >= 10 || t < 20 ? 0 : t < 80 ? 2 : t < 80 + 20 * (unsigned)level ? 8 : t >= 200 && t < 210 ? 16 : 0;
 	if (t >= next) {
 		r = r * 1103515245 + 12345;
 		held = (r >> 16) & 15;

@@ -16,8 +16,8 @@
 #endif
 #include "engine.h"
 #include "draw.h"
+#include "paint.h"
 #include "font.h"
-#include "version.h"
 
 #define RX	130		/* the rink on the screen: 3 pixels to a rink unit */
 #define RY	15
@@ -60,13 +60,11 @@ static int art_open(void)
 	return crests + TEAMS * CREST <= a + n;
 }
 
-static u8 *bg;
+u8 *bg;
 static u8 *sign;		/* the message over the ice, ready to copy */
 #define SIGN_H	62
 
 /* ---- plain drawing, for what's drawn once ---- */
-
-static u8 *row(u8 *p, int y) { return p + ((u16)y << 6); }
 
 static void dot(u8 *p, int x, int y, int v)
 {
@@ -96,7 +94,7 @@ static void fill(u8 *q, i16 n, u8 ink)
 }
 
 /* x0..x1-1, y0..y1-1; v: 0 white, 1 black, 2 a dot pattern */
-static void rect(u8 *p, int x0, int y0, int x1, int y1, int v)
+void rect(u8 *p, int x0, int y0, int x1, int y1, int v)
 {
 	int y, b0 = x0 >> 3, b1 = (x1 - 1) >> 3;
 	u8 lm = 0xff >> (x0 & 7), rm = 0xff << (7 - ((x1 - 1) & 7));
@@ -114,14 +112,14 @@ static void rect(u8 *p, int x0, int y0, int x1, int y1, int v)
 	}
 }
 
-static void frame(u8 *p, int x0, int y0, int x1, int y1, int in, int edge)
+void frame(u8 *p, int x0, int y0, int x1, int y1, int in, int edge)
 {
 	rect(p, x0, y0, x1, y1, edge);
 	rect(p, x0 + 1, y0 + 1, x1 - 1, y1 - 1, in);
 }
 
 /* words, in Bit Rink's 5 x 7 letters, size times as big */
-static void text(u8 *p, int x, int y, const char *s, int size, int v)
+void text(u8 *p, int x, int y, const char *s, int size, int v)
 {
 	for (; *s; s++, x += 6 * size) {
 		const u8 *g = font + (*s < ' ' || *s > 'Z' ? 0 : *s - ' ') * 7;
@@ -156,7 +154,7 @@ static int width(const char *s, int size)
 	return n - size;
 }
 
-static void centered(u8 *p, int cx, int y, const char *s, int size, int v)
+void centered(u8 *p, int cx, int y, const char *s, int size, int v)
 {
 	text(p, cx - (width(s, size) >> 1), y, s, size, v);
 }
@@ -221,9 +219,40 @@ static void ring(int cx, int cy, i16 r0, i16 r1, int v, int top, int bottom)
 	}
 }
 
+/* a team's crest, 16 x 16 times size, or its mark, 7 x 7: in black, white and
+ * two patterns of dots (mkart.py), on a white plate 2 pixels wider all round */
+void crest(u8 *p, int x, int y, int team, int size, int mark)
+{
+	const i16 n = mark ? 7 : 16, wide = n * size;
+	const u8 *c = crests + team * CREST + (mark ? 64 : 0);
+	u8 *q = row(p, y) + (x >> 3);
+	i16 r, k, i, j;
+
+	rect(p, x - 2, y - 2, x + wide + 2, y + wide + 2, 0);
+	for (r = 0; r < n; r++, c += mark ? 2 : 4)
+		for (k = 0; k < size; k++, q += STRIDE) {
+			/* (what each tone is on this row, from an even pixel) */
+			const u8 odd = (r * size + k) & 1, tone[4] = { 0, odd ? 0 : 2, odd ? 2 : 1, 3 };
+			u32 line = 0;
+			i16 at = 0;
+
+			for (i = 0; i < n; i++) {
+				const u8 t = tone[c[i >> 2] >> (6 - 2 * (i & 3)) & 3];
+
+				for (j = 0; j < size; j++, at++)
+					line = line << 1 | (t >> (~at & 1) & 1);
+			}
+			line <<= 32 - wide;
+			q[0] |= line >> (24 + (x & 7)), q[1] |= line >> (16 + (x & 7));
+			q[2] |= line >> (8 + (x & 7)), q[3] |= line >> (x & 7);
+			if (x & 7)
+				q[4] |= line << (8 - (x & 7));
+		}
+}
+
 /* ---- the rink ---- */
 
-static void crowd(u8 *p)
+void crowd(u8 *p)
 {
 	i16 x, y;
 	u16 s = 1979;
@@ -330,12 +359,9 @@ void draw_pane(void)
 	}
 }
 
-static const char *const game_name[] = { "SHOOTOUT", "1 ON 1", "2 ON 2" };
-
 void draw_rink(void)
 {
 	static const i8 spot[4][2] = { { 22, 24 }, { 62, 24 }, { 22, 80 }, { 62, 80 } };
-	static const char *const levels[] = { "ROOKIE", "PRO", "LEGEND" };
 	const int ix0 = RX + R_LEFT * 3, ix1 = RX + R_RIGHT * 3, cx = RX + R_CX * 3, cy = RY + R_CY * 3;
 	int i;
 
@@ -372,13 +398,15 @@ void draw_rink(void)
 	/* the scoreboard, and the keys */
 	frame(bg, 6, 40, 124, 262, 1, 0);
 	frame(bg, 9, 43, 121, 259, 1, 0);
-	centered(bg, 65, 50, "YOU", 1, 0);
-	centered(bg, 65, 104, "CPU", 1, 0);
+	for (i = 0; i < 2; i++) {
+		centered(bg, 65, 50 + i * 54, teams[pick.team[i]].code, 1, 0);
+		crest(bg, 27, 66 + i * 54, pick.team[i], 1, 0);
+	}
 	rect(bg, 14, 96, 116, 97, 0);
 	rect(bg, 14, 150, 116, 151, 0);
 	rect(bg, 14, 218, 116, 219, 0);
 	centered(bg, 65, 228, game_name[G.side], 1, 0);
-	centered(bg, 65, 242, levels[G.level], 1, 0);
+	centered(bg, 65, 242, level_name[G.level], 1, 0);
 	i = G.side > 1 ? 262 : 228;
 	frame(bg, 388, 40, 506, i, 1, 0);
 	frame(bg, 391, 43, 503, i - 3, 1, 0);
@@ -796,7 +824,7 @@ static APART void say(u8 *p, int msg, struct was *w)
 
 /* ---- the scoreboard ---- */
 
-static void number(char *s, int n)
+void number(char *s, int n)
 {
 	if (n > 9)
 		*s++ = '0' + n / 10;
@@ -814,7 +842,7 @@ static APART void tries(u8 *page)
 	for (side = 0; side < 2; side++) {
 		const int n = G.so_taken[side], y = 161 + side * 16, first = n < ROUNDS ? 0 : n - (ROUNDS - 1);
 
-		text(page, 18, y + 2, side ? "CPU" : "YOU", 1, 0);
+		text(page, 18, y + 2, teams[pick.team[side]].code, 1, 0);
 		for (i = 0; i < ROUNDS; i++) {
 			const int x = 42 + i * 14, try = first + i;
 
@@ -839,9 +867,10 @@ static void score(u8 *page, struct was *w)
 	for (i = 0; i < 2; i++)
 		if (w->goals[i] != G.goals[i]) {
 			w->goals[i] = G.goals[i];
-			rect(page, 18, 62 + i * 54, 112, 92 + i * 54, 1);
+			/* (past the crest: two figures sit a little to the right) */
+			rect(page, 48, 62 + i * 54, 112, 92 + i * 54, 1);
 			number(s, G.goals[i]);
-			lamps(page, 65, 62 + i * 54, s);
+			lamps(page, s[1] ? 75 : 65, 62 + i * 54, s);
 		}
 	if (G.so) {
 		if (w->tries != 1 + G.so_taken[YOU] + G.so_taken[CPU])
@@ -1047,78 +1076,6 @@ void draw_page(int pg)
 	w->goals[0] = w->goals[1] = w->secs = w->period = 255;
 	for (i = 0; i < 4; i++)
 		w->clock[i] = 0;
-}
-
-void draw_choices(int side, int level)
-{
-	static const char *const names[] = { "ROOKIE", "PRO", "LEGEND" };
-	int i, pg;
-
-	for (pg = 0; pg < 2; pg++) {
-		for (i = 0; i < 3; i++) {
-			const int x = i == 2 ? 259 : 112, end = i == 1 ? 253 : 400, y = i ? 124 : 153;
-
-			frame(plat_page(pg), x, y, end, y + 26, i != side, 0);
-			centered(plat_page(pg), (x + end) >> 1, y + 6, game_name[i], 2, i == side);
-		}
-		for (i = 0; i < 3; i++) {
-			int x = 112 + i * 98;
-
-			frame(plat_page(pg), x, 188, x + 92, 214, i != level, 0);
-			centered(plat_page(pg), x + 46, 194, names[i], 2, i == level);
-		}
-	}
-}
-
-void draw_menu(int side, int level)
-{
-	int pg;
-
-	crowd(bg);
-	frame(bg, 96, 40, 416, 110, 1, 0);
-	frame(bg, 99, 43, 413, 107, 1, 0);
-	centered(bg, 256, 52, "BIT RINK", 5, 0);
-	centered(bg, 256, 94, "A RETRO HOCKEY GAME", 1, 0);
-	frame(bg, 96, 118, 416, 250, 1, 0);
-	centered(bg, 256, 221, "ARROWS TO CHOOSE, SPACE TO PLAY", 1, 0);
-	centered(bg, 256, 235, "T: SPEED TEST    Q: QUIT    V" VERSION, 1, 0);
-	for (pg = 0; pg < 2; pg++)
-		draw_page(pg);
-	draw_choices(side, level);
-}
-
-/* (for a photo from someone with the real machine) */
-static void speed_line(int y, const char *game, int tenths)
-{
-	char s[40], n[8];
-	char *q = s;
-	const char *p;
-
-	for (p = game; *p; p++)
-		*q++ = *p;
-	number(n, tenths / 10);
-	for (p = n; *p; p++)
-		*q++ = *p;
-	*q++ = '.', *q++ = '0' + tenths % 10, *q = 0;
-	centered(bg, 256, y, s, 2, 0);
-}
-
-void draw_speed(int two, int one)
-{
-	int pg;
-
-	crowd(bg);
-	frame(bg, 96, 60, 416, 270, 1, 0);
-	frame(bg, 99, 63, 413, 267, 1, 0);
-	centered(bg, 256, 80, "SPEED TEST", 3, 0);
-	speed_line(122, "2 ON 2: ", two);
-	speed_line(146, "1 ON 1: ", one);
-	centered(bg, 256, 172, "PICTURES A SECOND. THE GOAL IS 30", 1, 0);
-	centered(bg, 256, 200, "ON A REAL MAC? SEND US A PHOTO:", 1, 0);
-	centered(bg, 256, 214, "GITHUB.COM/SHACKELFORD-CREATIVE/BIT-RINK-NUGGET", 1, 0);
-	centered(bg, 256, 244, "SPACE: BACK TO THE MENU    V" VERSION, 1, 0);
-	for (pg = 0; pg < 2; pg++)
-		draw_page(pg);
 }
 
 int draw_open(void)

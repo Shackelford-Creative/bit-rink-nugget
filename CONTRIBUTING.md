@@ -10,7 +10,7 @@ on a real Macintosh, or a clearer sentence.
 | A real Mac Plus, SE, Classic or Lisa | Take one of the [hardware tests](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9) |
 | Any computer with a C compiler | Work on the rules, the drawing or the menu. No emulator needed |
 | 68000 experience | Make drawing faster. 2-on-2 is just under its goal of 30 frames a second |
-| A good eye | Improve the black and white art (`tools/art`) |
+| A good eye | Improve the black and white art ([art/](art/README.md)) |
 
 For something big, or anything that changes how the game plays, please open an issue first, so that no work is
 wasted.
@@ -26,7 +26,7 @@ You need git and a C compiler (`cc`).
 That builds and runs the unit tests in a few seconds. Most changes need nothing more.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where everything is. In short: `src/engine.c` is the rules (`src/shootout.c` the shootout's),
-`src/draw.c` the screens, `src/main.c` the menu and the loop, and `src/plat_mac.c` the Macintosh.
+`src/draw.c` the rink and play, `src/screens.c` the menu and the box score, `src/main.c` the menu and the loop, and `src/plat_mac.c` the Macintosh.
 
 ## Go further
 

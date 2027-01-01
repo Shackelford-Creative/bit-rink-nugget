@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # base.sh: in Nugget's build container (or with its folders in the same
 # places), after its single-disk system is built (userland/build-userland.sh
-# and docker/kbuild.sh without NET): makes the one-disk Bit Rink's system from
+# and docker/kbuild.sh without NET): makes the one-disk game's system from
 # it in ~/work/onedisk, all but the game. HERE: this folder.
+# GAME, GAME_TITLE, LOGO: its name, and the file with its logo (build.sh).
 #   kernel.gz, kernel.size    the kernel, its own logo at the top of the messages
 #   root/                     the root, with a smaller BusyBox and the desktop
 #   boot.bin, stage2.bin      the loader, under its own name
@@ -13,16 +14,16 @@ U=/userland
 O=$W/onedisk
 P=m68k-macplus-uclinux-uclibc-
 FLTHDR=$(ls /home/build/x-tools/*/bin/*flthdr | head -1)
-LOGO=/src/linux/arch/m68k/68000/macplus/nugget_logo.h
+KLOGO=/src/linux/arch/m68k/68000/macplus/nugget_logo.h
 mkdir -p $O/made
 
 echo "one disk: the kernel"
 [ -d $W/kbuild-onedisk ] || cp -a $W/kbuild $W/kbuild-onedisk
-cp $LOGO $O/made/nugget_logo.h
-trap 'cp $O/made/nugget_logo.h $LOGO' EXIT
-python3 -I /out/mklogo.py $HERE/logo.txt > $LOGO
+cp $KLOGO $O/made/nugget_logo.h
+trap 'cp $O/made/nugget_logo.h $KLOGO' EXIT
+python3 -I /out/mklogo.py $LOGO > $KLOGO
 make -C /src/linux O=$W/kbuild-onedisk ARCH=m68k CROSS_COMPILE=$P -j$(nproc) > $O/made/kernel.log 2>&1 || { tail -30 $O/made/kernel.log; exit 1; }
-cp $O/made/nugget_logo.h $LOGO
+cp $O/made/nugget_logo.h $KLOGO
 V=$W/kbuild-onedisk/vmlinux
 bss=0x$(${P}nm $V | awk '/ __bss_start$/{print $1}')
 ${P}objcopy -O binary --pad-to=$bss $V $O/made/kernel.bin
@@ -59,11 +60,12 @@ while read -r p; do
 done < $O/made/busybox/busybox.links
 ln -sf nugdesk $R/bin/desktop
 for a in Eyes NugMon NugTerm; do ln -sf /bin/nugdesk $R/apps/$a; done
-{ printf '\033[H\033[2J'; cat $HERE/logo.txt; echo; } > $R/etc/banner
+{ printf '\033[H\033[2J'; cat $LOGO; echo; } > $R/etc/banner
 cat > $R/etc/rc <<'RC'
 cat /etc/banner
-echo 'Starting Bit Rink. Q in its menu goes to the desktop.'
+echo 'Starting @GAME@. Q in its menu goes to the desktop.'
 RC
+sed -i "s/@GAME@/$GAME/" $R/etc/rc
 cp $W/rootfs/etc/profile $R/etc/profile
 
 echo "one disk: the loader"

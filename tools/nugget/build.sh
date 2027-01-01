@@ -12,6 +12,8 @@ NUGGET=0f9b1b412f5157dfa1afc3e47dc1fc86f25b4830
 LINUX=4fa7985a3433f5815a558b7a099d6498aa5cef9b
 WINDOWS=3b20527696f29ddd6726f291400895a034fbec0a
 HERE=$(cd "$(dirname "$0")/../onedisk" && pwd)
+LOGO=$HERE/../../art/logo.txt
+[ -f "$LOGO" ] || LOGO=$HERE/logo.txt
 mkdir -p "$1"
 D=$(cd "$1" && pwd)
 S=$D/src
@@ -64,6 +66,7 @@ cp "$D/out/image.bin" "$D/image.bin"
 # the one-disk version's: Nugget's single-disk system first, then ours from it
 chmod a+rwX "$S/src/linux/arch/m68k/68000/macplus" "$S/src/linux/arch/m68k/68000/macplus/nugget_logo.h"
 docker run --rm -e CROSS=m68k-macplus-uclinux-uclibc- -e HERE=/onedisk -v "$HERE:/onedisk:ro" \
+  -e GAME="$(sh "$HERE/../game.sh" GAME)" -e GAME_TITLE="$(sh "$HERE/../game.sh" GAME_TITLE)" -e LOGO=/logo.txt -v "$LOGO:/logo.txt:ro" \
   -v "$D/x-tools:/home/build/x-tools" -v "$D/work:/home/build/work" \
   -v "$S/src:/src" -v "$S:/out" -v "$S/docker:/scripts" -v "$S/floppy:/floppy" -v "$S/userland:/userland" \
   -v "$S/desktop:/desktop" -v "$S/hfs:/hfs" -v "$S/doom:/doom" macplus-build bash -c '

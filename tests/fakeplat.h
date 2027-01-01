@@ -3,6 +3,7 @@
  * them, a clock the test moves, and keys the test holds */
 #include "../src/engine.h"
 #include "../src/draw.h"
+#include "../src/game.h"
 
 #define PAGE	(STRIDE * SH)
 #define GUARD	256
@@ -24,7 +25,7 @@ static int art_cut, art_mark = -1;
 const unsigned char *plat_art(unsigned long *n)
 {
 	static unsigned char art[32768];
-	FILE *f = fopen("art/bit-rink.art", "rb");
+	FILE *f = fopen(ART_FILE, "rb");
 
 	*n = f ? fread(art, 1, sizeof art, f) : 0;
 	if (f)
@@ -44,6 +45,11 @@ unsigned long plat_ticks(void) { return ticks; }
 unsigned plat_keys(void) { if (each_frame) each_frame(); return keys; }
 int plat_closed(void) { return closed; }
 void plat_beep(int hz, int ms) { beeps++; (void)hz; (void)ms; }
+
+static unsigned char saved[64];
+static int nsaved, saves;
+void plat_save(const void *from, int n) { memcpy(saved, from, nsaved = n); saves++; }
+int plat_load(void *to, int n) { n = n < nsaved ? n : nsaved; memcpy(to, saved, n); return n; }
 
 void *plat_mem(unsigned long n)
 {
