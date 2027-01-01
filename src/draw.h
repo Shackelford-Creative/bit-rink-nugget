@@ -4,6 +4,8 @@
 #include "plat.h"
 
 int draw_open(void);			/* its memory; 0 if there isn't enough */
+/* the glass, as it is now: call it when G.pane changes, or the ends do, then draw both pages */
+void draw_pane(void);
 void draw_sides(int switched);		/* which ends: gets the players ready */
 void draw_rink(void);			/* the whole rink screen, kept to one side */
 void draw_page(int page);		/* that, onto a page */

@@ -2,7 +2,7 @@
 
 A second way to get Bit Rink, beside the plain floppy: an 800K disk a Macintosh Plus, SE or Classic with 4 MB starts
 from, which goes straight into the game. Nothing else is needed. It is Nugget Linux's single-disk system with the
-game put in, and the shell tools the game doesn't need left out to make room. About 29 KB is left on the disk.
+game put in, and the shell tools the game doesn't need left out to make room. About 18 KB is left on the disk.
 
 | File | What it does |
 | --- | --- |

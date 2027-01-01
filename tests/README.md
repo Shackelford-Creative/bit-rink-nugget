@@ -54,7 +54,8 @@ which fails if the goals are 4 points off):
 | Legend | Bit Rink | 22.2% | 56.6% | 9.1% |
 | | This one | 22.4% | 57.8% | 7.7% |
 
-Not in the C rules yet: broken sticks, and the puck leaving the ice (broken glass, over the boards).
+The chances of a broken stick, of broken glass and of a puck over it are Bit Rink's, and the unit tests measure
+them. The crew that puts the glass in isn't drawn.
 
 GitHub Actions runs all of these on every push (`.github/workflows/tests.yml`), with five simulated minutes a
 level on the 68000 (`tools/sim`), which fails under 30 frames a second.

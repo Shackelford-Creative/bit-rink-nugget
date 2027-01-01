@@ -47,6 +47,7 @@ The rules carry over and the code does not. Bit Rink’s rules live in about 4,7
 | --- | --- |
 | 1-on-1, and 2-on-2 with a teammate and goalies | Kept |
 | Three 1-minute periods, sudden-death overtime, then a shootout | Kept |
+| Broken sticks, broken glass, pucks over the glass | Kept. The crew that puts new glass in isn’t drawn |
 | Rookie, Pro and Legend | Kept |
 | Fourteen teams, their names and goalies | Kept, with each crest redrawn in black and white |
 | Shoot, pass, pass back, faceoffs | Kept |
@@ -160,7 +161,7 @@ for playing at once on a Mac with nothing else set up. It can’t install to a h
 first, and then the game is offered for the games disk that comes with Nugget Linux. Nugget has no store or catalog:
 its games are in its own repository, and its author decides. William is asked before anything is sent.
 
-**Installable.** To keep the game, the player drags Bit Rink from the floppy into the Games folder on Nugget HD, and it is in the Apps menu from then on. This is how Nugget Linux installs every app, so no installer is written. The game is one file with its art inside it, about 71 KB on the Mac with the shootout in. That is about 1.5% of the 5 MB hard disk, and it fills less than a tenth of the floppy, so other apps can share the same floppy.
+**Installable.** To keep the game, the player drags Bit Rink from the floppy into the Games folder on Nugget HD, and it is in the Apps menu from then on. This is how Nugget Linux installs every app, so no installer is written. The game is one file with its art inside it, about 79 KB on the Mac so far. That is about 1.6% of the 5 MB hard disk, and it fills less than a tenth of the floppy, so other apps can share the same floppy.
 
 **The Lisa.** Nugget Linux keeps the Lisa’s apps on its ProFile hard disk, and its documents give no way to add an app from a floppy. Until a way is found, the Lisa gets the game as a copy of Nugget’s Lisa disk image with Bit Rink added, built by a script in the repository. How the Lisa takes an added app is checked in build step 3.
 

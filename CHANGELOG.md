@@ -13,6 +13,8 @@ The first version.
   yours.
 - The shootout: best of 5, then sudden death. It settles a game still tied after overtime, and can be played by
   itself from the menu.
+- Sticks break on hard shots, glass breaks behind the nets, and now and then the puck goes over it. Play then starts
+  again from the nearest end's face-off dot.
 - A floppy for Nugget Linux on a Macintosh Plus, SE or Classic with 4 MB. The game can be copied to a hard disk.
 - A one-disk version that starts the Mac straight into the game.
 - A speed test in the menu, for real machines.

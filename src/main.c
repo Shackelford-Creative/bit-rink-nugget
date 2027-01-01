@@ -11,7 +11,11 @@ static void sounds(void)
 		plat_beep(e & EV_GOAL_YOU ? 880 : 220, 90);
 	else if (e & (EV_HORN | EV_FINAL))
 		plat_beep(165, 100);
-	else if (e & EV_PULLED)
+	else if (e & EV_GLASS)
+		plat_beep(3000, 120);
+	else if (e & EV_SNAP)
+		plat_beep(1800, 25);
+	else if (e & (EV_PULLED | EV_STICK))
 		plat_beep(990, 60);
 	else if (e & EV_WHISTLE)
 		plat_beep(2000, 60);
@@ -91,8 +95,22 @@ static void new_ends(void)
 	int pg;
 
 	draw_sides(!(G.period & 1));
+	draw_pane();
 	for (pg = 0; pg < 2; pg++)
 		draw_page(pg);
+}
+
+/* the keys, as the rules take them */
+static void to_input(unsigned k, struct input *in)
+{
+	in->dx = !!(k & K_RIGHT) - !!(k & K_LEFT);
+	in->dy = !!(k & K_DOWN) - !!(k & K_UP);
+	in->shoot = !!(k & K_SHOOT);
+	in->pass = !!(k & K_PASS);
+	in->call = !!(k & K_CALL);
+	in->pull = !!(k & K_PULL);
+	if (!(G.period & 1))
+		in->dx = -in->dx, in->dy = -in->dy;
 }
 
 /* a game: 0 to leave it. 2: the speed test's over */
@@ -100,7 +118,7 @@ static int play(int side, int level)
 {
 	unsigned k = 0, was = ~0u;
 	unsigned long last;
-	int period, paused = 0;
+	int period, pane = 0, paused = 0;
 
 	engine_start(level, side, test_end ? 1 : plat_ticks() * 2654435761u + 1);
 	draw_rink();
@@ -124,7 +142,7 @@ static int play(int side, int level)
 				return 2;
 			}
 			test_pictures++;
-			k = test_keys();
+			k = 0;
 		}
 		if (k & ~was & K_PAUSE)
 			paused = !paused;
@@ -133,24 +151,20 @@ static int play(int side, int level)
 		if (G.phase == PH_BREAK && G.period < 3 && k & ~was & (K_SHOOT | K_OK))
 			G.left = 1;
 		was = k;
-		in.dx = !!(k & K_RIGHT) - !!(k & K_LEFT);
-		in.dy = !!(k & K_DOWN) - !!(k & K_UP);
-		in.shoot = !!(k & K_SHOOT);
-		in.pass = !!(k & K_PASS);
-		in.call = !!(k & K_CALL);
-		in.pull = !!(k & K_PULL);
-		if (!(G.period & 1))
-			in.dx = -in.dx, in.dy = -in.dy;
+		to_input(k, &in);
 		/* the rules go by the clock, whatever the drawing manages (but a long
 		 * stop, such as a disk's, isn't made up for) */
 		if (n > 6)
 			n = 6;
 		while (!paused && n-- > 0) {
+			/* (new ones each step, so it's the same game however fast it draws) */
+			if (test_end)
+				to_input(test_keys(), &in);
 			engine_step(&in);
 			sounds();
 		}
-		if (G.period != period) {
-			period = G.period;
+		if (G.period != period || G.pane != pane) {
+			period = G.period, pane = G.pane;
 			new_ends();
 		}
 		plat_wait();

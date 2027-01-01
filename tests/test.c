@@ -633,6 +633,151 @@ out:
 	CHECK(extra > 2000, "the extra skater plays: %d steps with the puck", extra);
 }
 
+/* ---- broken sticks and glass ---- */
+
+/* play on, with the puck alone at (x, y) */
+static void again(double x, double y, double vx, double vy)
+{
+	int i;
+
+	G.phase = PH_LIVE;
+	G.clock = PERIOD;
+	for (i = 0; i < G.n; i++) {
+		G.sk[i].p.x = POS(15), G.sk[i].p.y = POS(40) + i * POS(8);
+		G.sk[i].v.x = G.sk[i].v.y = 0;
+		G.m[i].fumble = 30, G.m[i].bare = 0;
+	}
+	G.pass_to = G.held_by = G.timer_by = G.shot_by = -1;
+	G.still = G.pinned = G.lift = G.charge = G.was_down = 0;
+	G.pk.x = POS(x), G.pk.y = POS(y), G.pv.x = VEL(vx), G.pv.y = VEL(vy);
+}
+
+static void alone(double x, double y, double vx, double vy)
+{
+	engine_start(PRO, side, 42);
+	while (G.phase != PH_LIVE)
+		engine_step(&none);
+	again(x, y, vx, vy);
+}
+
+static void broken(void)
+{
+	static const struct { double x, y; int pane, dx, dy; } at[] = {
+		{ 34, 8, 1, 22, 24 }, { 50, 8, 2, 62, 24 }, { 34, 96, 3, 22, 80 }, { 50, 96, 4, 62, 80 },
+	};
+	int i, k, n, skip, snaps = 0, panes = 0, over = 0;
+	const int tries = 20000;
+
+	group = side == 1 ? "sticks and glass" : "sticks and glass, 2 on 2";
+	/* a hard shot breaks a stick now and then */
+	for (i = 0; i < tries; i++) {
+		struct input in = { 0, 0, 1, 0, 0, 0 };
+
+		if (!i)
+			alone(42, 54, 0, 0);
+		again(42, 54, 0, 0);
+		G.seed = 7919u * (i + 1);
+		G.m[0].fumble = 0;
+		G.sk[0].p.x = POS(42), G.sk[0].p.y = POS(60);
+		G.timer_by = 0, G.timer_left = 10;
+		engine_step(&in);
+		if (G.events & EV_SNAP) {
+			snaps++;
+			CHECK(G.m[0].bare >= SECS(3.5) - 1 && G.m[0].bare <= SECS(5), "a new one in %d", G.m[0].bare);
+			CHECK(!(G.events & EV_SHOT) && hypot(G.pv.x, G.pv.y) < VEL(40), "no shot");
+			CHECK(!has_puck(0), "no stick, no puck");
+			CHECK(G.bits_left > 0, "it's on the ice");
+		} else
+			CHECK(G.events & EV_SHOT, "a shot");
+	}
+	CHECK(fabs(snaps / (double)tries - (side == 1 ? .012 : .006)) < .0025, "%d sticks of %d", snaps, tries);
+	/* without one: no poke, the body blocks, and then the new one comes */
+	alone(42, 50, 0, 0);
+	G.m[0].bare = 20, G.m[0].fumble = 0;
+	G.sk[0].p.x = POS(42), G.sk[0].p.y = POS(56.5);
+	for (i = n = 0; i < 20; i++) {
+		engine_step(&none);
+		n += !!(G.events & EV_STICK);
+	}
+	CHECK(n == 1 && !G.m[0].bare && has_puck(0), "a new stick");
+	/* the glass behind the nets, by a hard, high shot */
+	for (k = 0; k < 4; k++) {
+		const double up = k < 2 ? -1 : 1;
+
+		for (i = n = 0; i < 2000; i++) {
+			int t;
+
+			if (!i)
+				alone(at[k].x, at[k].y, 0, 0);
+			again(at[k].x, at[k].y, 0, up * 120);
+			G.pane = 0, G.seed = 7919u * (i + 1);
+			G.shot_by = YOU, G.shot_high = i & 1, G.shot_age = 5;
+			for (t = 0; t < 8 && G.phase == PH_LIVE; t++)
+				engine_step(&none);
+			if (G.phase == PH_LIVE)
+				continue;
+			CHECK(G.shot_high && G.phase == PH_REPAIR && G.pane == at[k].pane, "pane %d, not %d", G.pane, at[k].pane);
+			CHECK(G.dot.x == at[k].dx * 256 && G.dot.y == at[k].dy * 256, "the face-off's at the nearest dot");
+			n++;
+		}
+		CHECK(fabs(n / 1000. - (side == 1 ? .16 : .09)) < .04, "pane %d broke %d of 1000", k + 1, n);
+		panes += n;
+		/* mended, or skipped and left: then a puck goes through */
+		for (skip = 0; skip < 2; skip++) {
+			struct input in = { 0, 0, 0, 0, 0, 0 };
+
+			alone(at[k].x, at[k].y, 0, up * 100);
+			G.phase = PH_REPAIR, G.left = REPAIR, G.crew = 0, G.pane = at[k].pane;
+			G.dot.x = at[k].dx * 256, G.dot.y = at[k].dy * 256;
+			for (i = 0; i < 600 && G.phase == PH_REPAIR; i++) {
+				in.shoot = skip && i == 100;
+				engine_step(&in);
+			}
+			CHECK(i == (skip ? 101 : REPAIR), "the crew took %d", i);
+			CHECK(G.phase == PH_FACEOFF && G.pane == (skip ? at[k].pane : 0), "pane %d is left", G.pane);
+			for (i = 0; i < 100 && G.phase == PH_FACEOFF; i++)
+				engine_step(&none);
+			CHECK(fabs(UX(G.pk) - at[k].dx) < .1 && fabs(UY(G.pk) - at[k].dy) < .1, "the puck's at the dot");
+			for (i = 0; i < G.n; i++)
+				CHECK(board_distance(G.sk[i].p.x >> 16, G.sk[i].p.y >> 16) < -FX(3.4), "skater %d lines up on the ice", i);
+			CHECK(fabs(UY(G.sk[0].p) - at[k].dy - 10) < .5 && fabs(UY(G.sk[G.cpu].p) - at[k].dy + 10) < .5, "over the dot");
+			if (!skip)
+				continue;
+			again(at[k].x, at[k].y, 0, up * 50);
+			for (i = 0; i < 20 && G.phase == PH_LIVE; i++)
+				engine_step(&none);
+			CHECK(G.phase == PH_FACEOFF && G.out == OUT_GAP && (G.events & EV_OUT), "out through the gap");
+		}
+	}
+	CHECK(panes > 200, "%d panes", panes);
+	n = 0;
+	/* over the glass: only up off the ice, and rarely */
+	for (i = 0; i < 40000; i++) {
+		if (!i)
+			alone(12, 14, 0, 0);
+		again(10, 14, -85, 0);
+		G.seed = 7919u * (i + 1);
+		G.lift = i & 1 ? 20 : 0, G.out = 0;
+		engine_step(&none), engine_step(&none), engine_step(&none), engine_step(&none), engine_step(&none);
+		if (G.phase != PH_LIVE)
+			over++, n = i & 1 && G.out == OUT_OVER ? n : -1;
+	}
+	CHECK(n >= 0, "only a puck in the air");
+	CHECK(over > 30 && over < 95, "%d of 20000 over the glass", over);
+	/* a broken pane is mended at the next long break, and not in a skipped one */
+	for (k = 0; k < 2; k++) {
+		alone(42, 52, 0, 0);
+		G.pane = 2, G.clock = 1;
+		engine_step(&none);
+		CHECK(G.phase == PH_BREAK && G.pane == 2, "a break");
+		if (k)
+			G.left = 1;
+		while (G.phase == PH_BREAK)
+			engine_step(&none);
+		CHECK(G.period == 2 && G.pane == (k ? 2 : 0) && G.dot.x == FX(42), "pane %d after it", G.pane);
+	}
+}
+
 /* ---- the shootout ---- */
 
 /* to your try, or the CPU's */
@@ -763,6 +908,7 @@ int main(void)
 	same_again();
 	pulling();
 	late_games();
+	broken();
 	shootout();
 	shootout_scores();
 	side = 2;
@@ -772,5 +918,6 @@ int main(void)
 	same_again();
 	pulling();
 	late_games();
+	broken();
 	return checked("rules");
 }

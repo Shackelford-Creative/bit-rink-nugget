@@ -9,6 +9,7 @@
 static void fresh(void)
 {
 	draw_sides(!(G.period & 1));
+	draw_pane();
 	draw_page(0);
 	draw_page(1);
 }
@@ -77,13 +78,13 @@ static void no_trails(int tied)
 	group = tied ? "trails, tiebreaker" : !side ? "trails, shootout" : side == 1 ? "trails" : "trails, 2 on 2";
 	for (level = ROOKIE; level <= LEGEND; level++) {
 		static unsigned char kept[PAGE];
-		int period, pg = 0;
+		int period, pane, pg = 0;
 		u32 r = 77 + level;
 
 		start(level);
 		if (tied)
 			G.period = OVERTIME, G.clock = SECS(1), fresh();
-		period = G.period;
+		period = G.period, pane = G.pane;
 		for (i = 0; i < 9000 && G.phase != PH_OVER; i++) {
 			struct input in = { rnd(&r) % 3 - 1, rnd(&r) % 3 - 1, (i >> 2) & 1, (i >> 5) & 1, (i >> 7) & 1, (i >> 4) & 1 };
 			int n = 1 + (i % 3), k;
@@ -92,8 +93,8 @@ static void no_trails(int tied)
 				in.dx = G.pk.x > G.sk[0].p.x ? 1 : -1, in.dy = G.pk.y > G.sk[0].p.y ? 1 : -1;
 			for (k = 0; k < n; k++)
 				engine_step(&in);
-			if (G.period != period)
-				period = G.period, fresh();
+			if (G.period != period || G.pane != pane)
+				period = G.period, pane = G.pane, fresh();
 			pg ^= 1;
 			called += G.call > 0;
 			draw_game(pg);
@@ -271,8 +272,69 @@ static void bench(void)
 				/* (and its notes: the page is drawn again clean, now and then) */
 				draw_page(!k), draw_game(!k);
 			}
-			CHECK(G.extra < 0 || G.pulls[who] > 1 || G.phase == PH_LIVE, "back after the whistle");
+			CHECK(G.extra < 0 || G.pulls[who] > 1 || G.phase == PH_LIVE || G.phase == PH_GOAL, "back after the whistle");
 		}
+	CHECK(!bad, "%d pictures were not what a clean drawing is", bad);
+	CHECK(inside(), "drew off the page");
+}
+
+/* broken sticks and glass, and the puck in the crowd: each put back just as it was */
+static void broken(void)
+{
+	static unsigned char whole[PAGE], gap[PAGE];
+	int pane, end, i, n, bad = 0, seen = 0;
+
+	group = "sticks and glass";
+	start(PRO);
+	for (end = 0; end < 2; end++) {
+		G.period = 1 + end, G.pane = 0, fresh();
+		memcpy(whole, plat_page(0), PAGE);
+		for (pane = 1; pane <= 4; pane++) {
+			const int top = (pane < 3) != end, right = (pane & 1) == end, x = 130 + (right ? 133 : 89), y = top ? 18 : 312;
+
+			G.pane = pane, fresh();
+			memcpy(gap, plat_page(0), PAGE);
+			for (i = n = 0; i < PAGE; i++)
+				n += gap[i] != whole[i];
+			CHECK(n > 20 && n < 60, "end %d, pane %d: %d bytes", end, pane, n);
+			CHECK(ink(0, x, y, x + 30, y + 12) > 190, "end %d, pane %d: a hole there", end, pane);
+			G.pane = 0, fresh();
+			CHECK(!memcmp(whole, plat_page(0), PAGE), "mended");
+		}
+	}
+	/* everything there is to draw, a step at a time, against a clean page */
+	for (end = 0; end < 2; end++) {
+		struct input in = { 0, 0, 0, 0, 0, 0 };
+
+		start(PRO);
+		G.period = 1 + end, G.phase = PH_LIVE, fresh();
+		for (i = 0; i < 1500; i++) {
+			if (i % 700 == 5) {
+				n = i / 700 + end;
+				G.m[n % G.n].bare = 200, G.bits_left = 150, G.bits = G.sk[n % G.n].p;
+				if (n & 1)
+					G.m[0].bare = 120;
+			}
+			if (i % 700 == 300) {
+				G.pane = 1 + end * 2 + i / 700, G.phase = PH_REPAIR, G.left = REPAIR, G.crew = 0;
+				G.dot.x = FX(22), G.dot.y = end ? FX(24) : FX(80), fresh();
+			}
+			if (i % 700 == 500 && G.phase == PH_FACEOFF)
+				G.out = 1 + (i > 700), G.left = SECS(3);
+			in.dx = (i >> 5) % 3 - 1, in.dy = (i >> 6) % 3 - 1;
+			n = G.pane * 8 + G.period;
+			engine_step(&in), engine_step(&in);
+			if (n != G.pane * 8 + G.period)
+				fresh();
+			draw_game(i & 1);
+			seen |= 1 << G.phase;
+			draw_page(!(i & 1)), draw_game(!(i & 1));
+			if (memcmp(plat_page(0), plat_page(1), PAGE) && !bad++)
+				printf("first at end %d, step %d, phase %d\n", end, i, G.phase);
+			/* (and back to where it can be drawn a bit at a time) */
+		}
+	}
+	CHECK(seen >> PH_REPAIR & 1, "a repair");
 	CHECK(!bad, "%d pictures were not what a clean drawing is", bad);
 	CHECK(inside(), "drew off the page");
 }
@@ -360,10 +422,12 @@ int main(void)
 	shifts();
 	numbers();
 	bench();
+	broken();
 	marks();
 	side = 0;
 	no_trails(0);
 	side = 2;
+	broken();
 	no_trails(1);
 	no_trails(0);
 	everywhere();

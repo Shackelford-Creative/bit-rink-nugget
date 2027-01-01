@@ -132,6 +132,33 @@ def arrow():
     c.edge(WHITE)
     return c, (5, 5)
 
+def broken(c, x, y, flip):
+    """a stick in two: the shaft, and the blade a little way off"""
+    a = -1 if flip else 1
+    for k in range(11):
+        for t in (0, 1): c.set(x + k, y + (k * a) // 2 + t, BLACK)
+    for k in range(5):
+        for t in (0, 1): c.set(x + 14 + k, y + 2 * a + (k * a) // 2 + t, BLACK)
+    for k in range(5): c.set(x + 19 + k, y + 4 * a, BLACK); c.set(x + 19 + k, y + 4 * a + 1, BLACK)
+
+def pieces():
+    """a broken stick on the ice"""
+    c = Canvas(18, 7, False)
+    broken(c, 2, 2, False)
+    c.edge(WHITE)
+    return c, (8, 3)
+
+def bare():
+    """the bubble over whoever's playing without one"""
+    c = Canvas(22, 12, False)
+    for y in range(1, 13):
+        for x in range(1, 31): c.set(x, y, BLACK if y in (1, 12) or x in (1, 30) else WHITE)
+    for r in range(3):
+        for x in range(13 + r, 18 - r): c.set(x, 13 + r, BLACK)
+    broken(c, 4, 4, False)
+    c.edge(WHITE)
+    return c, (10, 10.6)
+
 def hey(font):
     """the bubble in its place, while you call for the puck"""
     c = Canvas(20, 12, False)
@@ -169,6 +196,8 @@ FONT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'font.txt')
 FONT = {k: v.split('/') for k, v in (l.split() for l in open(FONT_FILE) if l.strip() and not l.startswith('//'))}
 PICS.append(('the arrow over you', arrow()))
 PICS.append(('calling for a pass', hey(FONT)))
+PICS.append(('a broken stick on the ice', pieces()))
+PICS.append(('without a stick', bare()))
 
 def main():
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src')

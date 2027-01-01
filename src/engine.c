@@ -232,7 +232,7 @@ int has_puck(int i)
 {
 	i16 dx = PX(G.pk) - PX(G.sk[i].p), dy = PY(G.pk) - PY(G.sk[i].p);
 
-	if (G.held_by >= 0 || ABS(dx) >= PLAYABLE || ABS(dy) >= PLAYABLE)
+	if (G.held_by >= 0 || ABS(dx) >= PLAYABLE || ABS(dy) >= PLAYABLE || G.m[i].bare)
 		return 0;
 	return puck_dist(i) < PLAYABLE;
 }
@@ -450,6 +450,37 @@ static void new_aim(int i)
 
 /* a shot by skater i: aimed is -1 left, 1 right, 0 for the side away from the
  * other skater, or the middle of an empty net */
+/* its stick breaks on the shot: the puck dribbles off, somewhere toward the net */
+static APART void snap(int i)
+{
+	struct skater *s = &G.sk[i];
+	const i16 a = rnd_in(&G.seed, RAD(-.6), RAD(.6)), speed = rnd_in(&G.seed, VEL(14), VEL(28));
+	vec n;
+
+	G.m[i].bare = rnd_in(&G.seed, SECS(3.5), SECS(5));
+	G.bits.x = s->p.x + (s->side == YOU ? POS(3) : -POS(3));
+	G.bits.y = s->p.y + (s->side == YOU ? -POS(3) : POS(3));
+	G.bits_left = SECS(3);
+	norm(FX(R_CX) - PX(G.pk), LINE(s->side) - PY(G.pk), &n);
+	G.pv.x = (MUL(s->v.x, 102) >> 8) + (i16)(MUL((MUL(n.x, icos(a)) - MUL(n.y, isin(a))) >> 14, speed) >> 14);
+	G.pv.y = (MUL(s->v.y, 102) >> 8) + (i16)(MUL((MUL(n.x, isin(a)) + MUL(n.y, icos(a))) >> 14, speed) >> 14);
+	G.touch = G.control = s->side;
+	if (G.timer_by == i)
+		G.timer_by = -1;
+	G.events |= EV_SNAP;
+}
+
+/* new ones for everyone, at a goal or a whistle */
+static void new_sticks(void)
+{
+	int i;
+
+	if (G.m[0].bare)
+		G.events |= EV_STICK;
+	for (i = 0; i < G.n; i++)
+		G.m[i].bare = 0;
+}
+
 static void shoot(int i, i16 speed, i16 error, int aimed)
 {
 	struct skater *s = &G.sk[i];
@@ -457,6 +488,12 @@ static void shoot(int i, i16 speed, i16 error, int aimed)
 	int j;
 	vec n;
 	const int empty = net_empty(s->side ^ 1) && !aimed;
+
+	/* (once every few games) */
+	if (speed >= VEL(100) && rnd(&G.seed) < (DUO ? CH(.006) : CH(.012))) {
+		snap(i);
+		return;
+	}
 
 	/* (the other skater: the one nearest the net) */
 	if (!aimed && !empty) {
@@ -488,6 +525,8 @@ static void shoot(int i, i16 speed, i16 error, int aimed)
 	high = (speed - VEL(60)) / (VEL(100) / 64);
 	high = CLAMP(high, 10, 42);
 	G.shot_high = (rnd(&G.seed) & 63) < high;
+	if (G.shot_high)
+		G.lift = SECS(.6);
 	G.shot_by = s->side;
 	G.shot_from.x = PX(s->p);
 	G.shot_from.y = PY(s->p);
@@ -539,12 +578,16 @@ static void hit_puck(int i)
 {
 	struct skater *s = &G.sk[i];
 	i16 dx = PX(G.pk) - PX(s->p), dy = PY(G.pk) - PY(s->p), d, rel, x, y;
-	const i16 m = REACH + PUCKR;
+	i16 m = REACH + PUCKR;
+	int bare;
 	vec n;
 
 	if (ABS(dx) >= m || ABS(dy) >= m || !can_play(i))
 		return;
 	d = norm(dx, dy, &n);
+	/* (without a stick only the body stops it, and it can't be controlled) */
+	if ((bare = G.m[i].bare))
+		m = BODY + PUCKR;
 	if (d >= m)
 		return;
 	if (!d)
@@ -557,6 +600,13 @@ static void hit_puck(int i)
 	rel = DOT(G.pv.x - s->v.x, G.pv.y - s->v.y, n);
 	if (rel >= 0)
 		return;
+	if (bare) {
+		rebound(&G.pv, &n, rel, 102);		/* (.4) */
+		G.pv.x += MUL(s->v.x, 77) >> 8;
+		G.pv.y += MUL(s->v.y, 77) >> 8;
+		G.touch = s->side;
+		return;
+	}
 	if (G.pass_to == i) {
 		/* soft hands: taken, not knocked away */
 		G.pv.x = s->v.x + (BY_ONE(MUL(n.x, VEL(4))));
@@ -570,6 +620,8 @@ static void hit_puck(int i)
 		rebound(&G.pv, &n, rel, 179);		/* (.7) */
 		G.pv.x += MUL(s->v.x, 77) >> 8;		/* (.3) */
 		G.pv.y += MUL(s->v.y, 77) >> 8;
+		if (rel < -VEL(60))
+			G.lift = SECS(.6);		/* (it pops up) */
 	}
 	rel = -rel;
 	if (rel > VEL(20) && !G.hit_gap) {
@@ -1615,7 +1667,7 @@ static void poke(void)
 	int there, who, i;
 
 	/* (not with a pass on its way to your side: that's early for a shot off it) */
-	if (G.poke_wait || your_pass())
+	if (G.poke_wait || G.m[0].bare || your_pass())
 		return;
 	who = -1;
 	EACH(i, CPU)
@@ -1879,7 +1931,7 @@ static void extra_on(int k)
 	s->side = k;
 	s->top = k ? L->top : VEL(60);
 	s->acc = k ? L->acc : ACC(300);
-	m->think = m->idea = m->fumble = m->crash = m->dash = m->look = m->open_wait = 0;
+	m->think = m->idea = m->fumble = m->bare = m->crash = m->dash = m->look = m->open_wait = 0;
 	m->open_off.x = m->open_off.y = 0;
 	G.extra = G.n++;
 	G.outlet = -1;
@@ -1957,9 +2009,66 @@ static void faceoff(i16 wait)
 {
 	G.phase = PH_FACEOFF;
 	G.left = wait + rnd_in(&G.seed, 0, SECS(.45));
+	cancel_charge();
+}
+
+static void to_center(void)
+{
 	G.dot.x = FX(R_CX);
 	G.dot.y = FX(R_CY);
-	cancel_charge();
+}
+
+/* play stops, and starts again from the dot nearest the puck */
+static void stop_play(void)
+{
+	G.events |= EV_WHISTLE;
+	goalies_back(0);
+	G.pv.x = G.pv.y = 0;
+	G.dot.x = PX(G.pk) < FX(R_CX) ? FX(22) : FX(62);
+	G.dot.y = PY(G.pk) < FX(R_CY) ? FX(24) : FX(80);
+}
+
+static APART void puck_out(int how)
+{
+	G.events |= EV_OUT;
+	stop_play();
+	faceoff(SECS(3.4));
+	G.out = how;
+}
+
+/* the puck's hit the boards, this hard: glass breaks, or it's out of the rink,
+ * once in a long while. 1 if play's stopped */
+static APART int glass(i16 hit)
+{
+	const i16 x = PX(G.pk), y = PY(G.pk);
+	const int top = y < FX(R_CY);
+	int pane = 0;
+
+	/* (two panes behind each net, either side of the goal light) */
+	if (top ? y <= FX(R_TOP + .1) + PUCKR : y >= FX(R_BOTTOM - .1) - PUCKR)
+		pane = x >= FX(29.5) && x <= FX(39.5) ? 1 : x >= FX(44.5) && x <= FX(54.5) ? 2 : 0;
+	if (pane && !top)
+		pane += 2;
+	if (pane && pane == G.pane && hit > VEL(30)) {
+		puck_out(OUT_GAP);
+		return 1;
+	}
+	if (pane && !G.pane && hit > VEL(90) && G.shot_by >= 0 && G.shot_high && G.shot_age < 60 &&
+	    rnd(&G.seed) < (DUO ? CH(.09) : CH(.16))) {
+		G.pane = pane;
+		G.events |= EV_GLASS;
+		stop_play();
+		cancel_charge();
+		G.crew = 0;
+		G.phase = PH_REPAIR;
+		G.left = REPAIR;
+		return 1;
+	}
+	if (G.lift && hit > VEL(70) && (y < FX(LINE_TOP + 2) || y > FX(LINE_BOT - 2)) && rnd(&G.seed) < CH(.003)) {
+		puck_out(OUT_OVER);
+		return 1;
+	}
+	return 0;
 }
 
 static void line_up(void)
@@ -1969,9 +2078,19 @@ static void line_up(void)
 
 	for (i = 0; i < G.n; i++) {
 		struct skater *s = &G.sk[i];
-		const int w = i != FIRST(s->side);
-		i16 tx = G.dot.x + (!w ? 0 : i == G.extra ? -wing[s->side][0] * FX(1) : wing[s->side][0] * FX(1));
-		i16 ty = G.dot.y + (w ? wing[s->side][1] * FX(1) : s->side == YOU ? FX(10) : -FX(10));
+		const int w = i != FIRST(s->side), down = s->side == YOU ? 1 : -1;
+		i16 tx = G.dot.x, ty = G.dot.y;
+
+		if (!w)
+			ty += down * FX(10);
+		else if (G.dot.x == FX(R_CX)) {
+			tx += (i == G.extra ? -wing[s->side][0] : wing[s->side][0]) * FX(1);
+			ty += wing[s->side][1] * FX(1);
+		} else {
+			/* (at an end's, on the hash marks toward the middle) */
+			tx += (i == G.extra) == (tx < FX(R_CX)) ? -FX(9) : FX(9);
+			ty += down * FX(4);
+		}
 
 		/* (a tenth of the way there each step) */
 		s->p.x += MUL(tx - PX(s->p), 26) << 8;
@@ -1986,7 +2105,8 @@ static void line_up(void)
 	G.pv.x = G.pv.y = 0;
 	G.pass_to = G.held_by = G.shot_by = G.timer_by = -1;
 	G.rebound_age = 32000;
-	G.still = G.pinned = 0;
+	G.still = G.pinned = G.lift = 0;
+	new_sticks();
 	for (i = 0; G.goalies && i < 2; i++)
 		if (G.net[i] == IN_NET)
 			goalie_home(i);
@@ -2008,6 +2128,8 @@ static void end_period(void)
 {
 	cancel_charge();
 	goalies_back(0);
+	new_sticks();
+	G.crew = 0;
 	if (G.period < 3 || (G.period == 3 && G.goals[YOU] == G.goals[CPU])) {
 		G.events |= EV_HORN;
 		G.phase = PH_BREAK;
@@ -2022,6 +2144,7 @@ static void scored(int side)
 	G.shots[side]++;
 	G.into_empty = net_empty(side ^ 1);
 	G.empty[side] += G.into_empty;
+	new_sticks();
 	goalies_back(1);
 	G.pv.x = G.pv.y = 0;
 	G.pass_to = -1;
@@ -2067,6 +2190,8 @@ static void move_puck(void)
 			G.events |= EV_BOARDS;
 			G.board_gap = SECS(.12);
 		}
+		if (hit > VEL(30) && glass(hit))
+			return;
 		y = PY(G.pk);
 		if (y < FX(LINE_TOP + 3) || y > FX(LINE_BOT - 3)) {
 			int top = y < FX(R_CY);
@@ -2152,6 +2277,7 @@ static void watch_puck(void)
 	if (G.still > SECS(4) || G.pinned > SECS(6)) {
 		G.events |= EV_WHISTLE;
 		goalies_back(0);
+		to_center();
 		faceoff(SECS(1.4));
 	}
 }
@@ -2192,6 +2318,7 @@ void engine_start(int level, int side, u32 seed)
 		shootout_start(0);
 		return;
 	}
+	to_center();
 	faceoff(SECS(3.6));
 	line_up();
 }
@@ -2229,6 +2356,7 @@ void engine_step(const struct input *in)
 		line_up();
 		move_goalies();
 		if (--G.left <= 0) {
+			G.out = G.bits_left = 0;
 			start_draw();
 			for (i = 1; i < G.n; i++) {
 				G.m[i].think = 0;
@@ -2245,7 +2373,11 @@ void engine_step(const struct input *in)
 			DOWN(G.m[i].fumble);
 			DOWN(G.m[i].crash);
 			DOWN(G.m[i].dash);
+			if (G.m[i].bare && !--G.m[i].bare && !i)
+				G.events |= EV_STICK;
 		}
+		DOWN(G.bits_left);
+		DOWN(G.lift);
 		DOWN(G.call);
 		if (G.timer_by >= 0 && --G.timer_left <= 0)
 			G.timer_by = -1;
@@ -2294,14 +2426,29 @@ void engine_step(const struct input *in)
 				finish();
 			else if (G.clock <= 0)
 				end_period();
-			else
+			else {
+				to_center();
 				faceoff(SECS(1.4));
+			}
 		}
 		break;
+	case PH_REPAIR:
+		line_up();
+		move_goalies();
+		if (++G.crew >= FIXED)
+			G.pane = 0;
+		/* (skipped before that, and it stays broken) */
+		if (--G.left <= 0 || (G.crew > SECS(.5) && in->shoot && !G.was_down))
+			faceoff(SECS(1.4));
+		break;
 	case PH_BREAK:
+		/* (a crew's out with the ice resurfacer) */
+		if (G.period < 3 && ++G.crew >= SECS(6))
+			G.pane = 0;
 		if (--G.left <= 0) {
 			G.period++;
 			G.clock = PERIOD;
+			to_center();
 			faceoff(SECS(3.6));
 		}
 		break;

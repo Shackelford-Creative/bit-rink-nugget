@@ -31,7 +31,8 @@
 enum { ROOKIE, PRO, LEGEND };
 enum { YOU, CPU };		/* the two sides */
 enum { PH_FACEOFF, PH_DRAW, PH_LIVE, PH_GOAL, PH_BREAK, PH_OVER,
-	PH_READY, PH_ATTEMPT, PH_TRIED };	/* (a shootout's: before a try, it, and how it went) */
+	PH_READY, PH_ATTEMPT, PH_TRIED,
+	PH_REPAIR };	/* (a shootout's: before a try, it, and how it went. Then new glass going in) */
 
 #define NSKATERS	5	/* the most there are; G.n play */
 #define PERIOD		3600	/* a minute, in steps */
@@ -45,13 +46,20 @@ enum {
 	EV_SHOT = 16, EV_SAVE = 32, EV_POST = 64, EV_BOARDS = 128, EV_HIT = 256,
 	EV_CHECK = 512, EV_HORN = 1024, EV_FINAL = 2048, EV_DRAW_WON = 4096,
 	EV_DRAW_LOST = 8192, EV_REBOUND = 16384, EV_PASS = 32768,
-	EV_PULLED = 65536L	/* a goalie's off to the bench */
+	EV_PULLED = 65536L,	/* a goalie's off to the bench */
+	EV_SNAP = 131072L,	/* a stick broke */
+	EV_STICK = 262144L,	/* ... and you've got a new one */
+	EV_GLASS = 524288L,	/* a pane of glass broke */
+	EV_OUT = 1048576L	/* the puck left the rink */
 };
 
 /* where a goalie is: in the net, skating to the bench, on it (with an extra
  * skater on instead), or skating back */
 enum { IN_NET, TO_BENCH, ON_BENCH, TO_NET };
 
+enum { OUT_OVER = 1, OUT_GAP };
+#define REPAIR		SECS(7.5)	/* new glass: in place after FIXED */
+#define FIXED		SECS(5.6)
 enum { SO_GOAL, SO_SAVE, SO_MISS };
 
 struct input {
@@ -77,6 +85,7 @@ struct mind {
 	vec goal_t;		/* where it decided to go */
 	i16 fumble;		/* just poked: it can't play the puck */
 	i16 crash;		/* going to the net for a rebound */
+	i16 bare;		/* its stick broke: till it has a new one */
 	i16 dash;		/* ... and for a pass back, having just passed */
 	i16 look;		/* till it looks for a pass out of trouble again */
 	i16 open_wait;		/* till it looks for an open spot again */
@@ -145,6 +154,14 @@ struct game {
 
 	/* your teammate */
 	i16 waiting;		/* holding your call's pass back for a clear lane */
+
+	/* broken sticks and glass, and the puck out of the rink */
+	pos bits;		/* the latest broken stick, on the ice ... */
+	i16 bits_left;		/* ... for this long */
+	u8 pane;		/* a broken pane: 0 none, 1 the top end's left one, 2 its right, 3 and 4 the bottom's */
+	i16 crew;		/* how long the crew's been at it */
+	i16 lift;		/* the puck's up off the ice, for this long */
+	u8 out;			/* it's just gone: OUT_OVER the glass, or OUT_GAP where a pane was */
 
 	/* the shootout */
 	u8 so;			/* 0 none, 1 by itself, 2 after a tied game */

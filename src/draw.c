@@ -8,6 +8,11 @@
  * pixels at a time. (SMALL, for the Lisa's memory: to eight places, half the
  * size, and one that starts at an odd byte goes 8 pixels at a time.)
  */
+/* (Nugget's build makes everything small; this file quick instead, for 5 KB, is
+ * worth 2 pictures in 100. Only the whole file: a function by itself got slower) */
+#if defined(__m68k__) && !defined(SMALL)
+#pragma GCC optimize("O2")
+#endif
 #include "engine.h"
 #include "draw.h"
 #include "art.h"
@@ -249,6 +254,43 @@ static void key(u8 *p, int y, const char *k, const char *does)
 	text(p, 403, y + 15, does, 1, 0);
 }
 
+/* ---- the glass ---- */
+
+static int turned;			/* the ends are switched */
+
+#define PANE_H	12
+#define PANE_N	6		/* bytes: 33 pixels, from any bit */
+static u8 pane_was[PANE_H][PANE_N];	/* what a broken one's gap is drawn over */
+static u8 *pane_at;			/* ... and where, or 0 */
+
+void draw_pane(void)
+{
+	static const u8 edge[PANE_H] = { 0, 0, 3, 1, 5, 2, 6, 3, 1, 4, 0, 0 };
+	int top = G.pane < 3, right = !(G.pane & 1), x, y, i, k;
+
+	if (pane_at)
+		for (i = 0; i < PANE_H; i++)
+			for (k = 0; k < PANE_N; k++)
+				pane_at[i * STRIDE + k] = pane_was[i][k];
+	pane_at = 0;
+	if (!G.pane)
+		return;
+	if (turned)
+		top = !top, right = !right;
+	x = RX + (right ? 133 : 89);		/* (29.5 or 44.5, by 3) */
+	y = top ? RY + 3 : RY + RH - 3 - PANE_H;
+	pane_at = row(bg, y) + (x >> 3);
+	for (i = 0; i < PANE_H; i++)
+		for (k = 0; k < PANE_N; k++)
+			pane_was[i][k] = pane_at[i * STRIDE + k];
+	/* gone, but for what sticks out of the frame at each end, and a few bits */
+	for (i = 0; i < PANE_H; i++) {
+		rect(bg, x + edge[i], y + i, x + 30 - edge[PANE_H - 1 - i], y + i + 1, i > 1 && i < 10);
+		if (i % 3 == 2)
+			rect(bg, x + 9 + (i * 5) % 13, y + i, x + 11 + (i * 5) % 13, y + i + 1, 0);
+	}
+}
+
 static const char *const game_name[] = { "SHOOTOUT", "1 ON 1", "2 ON 2" };
 
 void draw_rink(void)
@@ -258,6 +300,7 @@ void draw_rink(void)
 	const int ix0 = RX + R_LEFT * 3, ix1 = RX + R_RIGHT * 3, cx = RX + R_CX * 3, cy = RY + R_CY * 3;
 	int i;
 
+	pane_at = 0;
 	crowd(bg);
 	/* the boards: a white cap, a black line, and the kick plate's dots */
 	boards(3, 5, 42, 0);
@@ -318,8 +361,8 @@ void draw_rink(void)
 
 /* ---- what moves ---- */
 
-enum { NSPR = NSKATERS + 4 };	/* and two goalies, the puck, and the arrow over you */
-enum { S_GOALIE = 4, S_PUCK = 6, S_ARROW, S_HEY, SLOTS };
+enum { NSPR = NSKATERS + 6 };	/* and two goalies, the puck, a broken stick, and a bubble and the arrow over heads */
+enum { S_GOALIE = 4, S_PUCK = 6, S_ARROW, S_HEY, S_BITS, S_BARE, SLOTS };
 static const u8 pics_for[2][6] = {	/* (in order: you x 2, the CPU x 2, your goalie, theirs) */
 	{ 0, 1, 6, 7, 8, 11 }, { 2, 3, 4, 5, 9, 10 }
 };
@@ -332,7 +375,6 @@ static u8 *ready[SLOTS];		/* the pictures in use, each at all its places */
 static u16 ready_size[SLOTS];
 static i16 ready_words[SLOTS];
 static const struct pic *who[SLOTS];
-static int turned;
 
 /* words across a picture, wherever in its first one it starts */
 static u16 pic_words(const struct pic *p) { return (p->nb * 8 + PLACES - 1 + 15) >> 4; }
@@ -568,13 +610,15 @@ static struct was {
 
 /* ---- messages over the ice ---- */
 
-enum { M_NONE, M_PERIOD, M_DRAW, M_GOAL, M_BREAK, M_OVER, M_READY, M_TRIED };
+enum { M_NONE, M_PERIOD, M_DRAW, M_GOAL, M_BREAK, M_OVER, M_READY, M_TRIED, M_OUT, M_REPAIR };
 static const char *const period_name[] = { "", "1ST PERIOD", "2ND PERIOD", "3RD PERIOD", "OVERTIME", "" };
 
 static int message(void)
 {
 	switch (G.phase) {
 	case PH_FACEOFF:
+		if (G.out && G.left > SECS(1.6))
+			return M_OUT;
 		return G.clock >= PERIOD && G.left > SECS(1.8) ? M_PERIOD : M_DRAW;
 	case PH_DRAW:
 		return M_DRAW;
@@ -588,6 +632,8 @@ static int message(void)
 		return M_READY;
 	case PH_TRIED:
 		return M_TRIED;
+	case PH_REPAIR:
+		return M_REPAIR;
 	}
 	return M_NONE;
 }
@@ -647,6 +693,15 @@ static void letter(int msg, int h)
 	case M_TRIED:
 		centered(sign, cx, 14, G.so_out == SO_GOAL ? "GOAL!" : G.so_out == SO_SAVE ? "SAVE!" : "MISS", 5, 0);
 		break;
+	case M_OUT:
+		centered(sign, cx, 13, G.out == OUT_GAP ? "OUCH!" : "OVER THE GLASS!", G.out == OUT_GAP ? 3 : 2, 0);
+		centered(sign, cx, 43, G.out == OUT_GAP ? "OUT WHERE THE GLASS WAS" : "INTO THE CROWD", 1, 0);
+		break;
+	case M_REPAIR:
+		centered(sign, cx, 10, "BROKEN GLASS", 2, 0);
+		centered(sign, cx, 32, "NEW GLASS IS GOING IN", 1, 0);
+		centered(sign, cx, 45, "SPACE TO SKIP", 1, 0);
+		break;
 	}
 }
 
@@ -664,6 +719,8 @@ static APART int which(int msg)
 		return G.so_out;
 	case M_OVER:
 		return G.winner;
+	case M_OUT:
+		return G.out;
 	}
 	return G.period;
 }
@@ -678,7 +735,8 @@ static APART void say(u8 *p, int msg, struct was *w)
 	i16 h;
 
 	/* (a shootout's are out of the way of the puck) */
-	w->my = msg == M_DRAW ? 226 : msg >= M_READY && G.so_you ? 214 : msg == M_READY ? 166 : 74;
+	/* (and a face-off's isn't over its dot) */
+	w->my = msg >= M_OUT ? 142 : msg == M_DRAW ? ((G.dot.y > FX(R_CY)) != turned && G.dot.x != FX(R_CX) ? 74 : 226) : msg >= M_READY && G.so_you ? 214 : msg == M_READY ? 166 : 74;
 	w->mh = msg == M_DRAW ? 50 : SIGN_H;
 	if (is != drawn)
 		letter(msg, w->mh), drawn = is;
@@ -690,8 +748,8 @@ static APART void say(u8 *p, int msg, struct was *w)
 	if (msg == M_DRAW && G.phase == PH_DRAW) {
 		int x = cx - (int)((G.tug >> 12) * 74 >> 12);
 
-		rect(p, x - 6, 226 + 22, x + 6, 226 + 33, 0);
-		rect(p, x - 4, 226 + 24, x + 4, 226 + 31, 1);
+		rect(p, x - 6, w->my + 22, x + 6, w->my + 33, 0);
+		rect(p, x - 4, w->my + 24, x + 4, w->my + 31, 1);
 	}
 	if (msg == M_GOAL && !((G.left >> 3) & 1) && G.left >= 60)
 		rect(p, cx - 76, w->my + 6, cx + 76, w->my + 45, 1);
@@ -829,7 +887,14 @@ void draw_game(int pg)
 	u8 how[NSPR];
 	int i, j, n = 0, msg = message();
 	const int arrow = G.side > 1 && !G.so;	/* (the arrow, always last) */
-	const int on = G.n << 2 | (G.net[YOU] == ON_BENCH) << 1 | (G.net[CPU] == ON_BENCH);
+	int bare = -1, on;		/* (whoever's without a stick: the first, but for you under your arrow) */
+
+	for (i = arrow; i < G.n; i++)
+		if (G.m[i].bare) {
+			bare = i;
+			break;
+		}
+	on = G.n << 4 | (G.bits_left > 0) << 3 | (bare >= 0) << 2 | (G.net[YOU] == ON_BENCH) << 1 | (G.net[CPU] == ON_BENCH);
 
 	/* (the same ones in the same order, till a goalie's pulled or comes back:
 	 * then from a clean page) */
@@ -853,14 +918,18 @@ void draw_game(int pg)
 		if (G.net[i] != ON_BENCH)
 			put(&now[n++], S_GOALIE + i, &G.go[i].p, 6);
 	put(&now[n++], S_PUCK, &G.pk, 0);
+	if (G.bits_left)
+		put(&now[n++], S_BITS, &G.bits, 0);
+	if (bare >= 0)
+		put(&now[n++], S_BARE, &G.sk[bare].p, -37);
 	if (arrow)	/* (over your head, and everyone's) */
-		put(&now[n++], G.call ? S_HEY : S_ARROW, &G.sk[0].p, -37);
+		put(&now[n++], G.m[0].bare ? S_BARE : G.call ? S_HEY : S_ARROW, &G.sk[0].p, -37);
 
 	/* the ones farther down the screen in front, and the arrow over all */
 	if (!w->n)
 		for (i = 0; i < n; i++)
 			order[i] = i;
-	for (i = 1; i < n - arrow; i++) {
+	for (i = 1; i < n - arrow - (bare >= 0); i++) {
 		const u8 k = order[i];
 		const i16 end = now[k].end;
 
