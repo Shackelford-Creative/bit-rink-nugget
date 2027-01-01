@@ -10,7 +10,7 @@ Apple TV.
 
 ![Bit Rink on Nugget Linux: opening from its floppy, the menu, a 2-on-2 game, and a goal](design/screens/on-nugget-linux.png)
 
-**Status: version 0.1.0 is nearly ready, with no disk to download yet.** It plays from the menu to the box score on
+**[Download the floppy image](https://github.com/Shackelford-Creative/bit-rink-nugget/releases)**, free. This is version 0.1.0. It plays from the menu to the box score on
 Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played it on a real one yet:
 [you could be the first](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
 
