@@ -1,4 +1,5 @@
 /* made by tools/art/mkart.py: change that, not this */
+/* these pictures are Bit Rink's look, which isn't under the GPL: NAME-AND-LOOK.md */
 /* a picture: bytes a row, rows, where its feet are, where it starts */
 static const struct pic { unsigned char nb, h, ax, ay; unsigned short at; } pics[15] = {
 	{ 4, 43, 13, 38, 0 },	/* solid back, stride 0 */

@@ -75,6 +75,7 @@ Contributions are welcome, and you don't need an old computer to make one. Start
 | [PLAN.md](PLAN.md) | The plan and design |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [RELEASING.md](RELEASING.md) | How versions are numbered (SemVer) and released |
+| [NAME-AND-LOOK.md](NAME-AND-LOOK.md) | What you may do with the name and the look |
 | `src/` | The game |
 | [tests/](tests/README.md) | The tests, and how the rules compare with Bit Rink's |
 | [tools/](tools/README.md) | The emulators, the disk builders and the art maker |
@@ -85,8 +86,10 @@ Contributions are welcome, and you don't need an old computer to make one. Start
 Bit Rink was created by our family, at Shackelford Creative. Nugget Linux is by Action Retro. This project is not
 part of Nugget Linux and is not endorsed by it.
 
-The game links Nugget Linux's app library, which is under the GNU General Public License version 2, so this
-repository is under the same license: see [LICENSE](LICENSE). The Apple and web versions of Bit Rink are separate
-and are not covered by it.
+Bit Rink is free to play, copy and share. The code is open source, under the GNU General Public License version 2
+([LICENSE](LICENSE)), as Nugget Linux's app library is. The name "Bit Rink" and the game's look are copyright
+Shackelford Creative, LLC: if you share a changed version, give it its own name and look. Official Nugget Linux
+releases may include the game as it is. [NAME-AND-LOOK.md](NAME-AND-LOOK.md) has the details. The Apple and web
+versions are separate, and none of this covers them.
 
 ROM files are not included and must not be added. The emulators here need none.

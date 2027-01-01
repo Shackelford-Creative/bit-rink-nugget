@@ -64,8 +64,8 @@ the screens for you to download.
   slow at both.
 - **The rules never touch the machine.** `engine.c` knows nothing of screens, keys or sound.
 - **Never add a ROM file, or a disk image with someone else's software on it.**
-- **Only send what you may give away.** Your change is published under this repository's license, the
-  [GPL version 2](LICENSE).
+- **Only send what you may give away.** Code is published under the [GPL version 2](LICENSE), and pictures and
+  screen designs on the terms in [NAME-AND-LOOK.md](NAME-AND-LOOK.md).
 
 ## Send it
 

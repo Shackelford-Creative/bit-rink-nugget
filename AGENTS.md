@@ -49,6 +49,8 @@ Those links may not open for outside contributors. [CONTRIBUTING.md](CONTRIBUTIN
   `tools/speedtest` style cycle counts before and after changes to drawing or rules.
 - **Never commit ROM files or disk images that contain someone else's software.** Each tester supplies
   their own ROMs. `.gitignore` lists the usual names.
+- **The name and the look stay Shackelford Creative's** ([NAME-AND-LOOK.md](NAME-AND-LOOK.md)); the code is GPL
+  version 2. Don't add art from anywhere else, and keep the two apart: pictures in `src/art.h`, code elsewhere.
 - **Player-facing words** call Bit Rink a retro hockey game.
 
 ## Who does what
