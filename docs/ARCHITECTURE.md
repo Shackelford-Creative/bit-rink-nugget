@@ -1,0 +1,70 @@
+# How it fits together
+
+For anyone about to change the code, person or agent. [PLAN.md](../PLAN.md) says what is being built and why;
+this page says how the code does it today.
+
+## The parts
+
+    main.c       the menu and the game loop
+      |-- engine.c   the rules           (whole-number maths in fixed.c)
+      |-- draw.c     the screens         (players' pictures in art.h)
+      `-- plat.h     what a machine does for the game
+            `-- plat_mac.c   Mac Plus, SE and Classic, through Nugget Linux
+
+| File | What it does | May use |
+| --- | --- | --- |
+| `src/engine.c`, `engine.h` | Skating, the puck, shots, passes, saves, face-offs, periods, the computer's skaters and goalies. All of its state is in one `struct game`, `G` | `fixed.h` only |
+| `src/fixed.c`, `fixed.h` | Distances, speeds, directions, square roots and random numbers, in whole numbers | Nothing |
+| `src/draw.c`, `draw.h` | Draws `G` in black and white on a page of memory. It never changes `G` | `engine.h`, `plat.h` for memory and sizes |
+| `src/main.c` | Reads keys, runs the rules, asks for the drawing, and turns events into beeps | All of them |
+| `src/plat_mac.c` | The screen's two pages, the keys, the clock and beeps | Nugget Linux's library |
+| `src/art.h` | The players' pictures. **Made by** `tools/art/mkart.py`: change that, not this | |
+| `src/tables.h`, `tables_draw.h` | Lookup tables. `tables.h` is **made by** `src/mktables.py` | |
+
+To bring the game to another machine, write another `plat_*.c`. Nothing else should need to know.
+
+## A frame
+
+1. `plat_ticks` says how many 1/60 second steps have passed since the last frame.
+2. `engine_step` runs once for each, up to 6, so a game lasts as long on a slow machine as on a fast one.
+3. `G.events` says what happened in the step, and `main.c` beeps for it.
+4. `draw_game` draws on the page that isn't shown, and `plat_flip` shows it at the next screen refresh.
+
+## The rules
+
+- **Units.** The rink is 84 by 104 units, as in Bit Rink. `fixed.h` explains `fx`, `pos`, `vel` and `unit`.
+- **Who's who.** Skater 0 is you. In 2-on-2, skater 1 is your teammate, and 2 and 3 are the computer's. You
+  attack the top net, and the ends switch each period only on the screen: `main.c` and `draw.c` turn it round.
+- **Where it came from.** It is a rewrite in C of Bit Rink's engine, which is in Swift and decimals. The results
+  are close and not identical; [tests/README.md](../tests/README.md) has both side by side. Bit Rink's source is
+  private, so ask in an issue if you need to know how something should play.
+- **Two steps at a time.** In 2-on-2, skaters and goalies move two steps on every other step, which saves time
+  on a Mac Plus. The puck moves on every step.
+
+## Drawing
+
+- The screen is a bit a pixel, 1 is black, 64 bytes a line. The rink is 252 x 312, three pixels to a unit.
+- The whole screen is drawn once into memory. Each frame puts back what was under each player, from that, and
+  draws the players again. `tests/test_draw.c` checks that this always ends up the same as drawing afresh.
+- Each player's picture is kept ready-shifted for the eight places it can start in a byte, so that drawing one
+  is only masks and writes.
+
+## What a 68000 is like
+
+- **It stops dead on a word read or written at an odd address.** Modern compilers join byte writes into words,
+  which is why `fixed.h` turns `store-merging` off. `tools/sim` catches it if it happens again.
+- **Divide costs about 140 cycles and multiply up to 70**, out of 130,000 in a screen refresh. A 32-bit multiply
+  or divide is a call to a library. Use tables and shifts in anything that runs every frame.
+- **Memory is shared with the screen.** While the picture is being drawn the processor waits for its turn at each
+  read and write, so touching memory less often matters more than using fewer instructions.
+- **Nugget Linux takes its share**: between 30 and 40% of the processor, by our measurements.
+- An `int` is 32 bits, but the processor works 16 at a time. Use `i16` where the numbers fit.
+
+## Measuring speed
+
+| With | What it is | What it's good for |
+| --- | --- | --- |
+| [tools/sim](../tools/sim/README.md) | The game alone on a simulated 68000 | Quick before and after comparisons |
+| [tools/plus](../tools/plus/README.md) | Nugget Linux and the game on our own small Mac Plus | Testing on Nugget, installing, and where the time goes |
+| [tools/snow](../tools/snow/README.md) | The same on Snow's Mac Plus | The closest we have to a real one's speed |
+| A real Mac | [Issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9) | The truth |

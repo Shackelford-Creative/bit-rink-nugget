@@ -1,0 +1,12 @@
+# Building Nugget Linux, and the game's floppy
+
+| Script | What it does |
+| --- | --- |
+| `build.sh DIR` | Gets Nugget Linux, its kernel and its desktop at fixed versions, and builds them in DIR: a compiler and C library for apps, Nugget's own SDK, and `image.bin`, which the emulators here start. About an hour and 15 GB |
+| `app.sh DIR` | Builds the game with that, and puts it on an 800K floppy: `build/Bit Rink`, `build/bit-rink.dsk` and `build/bit-rink.image`. About a minute |
+
+Both need Docker, and `app.sh` needs Python's `machfs` too. GitHub Actions runs them on every push and keeps the
+floppy with the run (`.github/workflows/nugget.yml`); what `build.sh` makes is kept between runs until the script
+changes.
+
+To move to a newer Nugget Linux, change the versions at the top of `build.sh` and run `tests/nugget.py`.

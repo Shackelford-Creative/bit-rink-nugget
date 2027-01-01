@@ -45,7 +45,18 @@ leaving the ice (broken glass, over the boards).
 GitHub Actions runs all of these on every push (`.github/workflows/tests.yml`), with five simulated minutes a
 level on the 68000 (`tools/sim`), which fails under 30 frames a second.
 
-`tests/nugget.py` plays the game on Nugget Linux itself, in the Macintosh Plus stand-in (`tools/plus`), opened
-from its floppy, then dragged to a hard disk and opened from Nugget's Apps menu. `tools/nugget/build.sh` builds Nugget from its source and `tools/nugget/app.sh` the game and
-floppy, both with Docker. GitHub Actions does all three on every push (`.github/workflows/nugget.yml`) and keeps
-the floppy and the screens with the run.
+## On Nugget Linux itself
+
+    tests/nugget.py IMAGE.bin build/bit-rink.dsk SCREENS
+
+plays the game on Nugget Linux in our small Macintosh Plus ([tools/plus](../tools/plus/README.md)): opened from its
+floppy, 2-on-2 on each level and 1-on-1 on Legend, quit and started again, then dragged to a hard disk and opened
+from Nugget's Apps menu with no floppy in. It keeps the screens, and fails if the game isn't there when it should
+be or gets slower than it is now. With `MAC=build/snowplus` it plays on [Snow's](../tools/snow/README.md) instead,
+without the hard disk.
+
+[tools/nugget](../tools/nugget/README.md) makes the image and the floppy. GitHub Actions does all of it on every
+push (`.github/workflows/nugget.yml`) and keeps the floppy and the screens with the run.
+
+Not tested by anything here: a real machine, sound as heard, a Macintosh SE or Classic, Nugget's own hard disk
+image, and the Lisa.

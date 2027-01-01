@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""desktop.py NUGDESK.C OUT.C: Nugget's desktop as the one-disk Bit Rink has
+it: under its own name (Nugget asks that of anything shared), and the game
+opened as soon as the desktop is up. Each change must find its place, so a
+newer Nugget that has moved on stops the build rather than quietly losing one.
+"""
+import sys
+
+CHANGES = [
+    ('"About Nugget Linux..."', '"About This Disk..."'),
+    ('"Nugget Linux 68K 0.6"', '"Bit Rink, on Nugget Linux 68K 0.6"'),
+    ('	{ "Nugget", "/", I_HD, VS_UNIX },', '	{ "Bit Rink", "/", I_HD, VS_UNIX },'),
+    ('	tl("painted", 0);\n', '	tl("painted", 0);\n	sdk_scan();		/* (Bit Rink, the one app in /apps) */\n	sdk_run(0);\n'),
+]
+
+
+def main():
+    with open(sys.argv[1]) as f:
+        s = f.read()
+    for old, new in CHANGES:
+        if s.count(old) != 1:
+            sys.exit(f'desktop.py: {s.count(old)} places for {old!r}')
+        s = s.replace(old, new)
+    with open(sys.argv[2], 'w') as f:
+        f.write(s)
+
+
+main()

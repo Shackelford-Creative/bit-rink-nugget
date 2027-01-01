@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Test on a real machine
+    url: https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9
+    about: Have a real Mac Plus, SE, Classic or Lisa? Pick its issue from here.
+  - name: The web and App Store versions of Bit Rink
+    url: https://bitrinkhockey.com
+    about: This repository is only the Nugget Linux version. For the others, use the support page there.

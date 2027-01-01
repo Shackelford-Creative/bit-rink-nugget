@@ -2,6 +2,14 @@
 
 Written 2027-01-01 with Claude Fable for William Shackelford. This file is the design the build follows.
 
+## Where it stands
+
+2027-01-01. 1-on-1 and 2-on-2 play from the menu to the final horn on Nugget Linux, in two emulated Macintosh
+Pluses, from a floppy and, in one of them, from a hard disk. 1-on-1 is over the goal of 30 frames a second; 2-on-2
+is under it, at 22 to 29 ([tools/snow](tools/snow/README.md) has the numbers). Steps 1 and 2 below are done and
+step 4 is part done. The Lisa check, step 3, was passed over to get the Mac version onto a floppy first. Nothing
+has run on a real machine: that is [issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
+
 ## Summary
 
 Bit Rink can be ported to Nugget Linux as a new game written in C that plays by Bit Rink’s rules and draws in black and white. One set of source files builds for two machines: the 4 MB Macintosh Plus, SE and Classic that Nugget Linux names as supported, and the 2 MB Lisa 2/10, the smallest machine it runs on.
@@ -100,6 +108,9 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 
 **Lisa controls.** On the Mac a full-screen game reads which keys are held. On the Lisa a game runs in a window, and Nugget’s guide only promises typed keys, the mouse and the held Option keys there. The first Lisa step checks whether held keys can be read. If they cannot, the skater follows the mouse pointer, the button shoots and the Option keys pass, which is how Nugget’s own Lisa games are played.
 
+**2-on-2 on a Mac Plus.** To keep up, skaters and goalies move two steps at a time, 30 times a second, and the puck
+still moves 60 times a second. Scores over thousands of games stay close to Bit Rink’s (tests/README.md).
+
 **Sound on the Mac.** Sound costs about 9 to 13% of the processor while a note plays, so sounds stay short and there is no background music or crowd. A Sound setting turns it off.
 
 ## Memory, speed and disk budgets
@@ -137,6 +148,12 @@ William set the goal on 2027-01-01: he sends someone a link, they download one f
 
 **Runs off the disk.** With Nugget Linux running, the player puts the disk in, opens its icon, opens its Games folder and opens Bit Rink. Nothing is copied to the hard disk. The saved record is kept on the floppy when it is not locked, and the game plays without saving when it is. On a Mac with one drive, the disk goes in once Nugget Linux is up, as Nugget’s own games disk does.
 
+**Or one disk that starts the game.** Approved by William on 2027-01-01, beside the plain floppy and not in place of
+it: an 800K disk a Mac starts from, which goes straight into Bit Rink. It is Nugget Linux’s single-disk system
+with the game inside and the shell tools it doesn’t need left out, because that disk is full as it comes. Nugget’s
+documents ask that a changed version has its own name, so the disk is called Bit Rink, “on Nugget Linux”. This is
+for playing at once on a Mac with nothing else set up. It can’t install to a hard disk; the plain floppy does that.
+
 **Installable.** To keep the game, the player drags Bit Rink from the floppy into the Games folder on Nugget HD, and it is in the Apps menu from then on. This is how Nugget Linux installs every app, so no installer is written. The game is one file with its art inside it, at most about 64 KB on the Mac. That is about 1% of the 5 MB hard disk, and it fills less than a tenth of the floppy, so other apps can share the same floppy.
 
 **The Lisa.** Nugget Linux keeps the Lisa’s apps on its ProFile hard disk, and its documents give no way to add an app from a floppy. Until a way is found, the Lisa gets the game as a copy of Nugget’s Lisa disk image with Bit Rink added, built by a script in the repository. How the Lisa takes an added app is checked in build step 3.
@@ -170,10 +187,11 @@ The game passes only when it passes on every system in this table. A system that
 | Hundreds of computer-against-computer games | Any modern computer | Goals, shots and saves per game are close to Bit Rink’s |
 | Processor cost per frame | The 68000 simulator used for the speed test | Each frame stays inside its speed budget |
 | Mac Plus, two-disk system | The stand-in (tools/plus), on GitHub Actions | Starts from the game’s floppy, plays, quits, within memory and speed |
-| Mac Plus, hard disk system | MAME, then Snow by hand | The same, with sound |
+| Mac Plus, speed | Snow’s Mac Plus with two corrections (tools/snow) | The most realistic frame rate without a real machine |
+| Mac Plus, hard disk system | The stand-in, with a disk laid out like Nugget’s | Installs by dragging, and opens with no floppy |
 | Mac SE and Mac Classic | MAME | Keyboard and screen work on the other two stated Macs |
 | Lisa 2/10 | LisaEm with Nugget’s patch | Starts from the hard disk, plays a full game, within 120 KB |
-| A real Plus or Lisa | Only if William has one | What emulators get wrong, mainly speed |
+| Real machines and drives | Volunteers, one issue for each | What emulators get wrong, mainly speed |
 
 **What is needed first.** The emulator tests need three things that are not in place yet:
 

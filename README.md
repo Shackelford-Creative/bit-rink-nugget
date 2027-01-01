@@ -1,67 +1,86 @@
 # Bit Rink for Nugget Linux
 
-A black and white version of [Bit Rink](https://bitrinkhockey.com), the retro hockey game, for very old
-computers running [Nugget Linux](https://github.com/ActionRetro/nugget-linux).
+Bit Rink, the retro hockey game, in black and white for 1980s Macintoshes running
+[Nugget Linux](https://github.com/ActionRetro/nugget-linux). Bit Rink was created by our family, at Shackelford
+Creative.
 
-**Status: being built. There is no disk to download yet.** 1-on-1 works, from the menu to the final horn, on
-a simulated 68000 processor. It has not run on Nugget Linux yet. The plan is in [PLAN.md](PLAN.md).
+**Play the full game today:** [on the web](https://bitrinkhockey.com) or
+[on the App Store](https://apps.apple.com/app/bit-rink/id6834994766) for iPhone, iPad, Mac, Apple Watch and
+Apple TV.
 
-![Four screens of the game so far](design/screens/first-playable.png)
+![Bit Rink on Nugget Linux: opening from its floppy, the menu, a 2-on-2 game, and a goal](design/screens/on-nugget-linux.png)
 
-## What it will be
+**Status: being built, with no disk to download yet.** 1-on-1 and 2-on-2 play from the menu to the final horn on
+Nugget Linux, in two emulated Macintosh Pluses. Nobody has played it on a real one yet:
+[you could be the first](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
 
-The same game as Bit Rink, by the same rules, drawn in black and white:
+## What works
 
-- 1-on-1, and 2-on-2 with a teammate and goalies
-- Three 1-minute periods, sudden-death overtime, then a shootout
-- Rookie, Pro and Legend computer opponents
-- Fourteen teams, each with its crest
-- The same upright rink and the same screens as the current game
+| | |
+| --- | --- |
+| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime; face-offs, slap shots, poke checks; short beeps; running from a floppy and from a hard disk |
+| Still to come | The shootout, pulling the goalie, broken sticks and glass, the fourteen teams and their crests, the box score and saved record, a one-disk version, and the Apple Lisa |
+| Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 shows between 22 and 29, depending on which emulator you believe |
 
-## Machines
+[PLAN.md](PLAN.md) is the whole plan, with the reasons.
 
-| | Machine | Notes |
-| --- | --- | --- |
-| Minimum | Lisa 2/10, 2 MB | 720 x 364 black and white, no sound |
-| Stated by Nugget Linux | Macintosh Plus, SE or Classic, 4 MB | 512 x 342 black and white, short beeps |
-| Later, optional | 68030 and 68040 Macs, the PowerPC 601 card, NeXTstation Color | More frames, more animation, color where the machine has it |
+## What it runs on
 
-The game starts from the Lisa's version and adds to the look and sound on stronger machines. The rules are
-the same on all of them.
+| Machine | Nugget Linux to use |
+| --- | --- |
+| Macintosh Plus, SE or Classic with 4 MB | Its two-disk set, or its hard disk version. Its single 800K disk can't open other floppies, so the game doesn't work with it |
+| Lisa 2/10 with 2 MB | Planned |
+| Faster Macs, the PowerPC 601 card, the NeXTstation | Maybe later, with more to see and hear and the same rules |
 
-## What is in this repository
+## How to play
+
+Put the floppy in once Nugget Linux's desktop is up, open its icon, open **Games**, and open **Bit Rink**. To
+keep it, drag Bit Rink into the Games folder on your hard disk: it is then in the Apps menu, under Games.
+
+| Key | What it does |
+| --- | --- |
+| Arrows, or W A S D | Skate |
+| Space | Shoot, or poke at the puck. Hold it for a slap shot. Tap it fast at a face-off |
+| X | Pass (2-on-2) |
+| C | Call for a pass back (2-on-2) |
+| P | Pause |
+| Q | Quit: once to the menu, twice to the desktop |
+
+## Build it and test it
+
+The rules, drawing and menu build and test on any modern computer with a C compiler, in seconds:
+
+    tests/run.sh
+
+Making the floppy needs Docker and Nugget's tools. [CONTRIBUTING.md](CONTRIBUTING.md) goes through it, and
+GitHub builds the floppy from every push too.
+
+## Help
+
+Contributions are welcome, and you don't need an old computer to make one. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md). If you do have one,
+[testing on it](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9) helps most of all.
+
+## Find your way around
 
 | Path | What it is |
 | --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code fits together, and why it is the way it is |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and send a change |
+| [AGENTS.md](AGENTS.md) | The rules for coding agents, which people follow too |
 | [PLAN.md](PLAN.md) | The plan and design |
-| `src/engine.c`, `src/fixed.c` | The rules, which know nothing of the machine |
-| `src/draw.c`, `src/main.c` | The screens, and the game from the menu to the final horn |
-| `src/plat.h`, `src/plat_mac.c` | What a machine does for the game, and the Mac Plus's part (not run yet) |
-| `tests/` | The unit tests, and how the rules compare with Bit Rink's |
-| `tools/sim/` | Runs the game on a simulated 68000 and measures it |
-| `tools/art/` | Makes the players' pictures (`src/art.h`) from Bit Rink's shapes |
-| `design/mockups/` | Mockups of the main menu and a game on a Mac Plus, beside the current game |
-| `design/tools/` | The scripts that made the mockups |
-| `tools/speedtest/` | A tiny rink test that counts 68000 processor cycles per frame |
-| [AGENTS.md](AGENTS.md) | Rules for coding agents working here |
-
-## The speed test
-
-`tools/speedtest` holds a small hockey game (rink, puck, computer skaters, goalies, goals, score) compiled
-for the 68000 and run in a processor simulator that counts cycles. It does not run on Nugget Linux itself.
-See [tools/speedtest/README.md](tools/speedtest/README.md) for how to build it and for the results.
-
-In short: on the Mac Plus, 2-on-2 with goalies uses about a third of the processor at 60 frames a second.
-On the Lisa, the same game has room for about 30 frames a second by cycle count.
+| `src/` | The game |
+| [tests/](tests/README.md) | The tests, and how the rules compare with Bit Rink's |
+| [tools/](tools/README.md) | The emulators, the disk builders and the art maker |
+| [design/](design/README.md) | Mockups and screenshots |
 
 ## Credits and license
 
-Bit Rink is by Shackelford Creative. Nugget Linux is by Action Retro; this project is not part of Nugget
-Linux and is not endorsed by it.
+Bit Rink was created by our family, at Shackelford Creative. Nugget Linux is by Action Retro. This project is not
+part of Nugget Linux and is not endorsed by it.
 
 The game links Nugget Linux's app library, which is under the GNU General Public License version 2, so this
-repository is under the same license: see [LICENSE](LICENSE). The Apple and web versions of Bit Rink are
-separate and are not covered by it.
+repository is under the same license: see [LICENSE](LICENSE). The Apple and web versions of Bit Rink are separate
+and are not covered by it.
 
-ROM files are not included and must not be added. The Mac Plus stand-in in `tools/plus` needs none; other
-emulators do, and each tester supplies their own.
+ROM files are not included and must not be added. The emulators here need none.

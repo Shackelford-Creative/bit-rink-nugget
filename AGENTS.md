@@ -1,7 +1,8 @@
 # Agent instructions
 
 This repository holds Bit Rink for Nugget Linux: a black and white version of the retro hockey game
-Bit Rink, written in C for very old computers. Read [README.md](README.md) and [PLAN.md](PLAN.md) first.
+Bit Rink, written in C for very old computers. Read [README.md](README.md),
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [PLAN.md](PLAN.md) first.
 
 It follows the Testing section of the
 [Shackelford Creative Code Standard v1.1](https://github.com/Shackelford-Creative/shackelford-creative-apps/blob/main/CODE-STANDARD.md#testing),
@@ -9,6 +10,24 @@ like every repository in the `Shackelford-Creative` organization: unit tests fir
 test before its fix. Work on local machines follows its
 [Keep local work on GitHub](https://github.com/Shackelford-Creative/shackelford-creative-apps/blob/main/CODE-STANDARD.md#keep-local-work-on-github)
 and [Clean up disk space](https://github.com/Shackelford-Creative/shackelford-creative-apps/blob/main/CODE-STANDARD.md#clean-up-disk-space) rules.
+
+Those links may not open for outside contributors. [CONTRIBUTING.md](CONTRIBUTING.md) has everything they need.
+
+## Quick reference
+
+| To | Run |
+| --- | --- |
+| Run the unit tests (seconds, needs only `cc`) | `tests/run.sh` |
+| Compare game scores with Bit Rink's | `tests/run.sh balance 1500` |
+| Measure on a simulated 68000, Pro level | `MUSASHI=dir tools/sim/run.sh 60 1` |
+| Build Nugget Linux, then the floppy (Docker) | `tools/nugget/build.sh DIR`, then `tools/nugget/app.sh DIR` |
+| Play it on Nugget Linux | `tests/nugget.py IMAGE.bin build/bit-rink.dsk SCREENS` |
+
+- `src/art.h` and `src/tables.h` are made by scripts (`tools/art/mkart.py`, `src/mktables.py`). Change those.
+- A change to what is documented changes the document in the same commit: README.md for players,
+  CONTRIBUTING.md for how to build, docs/ARCHITECTURE.md for how it works, PLAN.md for what is planned.
+- Report a speed with the tool that measured it. None of them is a real Macintosh.
+- `main` takes changes by pull request only, with the tests passing.
 
 ## Rules for this game
 

@@ -7,7 +7,9 @@ the hardest for a minute and a half, quits to
 the desktop, and starts and quits it again. Then it drags the game to a hard
 disk, starts again with no floppy and opens it from the Apps menu. It fails if the game isn't on the
 screen when it should be, if the desktop isn't back after, or if play averages
-under LEAST frames a second. OUTDIR keeps the screens.
+under LEAST frames a second. OUTDIR keeps the screens. MAC=build/snowplus
+plays it on Snow's Macintosh Plus instead (without the hard disk, which that has
+no way to start from).
 """
 import os
 import random
@@ -22,6 +24,10 @@ import mkhd
 # frames a second, by skaters a side. PLAN.md's goal is 30; 2 on 2 is at 28 to 30
 # so far, so this only keeps it from getting slower
 LEAST = {1: 30, 2: 27}
+MAC = os.environ.get('MAC') or os.path.join(os.path.dirname(__file__), '..', 'build', 'plus')
+SNOW = 'snowplus' in MAC
+if SNOW:  # (it counts only pictures that differ, and is a little slower)
+    LEAST = {1: 30, 2: 20}
 # (the desktop's there at about 50 seconds: the kernel looks for SCSI devices first)
 OPEN = ['60 move 467 158', '60.5 dbl', '68 move 66 68', '68.5 dbl', '76 move 82 88', '76.5 dbl']
 
@@ -44,9 +50,8 @@ def run(image, disk, lines, secs, out, hard=None):
     script = os.path.join(out, 'script.txt')
     with open(script, 'w') as f:
         f.write('\n'.join(lines) + '\n')
-    plus = os.path.join(os.path.dirname(__file__), '..', 'build', 'plus')
     disks = (['-d', disk] if disk else []) + (['-h', hard] if hard else [])
-    p = subprocess.run([plus, image, str(secs), '-s', script, '-o', out, '-e', '60', '-f', '45', *disks],
+    p = subprocess.run([MAC, image, str(secs), '-s', script, '-o', out, '-e', '60', '-f', '45', *disks],
                        capture_output=True, text=True, errors='replace')
     with open(os.path.join(out, 'log.txt'), 'w') as f:
         f.write(p.stdout + p.stderr)
@@ -96,6 +101,8 @@ def main():
     check(shows(out, 134) == 'game', 'started again')
     check(shows(out, 144) == 'desktop', 'and back once more')
 
+    if SNOW:
+        sys.exit(1 if bad else 0)
     # the floppy's Games, and Nugget HD's window moved below it; the game dragged to its Games folder
     hard = os.path.join(top, 'hard.hda')
     mkhd.make(image, hard)
