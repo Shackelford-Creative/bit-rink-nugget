@@ -38,8 +38,8 @@ A released version is never changed. A mistake in one is fixed in the next.
 
 **The art is out of the program.** The pictures are not under the GPL ([NAME-AND-LOOK.md](NAME-AND-LOOK.md)), and
 Nugget Linux's app library, which every build of the game contains, is. A program with both compiled in can't be
-shared on both sets of terms. No release is made until the pictures are data the program reads
-([PLAN.md](PLAN.md)).
+shared on both sets of terms. So the pictures are a file of their own that the program reads
+(`art/bit-rink.art`). Check that nothing since has compiled one in.
 
 **Every disk points to its source.** The GPL asks that whoever gets a program can get the source it was built
 from. The release's text carries a source note:

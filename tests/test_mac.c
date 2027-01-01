@@ -9,13 +9,19 @@
 static int fake_open(const char *name, int flags);
 static long fake_read(int fd, void *to, unsigned long n);
 static int fake_ioctl(int fd, unsigned long what, ...);
+static long fake_lseek(int fd, long to, int how);
+static int fake_close(int fd);
 #define open	fake_open
 #define read	fake_read
 #define ioctl	fake_ioctl
+#define lseek	fake_lseek
+#define close	fake_close
 #include "../src/plat_mac.c"
 #undef open
 #undef read
 #undef ioctl
+#undef lseek
+#undef close
 #include <stdarg.h>
 
 static unsigned char screens[2][STRIDE * SH];
@@ -31,9 +37,26 @@ int nug_fullscreen(int on) { if (on && busy) return 0; lent = on; return on; }
 void nug_tone(int hz, int ms) { (void)hz, (void)ms; notes++; }
 int nug_event(struct nug_event *e, int ms) { (void)ms; if (!nevents) return 0; e->type = events[--nevents]; return 1; }
 
+/* the program's own file: some program, 20 bytes of pictures, the desktop's mark */
+static const unsigned char whole[] = "the program itselfpictures....\0\0\0\024BRA1NUGAPP1\n";
+static unsigned char file[64];
+static long file_n, file_at;
+static int files_open;
+
+static void new_file(void) { memcpy(file, whole, file_n = sizeof whole - 1); }
+static int fake_close(int fd) { files_open -= fd == 12; return 0; }
+static long fake_lseek(int fd, long to, int how)
+{
+	return fd == 12 ? file_at = how == SEEK_END ? file_n + to : to : -1;
+}
+
 static int fake_open(const char *name, int flags)
 {
 	(void)flags;
+	if (!strcmp(name, "game")) {
+		files_open++;
+		return 12;
+	}
 	if (!strcmp(name, "/dev/fb0"))
 		return 10;
 	return !strcmp(name, "/dev/input/event0") && !no_keyboard ? 11 : -1;
@@ -43,6 +66,13 @@ static long fake_read(int fd, void *to, unsigned long n)
 {
 	int k = n / sizeof queue[0];
 
+	if (fd == 12) {
+		if ((long)n > file_n - file_at)
+			n = file_n - file_at;
+		memcpy(to, file + file_at, n);
+		file_at += n;
+		return n;
+	}
 	if (fd != 11 || !queued)
 		return -1;
 	if (k > queued)
@@ -98,6 +128,8 @@ static void key_goes(int code, int down)
 /* (its own state back to how a new program has it) */
 static void again(void)
 {
+	new_file();
+	free(art), art = 0, art_size = 0;
 	back = 1, fbfd = kfd = -1, full = 0, count = 0, held = tapped = 0;
 	memset(down, 0, sizeof down);
 	page_shown = grabbed = lent = queued = nevents = 0;
@@ -108,7 +140,7 @@ static void screen(void)
 {
 	group = "screen";
 	again();
-	CHECK(plat_open(), "opens");
+	CHECK(plat_open("game"), "opens");
 	CHECK(lent && grabbed && windows, "has the screen and the keys");
 	CHECK(plat_page(0) == screens[0] && plat_page(1) == screens[1], "the two pages");
 	CHECK(plat_back() == 1, "the first page shows at the start");
@@ -120,12 +152,34 @@ static void screen(void)
 	CHECK(!lent && !grabbed, "gives the screen and the keys back");
 }
 
+static void pictures(void)
+{
+	unsigned long n;
+
+	group = "pictures";
+	again();
+	CHECK(plat_open("game") && plat_art(&n) && n == 20 && !memcmp(plat_art(&n), "pictures....\0\0\0\024BRA1", 20),
+	      "read from the end of the program's file");
+	CHECK(!files_open, "and the file's closed");
+	plat_close();
+	again(), file[file_n - 9] = '2';
+	CHECK(!plat_open("game") && !lent && !grabbed && !files_open, "none there: the screen isn't taken");
+	again(), file[file_n - 13] = 200;
+	CHECK(!plat_open("game") && !files_open, "more than the file has");
+	again(), file[file_n - 16] = 1;
+	CHECK(!plat_open("game"), "far too many");
+	again(), file_n = 7;
+	CHECK(!plat_open("game"), "a file that's too short");
+	again();
+	CHECK(!plat_open(0) && !plat_open("nothing"), "no file");
+}
+
 static void wraps(void)
 {
 	group = "the count of blanks";
 	again();
 	blanks = 0xffffffff;
-	plat_open();
+	plat_open("game");
 	CHECK(plat_ticks() == 0x7fffffff, "31 bits of it");
 	plat_flip();
 	blanks = 0;
@@ -138,14 +192,14 @@ static void refusals(void)
 {
 	group = "refusals";
 	again(), not_a_plus = 1;
-	CHECK(!plat_open() && !lent, "no second page");
+	CHECK(!plat_open("game") && !lent, "no second page");
 	again(), busy = 1;
-	CHECK(!plat_open() && !grabbed, "the desktop can't lend the screen");
+	CHECK(!plat_open("game") && !grabbed, "the desktop can't lend the screen");
 	plat_close();
 	again(), no_keyboard = 1;
-	CHECK(!plat_open() && !lent, "no keyboard: the screen goes back");
+	CHECK(!plat_open("game") && !lent, "no keyboard: the screen goes back");
 	again(), old_kernel = 1, blanks = 5;
-	CHECK(plat_open() && plat_ticks() == 5, "an older kernel's count");
+	CHECK(plat_open("game") && plat_ticks() == 5, "an older kernel's count");
 	plat_flip();
 	plat_wait();
 	CHECK(plat_ticks() == 6, "and its wait");
@@ -164,7 +218,7 @@ static void the_keys(void)
 
 	group = "keys";
 	again();
-	plat_open();
+	plat_open("game");
 	for (i = 0; i < sizeof all / sizeof all[0]; i++) {
 		key_goes(all[i].code, 1);
 		CHECK(plat_keys() == all[i].k, "key %d", all[i].code);
@@ -194,7 +248,7 @@ static void closing(void)
 
 	group = "closing";
 	again();
-	plat_open();
+	plat_open("game");
 	events[0] = NUG_CLOSED, events[1] = NUG_OTHER, nevents = 2;
 	for (i = 0; i < 16; i++)
 		n += plat_closed();
@@ -207,6 +261,7 @@ static void closing(void)
 int main(void)
 {
 	screen();
+	pictures();
 	wraps();
 	refusals();
 	the_keys();

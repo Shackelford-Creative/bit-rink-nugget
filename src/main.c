@@ -203,11 +203,11 @@ static void speed_test(void)
 	} while (!(go & (K_SHOOT | K_OK | K_QUIT)) && !plat_closed());
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
 	int go, side = 2, level = ROOKIE;	/* (Bit Rink starts on 2 on 2 as well) */
 
-	if (!plat_open())
+	if (!plat_open(argc > 0 ? argv[0] : 0))
 		return 1;
 	if (draw_open())
 		while ((go = menu(&side, &level))) {

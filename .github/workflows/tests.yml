@@ -20,6 +20,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The made files match what makes them
+        run: |
+          python3 tools/art/mkart.py
+          python3 src/mktables.py
+          git diff --exit-code
       - name: Rules, drawing, menu and Macintosh part
         run: tests/run.sh
       - name: The same, watching for memory mistakes

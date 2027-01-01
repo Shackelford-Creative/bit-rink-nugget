@@ -4,7 +4,9 @@
 #define DRAW_H
 #include "plat.h"
 
-int draw_open(void);			/* its memory; 0 if there isn't enough */
+#define TEAMS	14
+
+int draw_open(void);			/* the pictures and its memory; 0 without them */
 /* the glass, as it is now: call it when G.pane changes, or the ends do, then draw both pages */
 void draw_pane(void);
 void draw_sides(int switched);		/* which ends: gets the players ready */

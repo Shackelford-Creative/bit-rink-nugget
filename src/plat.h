@@ -15,7 +15,8 @@ enum {	/* keys, held down */
 	K_PULL = 2048		/* pull your goalie */
 };
 
-int plat_open(void);			/* 0 if the screen can't be had */
+int plat_open(const char *self);	/* 0 if the screen can't be had (self: the program's own file) */
+const unsigned char *plat_art(unsigned long *n);	/* the pictures, n bytes; 0 if there are none */
 void plat_close(void);
 unsigned char *plat_page(int i);	/* the two pages */
 int plat_back(void);			/* the one that isn't shown: 0 or 1 */

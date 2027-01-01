@@ -16,13 +16,49 @@
 #endif
 #include "engine.h"
 #include "draw.h"
-#include "art.h"
+#include "font.h"
 #include "version.h"
 
 #define RX	130		/* the rink on the screen: 3 pixels to a rink unit */
 #define RY	15
 #define RW	252
 #define RH	312
+
+/* the pictures: not in the program, but read with it (plat_art; mkart.py has
+ * the file's layout) */
+#define NPICS	17
+#define CREST	78		/* bytes of a team's crest and mark */
+static struct pic {
+	u8 nb, h;		/* bytes a row, rows */
+	u8 ax, ay;		/* where its feet are */
+	u16 at;			/* where it starts in pic_data */
+} pics[NPICS];
+static const u8 *pic_data;	/* each row: its mask, then its black */
+static const u8 *crests;	/* each team's: see crest() */
+
+/* 0 if they aren't there, or aren't this version's */
+static int art_open(void)
+{
+	unsigned long n = 0;
+	const u8 *a = plat_art(&n), *p;
+	u16 size;
+	int i;
+
+	if (!a || n < 8 || a[0] != 'B' || a[1] != 'R' || a[2] != 'A' || a[3] != 'R' || a[4] != 'T' ||
+	    a[5] != 1 || a[6] != NPICS || a[7] != TEAMS || n < 8 + 6 * NPICS + 2)
+		return 0;
+	for (p = a + 8, i = 0; i < NPICS; i++, p += 6) {
+		pics[i].nb = p[0], pics[i].h = p[1], pics[i].ax = p[2], pics[i].ay = p[3];
+		pics[i].at = p[4] << 8 | p[5];
+	}
+	size = p[0] << 8 | p[1];
+	pic_data = p + 2;
+	crests = pic_data + size;
+	for (i = 0; i < NPICS; i++)
+		if (pics[i].at + (u32)pics[i].h * pics[i].nb * 2 > size)
+			return 0;
+	return crests + TEAMS * CREST <= a + n;
+}
 
 static u8 *bg;
 static u8 *sign;		/* the message over the ice, ready to copy */
@@ -1087,6 +1123,8 @@ void draw_speed(int two, int one)
 
 int draw_open(void)
 {
+	if (!art_open())
+		return 0;
 	bg = plat_mem((u32)STRIDE * SH);
 	sign = plat_mem(STRIDE * SIGN_H);
 	return bg && sign && ready_open();

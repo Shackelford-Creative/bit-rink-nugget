@@ -7,7 +7,7 @@ This page is what we mean, in plain words. It is not legal advice, and a lawyer 
 | What | Where | Terms |
 | --- | --- | --- |
 | The code | Everything here that isn't listed below | [GNU General Public License, version 2](LICENSE) only (`GPL-2.0-only`) |
-| The art | The pictures of the players, crests and title: `src/art.h`, `tools/art/mkart.py`, `design/` | Copyright Shackelford Creative, LLC. The art terms below |
+| The art | The pictures of the players, crests and title: `art/`, `tools/art/mkart.py`, `design/` | Copyright Shackelford Creative, LLC. The art terms below |
 | The name | "Bit Rink", and its title as drawn | A trademark of Shackelford Creative, LLC. The name terms below |
 
 The lettering (`tools/art/font.txt`) and the code that lays out the screens are code, under the GPL.
@@ -25,9 +25,9 @@ You may, without asking:
 You may not share changed art, or use the art in something else, without asking first in
 [an issue](https://github.com/Shackelford-Creative/bit-rink-nugget/issues).
 
-The art is kept apart from the program so that these terms and the GPL don't meet in one file: the program is
-GPL, and the art is data it reads. ([PLAN.md](PLAN.md): until that is built the pictures are still compiled in,
-and no release is made.)
+The art is kept apart from the program: the program is GPL and has no pictures in it, and the art is a file of its
+own, `art/bit-rink.art`, that the program reads when it starts. The build puts the two one after the other, so that
+players have one thing to copy. To use pictures of your own, build with your own file in its place.
 
 ## The name
 

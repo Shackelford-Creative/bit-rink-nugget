@@ -91,7 +91,7 @@ The game is split the way Bit Rink is: a rules part that knows nothing about the
 
 **The name and the look stay ours.** William decided on 2027-01-01 that the game is free to use and share, that its name and look stay his, that a changed version someone else shares must not use them, and that any official Nugget Linux repository or release may include the game. [NAME-AND-LOOK.md](NAME-AND-LOOK.md) says so.
 
-**How those terms are written (Fable's review, approved by William on 2027-01-01).** The code is GPL version 2 only. The art (players, crests, title) is copyright Shackelford Creative, LLC, on its own terms. The name is a trademark, which is what protects a name. The design of the screens is not reserved, because the code that draws them is GPL. Three build steps follow from this, and the first two come before any release: (1) the pictures move out of the program into data it reads at the start, attached to the end of the game's file, which Nugget Linux was tested to open from a floppy, a hard disk and the Apps menu; (2) each release carries a source note, and the one-disk version a source archive; (3) every source file starts with its license line. A lawyer should read NAME-AND-LOOK.md before the first release.
+**How those terms are written (Fable's review, approved by William on 2027-01-01).** The code is GPL version 2 only. The art (players, crests, title) is copyright Shackelford Creative, LLC, on its own terms. The name is a trademark, which is what protects a name. The design of the screens is not reserved, because the code that draws them is GPL. Three build steps follow from this, and the first two come before any release: (1) the pictures move out of the program into data it reads at the start, attached to the end of the game's file (built 2027-01-01; opens from a floppy, a hard disk and the Apps menu); (2) each release carries a source note, and the one-disk version a source archive; (3) every source file starts with its license line. A lawyer should read NAME-AND-LOOK.md before the first release.
 
 ## Screen, art, controls and sound
 
@@ -118,7 +118,7 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 - **Scoreboard.** The words YOU and CPU become each team's three letters (CAR, WLV), with its 16 x 16 crest to the left of the score.
 - **Players.** Unchanged: your team is drawn dark and the other team white.
 - **Box score.** A panel over the rink when the game ends: the result (YOU WIN!, CPU WINS, TIE GAME), FINAL, both crests with the score and names, a team table (G, SOG, SV%, FO, FO%), a skater table (G, A, P) with each team's mark, the saved record for that level, and SPACE: PLAY AGAIN, M: MENU. B on the menu shows the last game's box score again.
-- **Budget.** Fourteen crests and marks are about 14 x (32 + 7) bytes as stored; the 32 x 32 size is made when drawn, not stored. The art rides as data with the other pictures.
+- **Budget.** A crest and its mark are stored at two bits a pixel, 78 bytes a team and 1.1 KB for all fourteen; the larger sizes are made when drawn. They are in `art/crests.txt`, and ride with the other pictures.
 
 **Lisa controls.** On the Mac a full-screen game reads which keys are held. On the Lisa a game runs in a window, and Nugget’s guide only promises typed keys, the mouse and the held Option keys there. The first Lisa step checks whether held keys can be read. If they cannot, the skater follows the mouse pointer, the button shoots and the Option keys pass, which is how Nugget’s own Lisa games are played.
 

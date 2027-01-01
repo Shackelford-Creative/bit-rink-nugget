@@ -4,6 +4,8 @@
 	.globl _start
 _start:
 	lea 0x40000,%sp
+	clr.l -(%sp)
+	clr.l -(%sp)		| (no arguments)
 	jsr main
 1:	bra 1b
 
@@ -80,4 +82,10 @@ __modsi3:
 	sub.l %d0,%d1
 	move.l %d1,%d0
 	rts
+
+	.section .rodata
+	.globl art_start, art_end
+art_start:
+	.incbin "art/bit-rink.art"
+art_end:
 	.section .note.GNU-stack,"",@progbits

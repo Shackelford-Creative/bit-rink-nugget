@@ -39,7 +39,39 @@ unsigned long plat_ticks(void)
 	return v & 0x7fffffff;
 }
 
-int plat_open(void)
+/* The pictures (art/bit-rink.art) are at the end of the program's own file, as
+ * they have terms of their own: NAME-AND-LOOK.md. Last come its length, "BRA1"
+ * and the 8 bytes that tell the desktop it's an app. */
+#define ART_MOST	32768
+static unsigned char *art;
+static unsigned long art_size;
+
+static void read_art(const char *self)
+{
+	unsigned char end[16];
+	unsigned long n;
+	int fd = self ? open(self, O_RDONLY) : -1;
+	long all;
+
+	if (fd < 0)
+		return;
+	all = lseek(fd, 0, SEEK_END);
+	if (all > (long)sizeof end && lseek(fd, all - sizeof end, SEEK_SET) >= 0 &&
+	    read(fd, end, sizeof end) == sizeof end && !memcmp(end + 4, "BRA1NUGAPP1\n", 12)) {
+		n = (unsigned long)end[0] << 24 | (unsigned long)end[1] << 16 | end[2] << 8 | end[3];
+		if (n > 8 && n <= ART_MOST && (long)n <= all - 8 && (art = malloc(n))) {
+			if (lseek(fd, all - 8 - (long)n, SEEK_SET) >= 0 && read(fd, art, n) == (long)n)
+				art_size = n;
+			else
+				free(art), art = 0;
+		}
+	}
+	close(fd);
+}
+
+const unsigned char *plat_art(unsigned long *n) { *n = art_size; return art; }
+
+int plat_open(const char *self)
 {
 	struct fb_fix_screeninfo fix;
 	unsigned long alt = 0, a = 0;
@@ -50,6 +82,9 @@ int plat_open(void)
 	/* (a window first: the desktop's "Opening..." box goes then) */
 	if (nug_window(240, 40, NUG_REDRAWS | NUG_DIRECT | NUG_NOPOINTER, "Bit Rink") < 0)
 		return 0;
+	read_art(self);
+	if (!art)
+		return 0;		/* (nothing to draw with) */
 	fbfd = open("/dev/fb0", O_RDWR);
 	if (fbfd < 0 || ioctl(fbfd, FBIOGET_FSCREENINFO, &fix) ||
 	    ioctl(fbfd, MACPLUSFB_ALT, &alt) || !alt)

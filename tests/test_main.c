@@ -71,11 +71,11 @@ static void whole(void)
 	group = "start to end";
 	begin();
 	hold(2, K_SHOOT), hold(4, 0), hold(20, K_QUIT), hold(22, 0), hold(30, K_QUIT);
-	CHECK(game_main() == 0, "a clean end");
+	CHECK(game_main(0, 0) == 0, "a clean end");
 	CHECK(opens == 1 && closes == 1, "the screen is given back: %d, %d", opens, closes);
 	begin();
 	no_memory = 1;
-	CHECK(game_main() == 0 && closes == 1, "without memory too");
+	CHECK(game_main(0, 0) == 0 && closes == 1, "without memory too");
 	no_memory = 0;
 	draw_open();
 }
@@ -137,7 +137,7 @@ static void the_speed_test(void)
 	CHECK(speed_of(2) == -1, "Q stops it");
 	begin();
 	each_frame = finish_test;
-	CHECK(game_main() == 0 && flips > 1700, "T in the menu, to the results and out: %d", flips);
+	CHECK(game_main(0, 0) == 0 && flips > 1700, "T in the menu, to the results and out: %d", flips);
 	draw_speed(223, 441);
 	CHECK(inside(), "the results fit");
 }

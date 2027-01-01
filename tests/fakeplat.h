@@ -16,7 +16,25 @@ static unsigned keys;
 static int closed;
 static void (*each_frame)(void);	/* called before the keys are read */
 
-int plat_open(void) { opens++; return 1; }
+int plat_open(const char *self) { (void)self; opens++; return 1; }
+
+/* the pictures, as they are in art/ (the tests run from the repository's top);
+ * art_cut and art_mark spoil them */
+static int art_cut, art_mark = -1;
+const unsigned char *plat_art(unsigned long *n)
+{
+	static unsigned char art[32768];
+	FILE *f = fopen("art/bit-rink.art", "rb");
+
+	*n = f ? fread(art, 1, sizeof art, f) : 0;
+	if (f)
+		fclose(f);
+	if (art_cut)
+		*n /= 2;
+	if (art_mark >= 0)
+		art[art_mark] ^= 1;
+	return *n ? art : 0;
+}
 void plat_close(void) { closes++; }
 unsigned char *plat_page(int i) { return paper[i] + GUARD; }
 int plat_back(void) { return !shown; }

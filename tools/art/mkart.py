@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""mkart.py: writes src/art.h, the players as black and white pictures.
+"""mkart.py: writes art/bit-rink.art, the players and crests as black and white
+pictures, and src/font.h, the letters.
 
 Copyright Shackelford Creative, LLC. The shapes drawn here are Bit Rink's art, which
 isn't under the GPL: NAME-AND-LOOK.md has their terms.
@@ -10,8 +11,9 @@ than shrunk from color pictures: a plain conversion turns to mush in one bit.
 
   mkart.py [--preview FILE.pgm]
 """
-import math, os, sys
+import math, os, struct, sys
 
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SX = SY = 1.5           # pixels to one of the standard look's (the Mac; the Lisa's are wider)
 CLEAR, WHITE, BLACK, DOTS, LDOTS = range(5)
 
@@ -202,31 +204,48 @@ PICS.append(('calling for a pass', hey(FONT)))
 PICS.append(('a broken stick on the ice', pieces()))
 PICS.append(('without a stick', bare()))
 
+TONES = '_:%#'           # a crest's two bits a pixel: white, a quarter dots, half dots, black (clear is white: it's on a white plate)
+
+def crests():
+    """the fourteen teams' crests: 16 rows of 4 bytes, then the mark's 7 rows of 2"""
+    out, rows = [], [l.rstrip('\n') for l in open(os.path.join(ROOT, 'art', 'crests.txt')) if l.strip() and not l.startswith('//')]
+    teams = [i for i, r in enumerate(rows) if r.startswith('team ')]
+    for i in teams:
+        big, small = rows[i + 1:i + 17], rows[i + 18:i + 25]
+        assert rows[i + 17] == 'mark' and all(len(r) == 16 for r in big) and all(len(r) == 7 for r in small), rows[i]
+        for r, n in [(r, 4) for r in big] + [(r + '.', 2) for r in small]:
+            v = 0
+            for c in r: v = v << 2 | TONES.index('_' if c == '.' else c)
+            out += v.to_bytes(n, 'big')
+    return len(teams), out
+
 def main():
-    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src')
     data, info = [], []
     for name, (c, (ax, ay)) in PICS:
         # (trimmed to what's drawn; then whole bytes)
         js = [j for j in range(c.h) if any(c.p[j])]; is_ = [i for i in range(c.w) if any(c.p[j][i] for j in range(c.h))]
         j0, j1, i0, i1 = js[0], js[-1], is_[0], is_[-1]; w, h = i1 - i0 + 1, j1 - j0 + 1; nb = (w + 7) // 8
-        info.append('\t{ %d, %d, %d, %d, %d },\t/* %s */' % (nb, h, round(ax * SX + .5) - i0, round(ay * SY + .5) - j0, len(data), name))
+        info.append((nb, h, round(ax * SX + .5) - i0, round(ay * SY + .5) - j0, len(data)))
         for m, b in bits(c)[j0:j1 + 1]:
             for v in (m, b):
                 v = (v >> (c.w - 1 - i1) & (1 << w) - 1) << (nb * 8 - w); data += list(v.to_bytes(nb, 'big'))
-    font = [l.split() for l in open(FONT_FILE) if l.strip() and not l.startswith('//')]
-    glyphs = {(' ' if k == 'space' else k): v.split('/') for k, v in font}
-    with open(os.path.join(root, 'art.h'), 'w') as f:
-        f.write('/* made by tools/art/mkart.py: change that, not this */\n')
-        f.write("/* Copyright Shackelford Creative, LLC. These pictures are Bit Rink's art, which isn't under the GPL:\n * NAME-AND-LOOK.md has their terms. (The letters at the end are code, and are.) */\n")
-        f.write('/* a picture: bytes a row, rows, where its feet are, where it starts */\n')
-        f.write('static const struct pic { unsigned char nb, h, ax, ay; unsigned short at; } pics[%d] = {\n%s\n};\n' % (len(info), '\n'.join(info)))
-        f.write('/* a row: its mask, then its black */\nstatic const unsigned char pic_data[%d] = {\n' % len(data))
-        for i in range(0, len(data), 16): f.write('\t' + ' '.join('0x%02x,' % v for v in data[i:i + 16]) + '\n')
-        f.write('};\n/* 5 x 7 letters, from space; a byte a row, the left dot the top bit */\nstatic const unsigned char font[%d] = {\n' % (59 * 7))
+    # the file (numbers high byte first): "BRART", its version, how many pictures and teams; for each picture bytes a
+    # row, rows, where its feet are (x, y), where it starts in the data; the data, each row's mask and then its
+    # black; the crests; and last the whole file's length and "BRA1", to find it by from the end of the game's file
+    teams, crest = crests()
+    out = b'BRART' + bytes([1, len(PICS), teams]) + b''.join(struct.pack('>BBBBH', *i) for i in info)
+    out += struct.pack('>H', len(data)) + bytes(data) + bytes(crest)
+    out += bytes(-len(out) % 4)
+    out += struct.pack('>I', len(out) + 8) + b'BRA1'
+    with open(os.path.join(ROOT, 'art', 'bit-rink.art'), 'wb') as f: f.write(out)
+    glyphs = {(' ' if k == 'space' else k): v for k, v in FONT.items()}
+    with open(os.path.join(ROOT, 'src', 'font.h'), 'w') as f:
+        f.write('/* SPDX-License-Identifier: GPL-2.0-only */\n/* made by tools/art/mkart.py from font.txt: change that, not this */\n')
+        f.write('/* 5 x 7 letters, from space; a byte a row, the left dot the top bit */\nstatic const unsigned char font[%d] = {\n' % (59 * 7))
         for o in range(32, 91):
             g = glyphs.get(chr(o), glyphs[' ']); f.write('\t' + ' '.join('0x%02x,' % int((r.replace('#', '1').replace('.', '0') + '00000000')[:8], 2) for r in g) + '\n')
         f.write('};\n')
-    print('%d pictures, %d bytes' % (len(info), len(data)))
+    print('%d pictures, %d teams, %d bytes' % (len(info), teams, len(out)))
     if len(sys.argv) > 2:
         W = sum(c.w + 6 for _, (c, _) in PICS); H = 52; img = [[150] * W for _ in range(H)]; x = 3
         for _, (c, _) in PICS:

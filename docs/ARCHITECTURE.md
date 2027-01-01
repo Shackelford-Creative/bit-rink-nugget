@@ -8,7 +8,7 @@ this page says how the code does it today.
     main.c       the menu and the game loop
       |-- engine.c   the rules           (whole-number maths in fixed.c)
       |     `-- shootout.c   the shootout's
-      |-- draw.c     the screens         (players' pictures in art.h)
+      |-- draw.c     the screens         (players' pictures in art/bit-rink.art)
       `-- plat.h     what a machine does for the game
             `-- plat_mac.c   Mac Plus, SE and Classic, through Nugget Linux
 
@@ -20,7 +20,8 @@ this page says how the code does it today.
 | `src/draw.c`, `draw.h` | Draws `G` in black and white on a page of memory. It never changes `G` | `engine.h`, `plat.h` for memory and sizes |
 | `src/main.c` | Reads keys, runs the rules, asks for the drawing, and turns events into beeps | All of them |
 | `src/plat_mac.c` | The screen's two pages, the keys, the clock and beeps | Nugget Linux's library |
-| `src/art.h` | The players' pictures. **Made by** `tools/art/mkart.py`: change that, not this | |
+| `art/bit-rink.art` | The pictures of the players and crests. Not part of the program: the build puts them at the end of its file (`tools/nugget/add-art.py`) and the game reads them at the start. **Made by** `tools/art/mkart.py` and `art/crests.txt` | |
+| `src/font.h` | The 5 x 7 letters. **Made by** `tools/art/mkart.py` from `font.txt` | |
 | `src/tables.h`, `tables_draw.h` | Lookup tables. `tables.h` is **made by** `src/mktables.py` | |
 
 To bring the game to another machine, write another `plat_*.c`. Nothing else should need to know.

@@ -396,6 +396,13 @@ static void numbers(void)
 int main(void)
 {
 	group = "memory";
+	art_cut = 1;
+	CHECK(!draw_open(), "half the pictures aren't enough");
+	art_cut = 0, art_mark = 0;
+	CHECK(!draw_open(), "nor is some other file");
+	art_mark = 5;
+	CHECK(!draw_open(), "nor another version's");
+	art_mark = -1;
 	no_memory = 1;
 	CHECK(!draw_open(), "says when there isn't the memory");
 	no_memory = 0;

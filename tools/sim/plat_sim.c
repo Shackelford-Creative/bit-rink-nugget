@@ -8,7 +8,11 @@ static int shown;
 static unsigned long flipped;
 static char *heap = (char *)0x60000;
 
-int plat_open(void) { return 1; }
+/* (the pictures, which start.S has: this is never given to anyone) */
+extern const unsigned char art_start[], art_end[];
+
+int plat_open(const char *self) { (void)self; return 1; }
+const unsigned char *plat_art(unsigned long *n) { *n = art_end - art_start; return art_start; }
 void plat_close(void) { REG(12) = 1; }
 unsigned char *plat_page(int i) { return (unsigned char *)(i ? 0x48000 : 0x40000); }
 int plat_back(void) { return !shown; }
