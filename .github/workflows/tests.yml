@@ -1,0 +1,52 @@
+name: Tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rules, drawing, menu and Macintosh part
+        run: tests/run.sh
+      - name: The same, watching for memory mistakes
+        run: SANITIZE="-fsanitize=address,undefined -fno-sanitize=shift,alignment -fno-sanitize-recover=all" tests/run.sh
+
+  simulated-68000:
+    name: Whole games on a simulated 68000
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MUSASHI: ${{ github.workspace }}/build/musashi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the 68000 compiler and simulator
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends gcc-m68k-linux-gnu
+          git init -q "$MUSASHI"
+          git -C "$MUSASHI" fetch -q --depth 1 https://github.com/kstenerud/Musashi.git 313ebf1bd9f4d0d93341eb5ce21fd8a119e9dbdd
+          git -C "$MUSASHI" checkout -q FETCH_HEAD
+          make -C "$MUSASHI"
+      - name: Five minutes a level
+        run: |
+          for level in 0 1 2; do
+            tools/sim/run.sh 300 $level
+          done
+      - name: The Macintosh Plus stand-in builds
+        run: tools/plus/build.sh

@@ -136,5 +136,9 @@ int main(int c, char **v)
 	printf("menu up after %.1f s; frames by 60ths of a second of work:", start / 60.15);
 	for (n = 0; n < 8; n++) printf(" %u", cost[n]);
 	puts("");
+	if (flips / ((now() - from) / hz) < 30) {	/* (PLAN.md's least for the Macs) */
+		puts("too slow: under 30 frames a second");
+		return 1;
+	}
 	return 0;
 }

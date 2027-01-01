@@ -27,3 +27,6 @@ games a level, built on Linux; the C rules, 3,000 games a level; 2027-01-01):
 
 Not in the C rules yet: 2-on-2, passing, pulling the goalie, the shootout after a tied overtime, broken
 sticks, and the puck leaving the ice (broken glass, over the boards).
+
+GitHub Actions runs all of these on every push (`.github/workflows/tests.yml`), with five simulated minutes a
+level on the 68000 (`tools/sim`), which fails under 30 frames a second.

@@ -42,6 +42,9 @@ The owner prefers unit tests (2027-01-01). Anything that can be tested on a mode
 `tests/`, before any emulator: the rules, the drawing, the menu, and each machine's part against a made-up
 Nugget Linux. Emulators are for what only they can show, such as speed and the real screen and keyboard.
 
+The owner's rule (2027-01-01): tests run on GitHub Actions. `.github/workflows/tests.yml` runs them on every
+push; a new test belongs there too, and a red run is fixed before anything else is built.
+
 ## Testing on the target systems
 
 A change passes only when it passes on every system in PLAN.md's Testing table. A system that cannot be run
