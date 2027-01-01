@@ -4,7 +4,7 @@
 
 /* the slope of a line, its short side over its long one: where its direction
  * and length are in the table. The one division there is */
-static inline __attribute__((always_inline)) const u16 *slope(u16 small, u16 big)
+static FORCE const u16 *slope(u16 small, u16 big)
 {
 #ifdef __m68k__
 	u32 q;
@@ -19,7 +19,7 @@ static inline __attribute__((always_inline)) const u16 *slope(u16 small, u16 big
 
 #define LONGER(big, extra)	((big) + (u16)((u32)(u16)(big) * (extra) >> 16))
 
-i16 norm(i16 x, i16 y, vec *n)
+static FORCE i16 norm_(i16 x, i16 y, vec *n)
 {
 	u16 ax = ABS(x), ay = ABS(y), l;
 	const u16 *a;
@@ -47,6 +47,8 @@ i16 norm(i16 x, i16 y, vec *n)
 	return l > 32767 ? 32767 : l;
 }
 
+i16 norm(i16 x, i16 y, vec *n) { return norm_(x, y, n); }
+
 i16 length(i16 x, i16 y)
 {
 	u16 ax = ABS(x), ay = ABS(y), l;
@@ -59,14 +61,11 @@ i16 length(i16 x, i16 y)
 	return l > 32767 ? 32767 : l;
 }
 
-void limit(vec *v, i16 max)
+void limit_(vec *v, i16 max)
 {
 	vec n;
-	u16 ax = ABS(v->x), ay = ABS(v->y);
 
-	if (ax + (u32)ay <= (u16)max)
-		return;
-	if (norm(v->x, v->y, &n) > max) {
+	if (norm_(v->x, v->y, &n) > max) {
 		v->x = BY_ONE(MUL(n.x, max));
 		v->y = BY_ONE(MUL(n.y, max));
 	}

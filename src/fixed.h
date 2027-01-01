@@ -47,7 +47,8 @@ i16 norm(i16 x, i16 y, vec *n);
 /* (only the length) */
 i16 length(i16 x, i16 y);
 /* (x, y) no longer than max */
-void limit(vec *v, i16 max);
+void limit_(vec *v, i16 max);
+#define limit(v, max)	do { if ((i32)ABS((v)->x) + ABS((v)->y) > (max)) limit_(v, max); } while (0)
 /* a . n, n a unit */
 #define DOT(ax, ay, n)	BY_ONE(MUL(ax, (n).x) + MUL(ay, (n).y))
 
@@ -61,6 +62,9 @@ i16 isin(i16 a);
 u16 rnd(u32 *s);
 /* lo..hi, both included */
 i16 rnd_in(u32 *s, i16 lo, i16 hi);
+
+/* worth its room where it's called from: a call costs a 68000 about 100 cycles */
+#define FORCE	inline __attribute__((always_inline))
 
 #define CLAMP(v, lo, hi)	((v) < (lo) ? (lo) : (v) > (hi) ? (hi) : (v))
 #define ABS(v)	((v) < 0 ? -(v) : (v))

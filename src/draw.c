@@ -118,24 +118,37 @@ static void centered(u8 *p, int cx, int y, const char *s, int size, int v)
 	text(p, cx - (width(s, size) >> 1), y, s, size, v);
 }
 
-/* the scoreboard's numerals, of separate lamps */
-static void lamp(u8 *p, int x, int y, char ch, int size)
+/* the scoreboard's numerals, of separate lamps, 3 pixels in every 4: 20 x 28.
+ * (Whole rows at once, over whatever's there: the clock has one every second) */
+static void lamp(u8 *p, int x, int y, char ch)
 {
 	const u8 *g = font + (ch - ' ') * 7;
-	int r, c, x0;
+	u8 *q = row(p, y) + (x >> 3);
+	const u32 all = 0xFFFFF000 >> (x & 7);
+	i16 r, c, k;
 
-	for (r = 0; r < 7; r++, y += size)
-		for (c = 0, x0 = x; c < 5; c++, x0 += size)
-			if (g[r] & 0x80 >> c)
-				rect(p, x0, y, x0 + size - 1, y + size - 1, 0);
+	for (r = 7; r; r--, g++) {
+		u32 lit = 0;
+
+		for (c = 0x08; c < 0x100; c <<= 1)	/* (its right-hand lamp first) */
+			lit = lit >> 4 | (*g & c ? 0xE0000000 : 0);
+		lit = all & ~(lit >> (x & 7));
+		for (k = 4; k; k--, q += STRIDE) {
+			const u32 v = k > 1 ? lit : all;
+
+			q[0] |= all >> 24, q[1] |= all >> 16, q[2] |= all >> 8, q[3] |= all;
+			q[0] &= ~(all >> 24) | v >> 24, q[1] &= ~(all >> 16) | v >> 16;
+			q[2] &= ~(all >> 8) | v >> 8, q[3] &= ~all | v;
+		}
+	}
 }
 
-static void lamps(u8 *p, int cx, int y, const char *s, int size)
+static void lamps(u8 *p, int cx, int y, const char *s)
 {
-	int x = cx - (width(s, size) >> 1);
+	int x = cx - (width(s, 4) >> 1);
 
-	for (; *s; s++, x += 6 * size)
-		lamp(p, x, y, *s, size);
+	for (; *s; s++, x += 24)
+		lamp(p, x, y, *s);
 }
 
 /* a ring r0 to r1 half pixels around a corner between pixels (a disk, if r0 is
@@ -314,6 +327,7 @@ static const u8 pics_for[2][6] = {	/* (in order: you x 2, the CPU x 2, your goal
 #endif
 static u8 *ready[SLOTS];		/* the pictures in use, each at all its places */
 static u16 ready_size[SLOTS];
+static i16 ready_words[SLOTS];
 static const struct pic *who[SLOTS];
 static int turned;
 
@@ -333,6 +347,7 @@ static void get_ready(int slot, int n)
 
 	who[slot] = p;
 	ready_size[slot] = pic_size(p);
+	ready_words[slot] = words;
 	for (r = p->h; r; r--, d += 2 * p->nb)
 		for (w = 0; w < words; w += 2) {
 			i16 bytes = words - w > 1 ? 4 : 2;
@@ -382,6 +397,7 @@ static int ready_open(void)
 				big = z;
 		}
 		ready[i] = plat_mem((u32)big * PLACES);
+		who[i] = 0;
 		if (!ready[i])
 			return 0;
 	}
@@ -393,10 +409,12 @@ void draw_sides(int switched)
 	int i;
 
 	turned = switched;
-	for (i = 0; i < 6; i++)
-		get_ready(i, pics_for[switched][i]);
-	for (; i < SLOTS; i++)
-		get_ready(i, i + 6);
+	for (i = 0; i < SLOTS; i++) {
+		const int n = i < S_PUCK ? pics_for[switched][i] : i + 6;
+
+		if (who[i] != &pics[n])		/* (the puck's the same both ways) */
+			get_ready(i, n);
+	}
 }
 
 /* The rows, where most of a frame's time goes: for each width there is, h rows
@@ -459,7 +477,7 @@ static void stamp(u8 *page, const u8 *from, int slot, int x, int y)
 	u8 *q;
 	const u8 *f;
 	i16 h = p->h, r;
-	u16 words = pic_words(p), off = 0, one = ready_size[slot];
+	u16 words = ready_words[slot], off = 0, one = ready_size[slot];
 
 	for (r = x & (PLACES - 1); r; r--)
 		off += one;
@@ -653,7 +671,7 @@ static void score(u8 *page, struct was *w)
 			w->goals[i] = G.goals[i];
 			rect(page, 18, 62 + i * 54, 112, 92 + i * 54, 1);
 			number(s, G.goals[i]);
-			lamps(page, 65, 62 + i * 54, s, 4);
+			lamps(page, 65, 62 + i * 54, s);
 		}
 	if (w->secs != secs) {
 		w->secs = secs;
@@ -663,11 +681,8 @@ static void score(u8 *page, struct was *w)
 		/* (only the numerals that change) */
 		for (i = 0; i < 4; i++)
 			if (w->clock[i] != s[i]) {
-				const int x = 65 - 46 + i * 24;
-
 				w->clock[i] = s[i];
-				rect(page, x, 160, x + 20, 190, 1);
-				lamp(page, x, 160, s[i], 4);
+				lamp(page, 65 - 46 + i * 24, 160, s[i]);
 			}
 	}
 	if (w->period != G.period) {
@@ -683,7 +698,7 @@ static void score(u8 *page, struct was *w)
 static u8 stride_of[NSKATERS];
 static pos last_at[NSKATERS];
 
-static void put(struct at *a, int slot, const pos *p, int lift)
+static inline __attribute__((always_inline)) void put(struct at *a, int slot, const pos *p, int lift)
 {
 	const struct pic *c = who[slot];
 	i16 x = p->x >> 16, y = p->y >> 16;
@@ -697,7 +712,7 @@ static void put(struct at *a, int slot, const pos *p, int lift)
 	a->end = y + c->h;
 	a->slot = slot;
 	a->col = x >> 4;
-	a->cols = pic_words(c);
+	a->cols = ready_words[slot];
 #ifdef SMALL
 	a->cols += x >> 3 & 1;		/* (it starts at any byte) */
 #endif

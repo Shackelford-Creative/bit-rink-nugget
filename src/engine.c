@@ -302,7 +302,7 @@ static void aim_at(int i, i16 x, i16 y)
 
 /* toward t: speed in proportion to how far (gain in eighths), no faster than
  * top, changing by no more than acc */
-static void steer(const pos *p, vec *v, const vec *t, i16 top, i16 acc, i16 gain)
+static FORCE void steer(const pos *p, vec *v, const vec *t, i16 top, i16 acc, i16 gain)
 {
 	vec d;
 
@@ -329,12 +329,19 @@ static void steer(const pos *p, vec *v, const vec *t, i16 top, i16 acc, i16 gain
 #define OPEN_ICE(p, r)	(PX(p) >= FX(R_LEFT) + (r) && PX(p) <= FX(R_RIGHT) - (r) && \
 			 PY(p) >= FX(LINE_TOP + 8) && PY(p) <= FX(LINE_BOT - 8))
 
-static void move_skater(struct skater *s)
+/* In 2-on-2 the skaters and goalies go two steps at a time, every other step:
+ * 30 times a second is as often as the screen shows them, and it halves the
+ * work. The puck, which is much faster, always goes one at a time. */
+#define TWICE	DUO
+
+static FORCE void move_skater(struct skater *s)
 {
 	i16 line = LINE(s->side), m = CREASE + FX(1.5), dx, dy, vn;
 	vec n;
 
 	MOVE(s->p, s->v);
+	if (TWICE)
+		MOVE(s->p, s->v);
 	if (OPEN_ICE(s->p, BODY))
 		return;
 	hit_boards(&s->p, &s->v, BODY, 38);	/* (.15) */
@@ -342,6 +349,8 @@ static void move_skater(struct skater *s)
 		hit_net(1, &s->p, &s->v, BODY, 0, 26);
 	else if (PY(s->p) > FX(LINE_BOT) - BODY)
 		hit_net(0, &s->p, &s->v, BODY, 0, 26);
+	if (TWICE)	/* (a longer stride can be squeezed farther out again) */
+		hit_boards(&s->p, &s->v, BODY, 38);
 	/* out of the other side's crease */
 	dx = PX(s->p) - FX(R_CX);
 	dy = PY(s->p) - line;
@@ -754,7 +763,7 @@ static void think_goalie(int k)
 	int in;
 
 	in = carried_in(k, line);
-	g->timer--;
+	g->timer -= TWICE ? 2 : 1;
 	if (in && g->timer > SECS(.05))
 		g->timer = 0;
 	if (g->timer <= 0) {
@@ -809,11 +818,10 @@ static void think_goalie(int k)
 		g->t.y = CLAMP(y, lo, hi);
 	}
 	/* (always between two places inside its crease, so it stays there) */
-	if (!DUO || (PY(G.pk) - FX(R_CY)) * out < 0)
-		steer(&g->p, &g->v, &g->t, g->top, ACC(600), 21);
-	else if ((int)(G.now & 1) == k)	/* (the puck's at the other end: every other step) */
-		steer(&g->p, &g->v, &g->t, g->top, ACC(1200), 21);
+	steer(&g->p, &g->v, &g->t, g->top, TWICE ? ACC(1200) : ACC(600), 21);
 	MOVE(g->p, g->v);
+	if (TWICE)
+		MOVE(g->p, g->v);
 	g->p.x = CLAMP(g->p.x, POS(R_CX - 4), POS(R_CX + 4));
 }
 
@@ -1690,8 +1698,12 @@ static void move_puck(void)
 				hit_puck(i);
 		}
 		if (G.goalies) {
-			goalie_block(CPU);
-			goalie_block(YOU);
+			/* (they stay within 6 of their lines) */
+			y = PY(G.pk);
+			if (y < FX(LINE_TOP + 6) + PAD)
+				goalie_block(CPU);
+			else if (y > FX(LINE_BOT - 6) - PAD)
+				goalie_block(YOU);
 			if (G.held_by >= 0)
 				return;
 		}
@@ -1741,6 +1753,9 @@ static void skate(void)
 	struct skater *a, *b, *const end = G.sk + G.n;
 	int i = 0;
 
+	if (TWICE && !(G.now & 1))
+		return;
+
 	for (a = G.sk; a < end; a++, i++) {
 		struct skater *s = a;
 		i16 top = s->top;
@@ -1755,11 +1770,7 @@ static void skate(void)
 			else if (lead >= 3)
 				top = MUL(top, 271) >> 8;	/* (1.06) */
 		}
-		/* (in 2-on-2 the computer's go by every other step, like their thoughts) */
-		if (!DUO || !i)
-			steer(&s->p, &s->v, &s->t, top, s->acc, 13);
-		else if ((G.now & 1) == (s->side == YOU))
-			steer(&s->p, &s->v, &s->t, top, 2 * s->acc, 13);
+		steer(&s->p, &s->v, &s->t, top, TWICE ? 2 * s->acc : s->acc, 13);
 		move_skater(s);
 	}
 	for (a = G.sk; a < end; a++)
@@ -1879,8 +1890,10 @@ void engine_step(const struct input *in)
 		controls(in);
 		think_cpu();
 		if (G.goalies) {
-			think_goalie(CPU);
-			think_goalie(YOU);
+			if (!TWICE || G.now & 1)
+				think_goalie(CPU);
+			if (!TWICE || !(G.now & 1))
+				think_goalie(YOU);
 		}
 		skate();
 		if (G.held_by >= 0) {

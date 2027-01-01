@@ -25,8 +25,22 @@ games a level, built on Linux; the C rules, 3,000 games a level; 2027-01-01):
 | Legend | Bit Rink | 14.2% | 61.9% | 23.9% | 0.55 to 1.26 | 7.9 to 16.7 | 12% |
 | | This one | 18.6% | 62.6% | 18.8% | 0.52 to 1.26 | 6.0 to 17.7 | 15% |
 
-Not in the C rules yet: 2-on-2, passing, pulling the goalie, the shootout after a tied overtime, broken
-sticks, and the puck leaving the ice (broken glass, over the boards).
+2-on-2, with a teammate, passing and goalies, over 3,000 games a level here and 1,500 of Bit Rink's:
+
+| Level | | You win | You lose | Tied | Goals a game | Shots a game | Face-offs won |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rookie | Bit Rink | 79.5% | 10.5% | 10.0% | 1.89 to 0.47 | 25.4 to 3.5 | 62% |
+| | This one | 84.8% | 8.1% | 7.1% | 2.17 to 0.44 | 21.3 to 2.8 | 66% |
+| Pro | Bit Rink | 44.9% | 37.9% | 17.3% | 1.17 to 1.02 | 20.1 to 12.9 | 28% |
+| | This one | 48.9% | 35.6% | 15.6% | 1.20 to 0.95 | 17.7 to 10.8 | 32% |
+| Legend | Bit Rink | 29.5% | 61.4% | 9.1% | 1.15 to 1.88 | 19.9 to 23.5 | 12% |
+| | This one | 28.7% | 62.3% | 9.0% | 1.13 to 1.86 | 14.9 to 22.0 | 16% |
+
+To keep up on a Macintosh Plus, 2-on-2 moves its skaters and goalies two steps at a time, 30 times a second;
+the puck still moves 60 times a second.
+
+Not in the C rules yet: pulling the goalie, the shootout after a tied overtime, broken sticks, and the puck
+leaving the ice (broken glass, over the boards).
 
 GitHub Actions runs all of these on every push (`.github/workflows/tests.yml`), with five simulated minutes a
 level on the 68000 (`tools/sim`), which fails under 30 frames a second.
