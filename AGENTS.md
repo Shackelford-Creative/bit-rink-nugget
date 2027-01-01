@@ -1,0 +1,42 @@
+# Agent instructions
+
+This repository holds Bit Rink for Nugget Linux: a black and white version of the retro hockey game
+Bit Rink, written in C for very old computers. Read [README.md](README.md) and [PLAN.md](PLAN.md) first.
+
+It follows the Testing section of the
+[Shackelford Creative Code Standard v1.1](https://github.com/Shackelford-Creative/shackelford-creative-apps/blob/main/CODE-STANDARD.md#testing),
+like every repository in the `Shackelford-Creative` organization: unit tests first, and a bug gets a failing
+test before its fix. Work on local machines follows its
+[Keep local work on GitHub](https://github.com/Shackelford-Creative/shackelford-creative-apps/blob/main/CODE-STANDARD.md#keep-local-work-on-github)
+and [Clean up disk space](https://github.com/Shackelford-Creative/shackelford-creative-apps/blob/main/CODE-STANDARD.md#clean-up-disk-space) rules.
+
+## Rules for this game
+
+- **Same game, different look.** The rules, modes, periods and difficulty levels match Bit Rink. A machine
+  may change how the game looks and sounds, never how it plays. Where hardware forces a difference in play,
+  stop and ask the owner.
+- **The current game is the template.** Screens, layout, lettering and art start from Bit Rink's standard
+  look and are reworked into black and white, so the two look related. Show mockups before building new art.
+- **Two required systems.** Every change must work on the Macintosh Plus, SE and Classic with 4 MB (including
+  the single-floppy system, which has no sound) and on the Lisa 2/10 with 2 MB. Faster machines only add to
+  the look and sound.
+- **The rules never touch the machine.** Rule code knows nothing about screens, keys or sound, and builds
+  and runs its tests on any modern computer.
+- **Whole-number maths.** No floating point in the game. Avoid division and 32-bit multiplication in
+  anything that runs every frame.
+- **Budgets.** On the Lisa: program up to 48 KB, working memory up to 56 KB in blocks of 32 KB or less. Check
+  `tools/speedtest` style cycle counts before and after changes to drawing or rules.
+- **Never commit ROM files or disk images that contain someone else's software.** Each tester supplies
+  their own ROMs. `.gitignore` lists the usual names.
+- **Player-facing words** call Bit Rink a retro hockey game.
+
+## Who does what
+
+The owner's rule (2027-01-01): design and planning are done with Claude Fable, and building with Claude Opus.
+PLAN.md is the design the build follows. If the build needs a design change, stop and have the plan changed
+first.
+
+## Testing on the target systems
+
+A change passes only when it passes on every system in PLAN.md's Testing table. A system that cannot be run
+is a failure, not a skip: say so in the pull request.
