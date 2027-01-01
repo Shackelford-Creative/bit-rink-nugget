@@ -38,7 +38,7 @@ jobs:
         run: |
           df -h / /mnt
           tools/nugget/build.sh "$KIT"
-          tar czf kit.tar.gz -C "$KIT" image.bin onedisk x-tools work/sysroot-bb src/userland src/sdk
+          tar czf kit.tar.gz -C "$KIT" image.bin onedisk x-tools work/sysroot-bb src/userland src/sdk src/src/linux/arch/m68k/include/asm/macplus_cursor.h
           sudo rm -rf "$KIT"
       - name: Keep it for next time
         if: steps.kit.outputs.cache-hit != 'true'
