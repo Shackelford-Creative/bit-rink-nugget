@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   play:
-    name: Play from the floppy
+    name: Play from the floppy and the hard disk
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
@@ -60,7 +60,7 @@ jobs:
           make -C "$MUSASHI"
           tools/plus/build.sh
       - name: Play it
-        run: python3 tests/nugget.py "$KIT/image.bin" build/bit-rink.dsk build/screens
+        run: build/venv/bin/python tests/nugget.py "$KIT/image.bin" build/bit-rink.dsk build/screens
       - name: Keep the floppy and the screens
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

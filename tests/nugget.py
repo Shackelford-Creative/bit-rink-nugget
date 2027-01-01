@@ -4,7 +4,8 @@
 Starts Nugget's desktop in the Macintosh Plus stand-in (tools/plus), opens the
 floppy, its Games folder and Bit Rink, plays 2 on 2 on each level and 1 on 1 on
 the hardest for a minute and a half, quits to
-the desktop, and starts and quits it again. It fails if the game isn't on the
+the desktop, and starts and quits it again. Then it drags the game to a hard
+disk, starts again with no floppy and opens it from the Apps menu. It fails if the game isn't on the
 screen when it should be, if the desktop isn't back after, or if play averages
 under LEAST frames a second. OUTDIR keeps the screens.
 """
@@ -15,10 +16,14 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'plus'))
+import mkhd
+
 # frames a second, by skaters a side. PLAN.md's goal is 30; 2 on 2 is at 28 to 30
 # so far, so this only keeps it from getting slower
 LEAST = {1: 30, 2: 27}
-OPEN = ['50 move 467 158', '50.5 dbl', '58 move 66 68', '58.5 dbl', '66 move 82 88', '66.5 dbl']
+# (the desktop's there at about 50 seconds: the kernel looks for SCSI devices first)
+OPEN = ['60 move 467 158', '60.5 dbl', '68 move 66 68', '68.5 dbl', '76 move 82 88', '76.5 dbl']
 
 
 def play(t, end):
@@ -34,14 +39,15 @@ def play(t, end):
         t += held + .15
 
 
-def run(image, disk, lines, secs, out):
+def run(image, disk, lines, secs, out, hard=None):
     os.makedirs(out, exist_ok=True)
     script = os.path.join(out, 'script.txt')
     with open(script, 'w') as f:
         f.write('\n'.join(lines) + '\n')
     plus = os.path.join(os.path.dirname(__file__), '..', 'build', 'plus')
-    p = subprocess.run([plus, image, str(secs), '-s', script, '-o', out, '-e', '60', '-f', '45', '-d', disk],
-                       capture_output=True, text=True)
+    disks = (['-d', disk] if disk else []) + (['-h', hard] if hard else [])
+    p = subprocess.run([plus, image, str(secs), '-s', script, '-o', out, '-e', '60', '-f', '45', *disks],
+                       capture_output=True, text=True, errors='replace')
     with open(os.path.join(out, 'log.txt'), 'w') as f:
         f.write(p.stdout + p.stderr)
     if p.returncode:
@@ -73,22 +79,40 @@ def main():
         name = f'{side} on {side}, {("Rookie", "Pro", "Legend")[level]}'
         out = os.path.join(top, name.lower().replace(', ', '-').replace(' ', '-'))
         picks = ['UP'] * (side == 1) + ['RIGHT'] * level	# (the menu starts on 2 on 2, Rookie)
-        t = 84 + len(picks)
-        lines = OPEN + [f'{84 + i} key {k} .1' for i, k in enumerate(picks)]
+        t = 94 + len(picks)
+        lines = OPEN + [f'{94 + i} key {k} .1' for i, k in enumerate(picks)]
         lines += [f'{t} key SPACE .1', f'{t + 4} mark PLAY', *play(t + 4, t + 94), f'{t + 95} mark AFTER']
         said = run(image, disk, lines, t + 96, out)
-        check(shows(out, 48) == 'desktop', f'{name}: the desktop starts')
-        check(shows(out, 82) == 'game', f'{name}: the game opens from the floppy')
+        check(shows(out, 58) == 'desktop', f'{name}: the desktop starts')
+        check(shows(out, 92) == 'game', f'{name}: the game opens from the floppy')
         check(shows(out, t + 90) == 'game', f'{name}: still playing after a period')
         fps = re.search(r'PLAY: ([\d.]+) frames a second.*', said)
         check(fps and float(fps[1]) >= LEAST[side], f'{name}: {fps[0] if fps else "no frame rate"}')
     out = os.path.join(top, 'quit')
-    run(image, disk, OPEN + ['84 key SPACE .1', '92 key P .1', '94 key P .1', '96 key Q .1', '99 key Q .1',
-                             '108 dbl', '126 key Q .1'], 136, out)
-    check(shows(out, 94) == 'game', 'a game, before quitting')
-    check(shows(out, 106) == 'desktop', 'Q twice: back to the desktop')
-    check(shows(out, 124) == 'game', 'started again')
-    check(shows(out, 134) == 'desktop', 'and back once more')
+    run(image, disk, OPEN + ['94 key SPACE .1', '102 key P .1', '104 key P .1', '106 key Q .1', '109 key Q .1',
+                             '118 dbl', '136 key Q .1'], 146, out)
+    check(shows(out, 104) == 'game', 'a game, before quitting')
+    check(shows(out, 116) == 'desktop', 'Q twice: back to the desktop')
+    check(shows(out, 134) == 'game', 'started again')
+    check(shows(out, 144) == 'desktop', 'and back once more')
+
+    # the floppy's Games, and Nugget HD's window moved below it; the game dragged to its Games folder
+    hard = os.path.join(top, 'hard.hda')
+    mkhd.make(image, hard)
+    run(image, disk, ['60 move 467 158', '60.5 dbl', '70 move 66 68', '70.5 dbl', '80 move 467 218', '80.5 dbl',
+                      '92 move 310 76', '92.4 down', '92.8 move 300 150', '93.2 move 290 216', '93.8 up',
+                      '98 move 82 88', '98.5 down', '99 move 110 120', '99.4 move 140 200', '99.8 move 170 237',
+                      '101 up'], 125, os.path.join(top, 'install'), hard)
+    with open(disk, 'rb') as f:
+        floppy = mkhd.volume(f.read())
+    check(mkhd.files(hard).get('Games:Bit Rink') == floppy['Games:Bit Rink'], 'dragged to the hard disk')
+    out = os.path.join(top, 'installed')
+    run(image, None, ['60 move 52 9', '60.5 down', '61.5 move 70 43', '62.5 move 120 44', '63.5 move 170 44', '66 up',
+                      '84 key SPACE .1', '92 key P .1', '94 key P .1', '96 key Q .1', '99 key Q .1'], 110, out, hard)
+    check(shows(out, 58) == 'desktop', 'started again with no floppy')
+    check(shows(out, 82) == 'game', 'opened from the Apps menu')
+    check(shows(out, 94) == 'game', 'a game, from the hard disk')
+    check(shows(out, 106) == 'desktop', 'and back to the desktop')
     sys.exit(1 if bad else 0)
 
 

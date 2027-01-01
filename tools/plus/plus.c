@@ -2,17 +2,21 @@
  * without Apple's ROM: the 68000 (Musashi), 4 MB, the screen's two pages, the
  * VIA's timers, blanks and keyboard, the serial chip, and a mouse. Its "ROM" is
  * empty but for the version word that Nugget's kernel looks at. A floppy drive
- * whose disks are locked, and no sound. Nugget's kernel and root go straight into memory, as in Nugget's own
+ * whose disks are locked, a SCSI hard disk, and no sound. Nugget's kernel and root go straight into memory, as in Nugget's own
  * mame/boot-linux.lua.
  *
- *   plus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk]
+ *   plus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk] [-h HARD.hda]
  *
  * What the kernel writes to the modem port goes to standard output. With -o,
- * the screen is saved every EVERYth blank (60) from second FROM on. SCRIPT: a
+ * the screen is saved every EVERYth blank (60) from second FROM on. HARD.hda
+ * (tools/plus/mkhd.py) is the disk Nugget is told it started from, and what's
+ * written to it is kept. SCRIPT: a
  * line for each thing done, in order of time, in seconds:
  *   12.5 key SPACE .2     a key, and how long it's held (.1)
  *   13 move 100 80        the pointer
  *   13.2 click            (dbl: twice)
+ *   13.5 down             the button, held until:
+ *   14.5 up
  *   20 type words         typed, and \n for Return
  *   25 disk               the floppy (-d) goes in (without this line: in at the start)
  *   30 mark NAME          the frame rate from here on, as NAME
@@ -29,6 +33,7 @@ typedef unsigned long long u64;
 #define HZ	7833600
 #define FRAME	130240			/* 370 lines of 352 cycles */
 #define TOP	0x400000
+#define HARD_MOST	(20 << 20)
 static unsigned char ram[TOP];
 
 static u64 now;				/* cycles, at the instruction's start */
@@ -374,6 +379,121 @@ static unsigned iwm(unsigned a)
 	return track[at % track_len];
 }
 
+/* ---- the SCSI chip, and a hard disk at ID 0 (the kernel's asm/macplus_scsi.h) ---- */
+static unsigned char *hard;
+static size_t hard_size;
+static unsigned char s_out, s_icr, s_mode, s_tcr;
+static enum { FREE = -1, DATA_OUT, DATA_IN, COMMAND, STATUS, MSG_IN = 7 } s_phase = FREE;
+static unsigned char s_cmd[10], s_buf[64], s_status, *s_at;
+static size_t s_left;
+static unsigned s_got;
+
+static void s_ask(void)			/* a whole command's here */
+{
+	unsigned long at = 0, n = 0;
+	int c = s_cmd[0];
+
+	s_phase = STATUS, s_status = 0;
+	if (c == 0x08 || c == 0x0a)
+		at = (s_cmd[1] & 31) << 16 | s_cmd[2] << 8 | s_cmd[3], n = s_cmd[4] ? s_cmd[4] : 256;
+	else if (c == 0x28 || c == 0x2a)
+		at = (unsigned long)s_cmd[2] << 24 | s_cmd[3] << 16 | s_cmd[4] << 8 | s_cmd[5], n = s_cmd[7] << 8 | s_cmd[8];
+	else if (c == 0x12) {
+		memset(s_buf, 0, sizeof s_buf);
+		s_buf[2] = 1, s_buf[4] = 31;
+		memcpy(s_buf + 8, "STAND-INHARD DISK       1.0 ", 28);
+		s_at = s_buf, s_left = s_cmd[4] < 36 ? s_cmd[4] : 36;
+		if (s_left)
+			s_phase = DATA_IN;
+		return;
+	} else if (c) {
+		s_status = 2;
+		return;
+	}
+	if ((at + n) * 512 > hard_size)
+		s_status = 2;
+	else if (n)
+		s_at = hard + at * 512, s_left = n * 512, s_phase = c & 2 ? DATA_OUT : DATA_IN;
+}
+
+static unsigned s_says(void)
+{
+	return s_phase == STATUS ? s_status : s_phase == DATA_IN ? *s_at : 0;
+}
+
+static void s_next(void)		/* a byte has gone across */
+{
+	switch (s_phase) {
+	case COMMAND:
+		s_cmd[s_got++] = s_out;
+		if (s_got == (s_cmd[0] < 0x20 ? 6 : 10))
+			s_ask();
+		break;
+	case DATA_OUT:
+		*s_at = s_out;	/* fall through */
+	case DATA_IN:
+		s_at++;
+		if (!--s_left)
+			s_phase = STATUS;
+		break;
+	case STATUS: s_phase = MSG_IN; break;
+	default: s_phase = FREE;
+	}
+}
+
+static unsigned scsi_read(unsigned a)
+{
+	unsigned v;
+
+	if (a & 0x200) {
+		v = s_says();
+		if (s_mode & 2 && s_phase == DATA_IN)
+			s_next();
+		return v;
+	}
+	switch (a >> 4 & 7) {
+	case 0: return s_says();
+	case 1: return s_icr | (s_mode & 1 ? 0x40 : 0);
+	case 2: return s_mode;
+	case 3: return s_tcr;
+	case 4:
+		v = (s_icr & 4 ? 2 : 0) | (s_icr & 8 ? 0x40 : 0);
+		if (s_phase != FREE)
+			v |= 0x40 | (s_icr & 0x14 ? 0 : 0x20) | s_phase << 2;
+		return v;
+	case 5:
+		v = s_phase == (int)(s_tcr & 7) ? 8 : 0;
+		return v && s_mode & 2 ? v | 0x40 : v;
+	}
+	return 0;
+}
+
+static void scsi_write(unsigned a, unsigned v)
+{
+	unsigned was = s_icr;
+
+	if (a & 0x200) {
+		s_out = v;
+		if (s_mode & 2 && s_phase == DATA_OUT)
+			s_next();
+		return;
+	}
+	switch (a >> 4 & 7) {
+	case 0: s_out = v; break;
+	case 1:
+		s_icr = v;
+		if (v & 0x80)
+			s_phase = FREE;
+		else if (s_phase == FREE && hard && (v & 0x0d) == 5 && s_out & 1)
+			s_phase = COMMAND, s_got = 0;
+		else if (was & 0x10 && !(v & 0x10) && s_phase != FREE)
+			s_next();	/* (the byte's taken as the Mac lets go) */
+		break;
+	case 2: s_mode = v; break;
+	case 3: s_tcr = v; break;
+	}
+}
+
 unsigned m68k_read_memory_8(unsigned a)
 {
 	a &= 0xffffff;
@@ -381,6 +501,8 @@ unsigned m68k_read_memory_8(unsigned a)
 		return turn(), ram[a];
 	if (a < 0x500000)
 		return a == 0x400009 ? 0x75 : 0;
+	if (a >= 0x580000 && a < 0x600000)
+		return scsi_read(a);
 	if (a >= 0xe80000 && a < 0xf00000)
 		return via_read(a >> 9 & 15);
 	if (a >= 0x900000 && a < 0xa00000)
@@ -410,6 +532,8 @@ void m68k_write_memory_8(unsigned a, unsigned v)
 		turn(), ram[a] = v;
 	else if (a >= 0xe80000 && a < 0xf00000)
 		via_write(a >> 9 & 15, v);
+	else if (a >= 0x580000 && a < 0x600000)
+		scsi_write(a, v);
 	else if (a >= 0xb00000 && a < 0xc00000)
 		scc_write(a & 6, v);
 	else if (a >= 0xd00000 && a < 0xe00000)
@@ -505,6 +629,8 @@ static void script(const char *name)
 		} else if (!strcmp(what, "click") || !strcmp(what, "dbl"))
 			for (i = 0; i < (what[0] == 'd' ? 2 : 1); i++)
 				will(at + i * (u64)(HZ / 4), 4, 1, 0), will(at + i * (u64)(HZ / 4) + HZ / 10, 4, 0, 0);
+		else if (!strcmp(what, "down") || !strcmp(what, "up"))
+			will(at, 4, what[0] == 'd', 0);
 		else if (!strcmp(what, "disk"))
 			will(at, 5, 0, 0), disk_in = 0;
 		else if (!strcmp(what, "mark"))
@@ -568,6 +694,7 @@ int main(int c, char **v)
 	size_t n;
 	u64 *prof = 0;			/* cycles at each address */
 	double prof_from = 0;
+	const char *hard_name = 0;
 	FILE *f;
 
 	if (c < 3 || !(f = fopen(v[1], "rb")))
@@ -587,6 +714,18 @@ int main(int c, char **v)
 			if (!f || fread(disk, 512, 1600, f) != 1600)
 				return fprintf(stderr, "%s: not an 800K disk\n", v[i + 1]), 1;
 			fclose(f);
+			break;
+		case 'h':
+			hard_name = v[i + 1];
+			f = fopen(hard_name, "rb");
+			hard = malloc(HARD_MOST);
+			hard_size = f ? fread(hard, 1, HARD_MOST, f) : 0;
+			if (!hard_size)
+				return fprintf(stderr, "%s: no hard disk\n", hard_name), 1;
+			fclose(f);
+			/* (the loader's header: started from the disk at ID 0) */
+			memcpy(ram + 0x3c0000, "MacPlusLinuxBoot", 16);
+			ram[0x3c001a] = 0xff, ram[0x3c001b] = -33 & 255;
 			break;
 		case 'f': from = atof(v[i + 1]); break;
 		}
@@ -628,6 +767,10 @@ int main(int c, char **v)
 		via_run();
 		scc_run();
 		m68k_set_irq((ifr & ier & 0x7f ? 1 : 0) | ((scc[0].ip || scc[1].ip) && wr9 & 8 ? 2 : 0));
+	}
+	if (hard && (f = fopen(hard_name, "wb"))) {
+		fwrite(hard, 1, hard_size, f);
+		fclose(f);
 	}
 	if (prof && (f = fopen(getenv("PROF"), "w"))) {
 		for (i = 0; i < TOP / 2; i++)
