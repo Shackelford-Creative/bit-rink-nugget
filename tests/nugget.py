@@ -2,19 +2,22 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """nugget.py IMAGE.bin DISK.dsk [OUTDIR]: the game on Nugget Linux itself.
 
-Starts Nugget's desktop in the Macintosh Plus stand-in (tools/plus), opens the
-floppy, its Games folder and Bit Rink, plays 2 on 2 on each level, 1 on 1 on the
-hardest and a shootout for a minute and a half each, quits to the desktop, and starts and quits it again. Then it drags the game to a hard
-disk, starts again with no floppy and opens it from the Apps menu. It fails if the game isn't on the
-screen when it should be, if the desktop isn't back after, or if play averages
-under LEAST frames a second. Last, a whole shootout: the box score comes up, and the record is on the hard
-disk and read again the next time. OUTDIR keeps the screens. MAC=build/snowplus
-plays it on Snow's Macintosh Plus instead (without the hard disk, which that has
-no way to start from).
+Starts Nugget's desktop in the Macintosh Plus stand-in (tools/plus), opens the floppy, its
+Games folder and the game, plays 2 on 2 on each level, 1 on 1 on the hardest and a shootout
+for a minute and a half each, quits to the desktop, and starts and quits it again. Then it
+drags the game to a hard disk, starts again with no floppy and opens it from the Apps menu.
+Last, a whole shootout: the box score comes up, and the record is on the hard disk and read
+again the next time. It fails if the game or the desktop isn't on the screen when it should
+be, or if play averages under LEAST frames a second. OUTDIR keeps the screens.
+
+MAC=build/snowplus plays it on Snow's Macintosh Plus instead, and with MODEL=SE or
+MODEL=Classic on that one. Snow has no way to start from the hard disk, but its floppy can be
+unlocked: there the whole shootout's record is kept on that.
 """
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,14 +54,15 @@ def play(t, end):
         t += held + .15
 
 
-def run(image, disk, lines, secs, out, hard=None):
+def run(image, disk, lines, secs, out, hard=None, floppy=None):
     """a Mac of its own, doing the script's lines for secs seconds; its screens and what it said go
     to out"""
     os.makedirs(out, exist_ok=True)
     script = os.path.join(out, 'script.txt')
     with open(script, 'w') as f:
         f.write('\n'.join(lines) + '\n')
-    disks = (['-d', disk] if disk else []) + (['-h', hard] if hard else [])
+    # (floppy: one that isn't locked, which only Snow has)
+    disks = (['-d', disk] if disk else []) + (['-h', hard] if hard else []) + (['-w', floppy] if floppy else [])
     p = subprocess.run([MAC, image, str(secs), '-s', script, '-o', out, '-e', '60', '-f', '45', *disks],
                        capture_output=True, text=True, errors='replace')
     with open(os.path.join(out, 'log.txt'), 'w') as f:
@@ -98,6 +102,20 @@ def check(ok, what):
     bad += not ok
 
 
+def unlocked(image, disk, out):
+    """a floppy that isn't locked, and no hard disk: the record and the picks are kept on it"""
+    os.makedirs(out, exist_ok=True)
+    mine = os.path.join(out, 'mine.dsk')
+    shutil.copyfile(disk, mine)
+    run(image, None, [*OPEN, '94 key DOWN .1', '95 key DOWN .1', '96 key RIGHT .1', '97 key SPACE .1',
+                      *play(101, 175), '240 key M .1', '246 key Q .1'], 262, out, floppy=mine)
+    with open(mine, 'rb') as f:
+        kept = mkhd.volume(f.read()).get('NugPrefs:' + GAME) or b''
+    check(kept[:4] == b'BRK1' and len(kept) == 33 and sum(kept[26:30]) > 0, f'the record is on the floppy: {kept.hex()}')
+    run(image, None, OPEN, 96, out + '-again', floppy=mine)
+    check(white(out + '-again', 94, 292, 202, 398, 205), 'the shootout is still picked the next time')
+
+
 def main():
     """five games at once for their speed, then quitting, and then the install and a whole shootout"""
     image, disk = sys.argv[1:3]
@@ -135,6 +153,7 @@ def main():
     check(shows(out, 144) == 'desktop', 'and back once more')
 
     if SNOW:
+        unlocked(image, disk, os.path.join(top, 'unlocked'))
         sys.exit(1 if bad else 0)
     # the floppy's Games, and Nugget HD's window moved below it; the game dragged to its Games folder
     hard = os.path.join(top, 'hard.hda')

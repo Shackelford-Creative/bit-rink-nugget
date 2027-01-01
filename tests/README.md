@@ -67,8 +67,11 @@ level on the 68000 (`tools/sim`), which fails under 30 frames a second.
 plays the game on Nugget Linux in our small Macintosh Plus ([tools/plus](../tools/plus/README.md)): opened from its
 floppy, 2-on-2 on each level, 1-on-1 on Legend and a shootout on Pro, quit and started again, then dragged to a hard disk and opened
 from Nugget's Apps menu with no floppy in. It keeps the screens, and fails if the game isn't there when it should
-be or gets slower than it is now. With `MAC=build/snowplus` it plays on [Snow's](../tools/snow/README.md) instead,
-without the hard disk.
+be or gets slower than it is now.
+
+With `MAC=build/snowplus` it plays on [Snow's](../tools/snow/README.md) Macintosh Plus instead, and with `MODEL=SE`
+or `MODEL=Classic` on that one. There it has no hard disk, but it does have an unlocked floppy: the record has to be
+on it after a game, and read from it the next time.
 
 `tests/onedisk.py build/bit-rink-one-disk.dsk SCREENS` starts from the [one-disk version](../tools/onedisk/README.md)
 by its own loader, plays a period, quits to the desktop and opens the game again.
@@ -76,5 +79,5 @@ by its own loader, plays a period, quits to the desktop and opens the game again
 [tools/nugget](../tools/nugget/README.md) makes the image and the floppy. GitHub Actions does all of it on every
 push (`.github/workflows/nugget.yml`) and keeps the floppy and the screens with the run.
 
-Not tested by anything here: a real machine, sound as heard, a Macintosh SE or Classic, Nugget's own hard disk
-image, and the Lisa.
+Not tested by anything here: a real machine, Nugget's own hard disk image, and the Lisa. The sound has been checked
+by hand, in a recording from Snow (`-a`), and has not been heard on a real Mac.

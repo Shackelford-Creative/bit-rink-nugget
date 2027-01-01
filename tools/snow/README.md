@@ -1,4 +1,4 @@
-# Nugget Linux on Snow's Macintosh Plus
+# Nugget Linux on Snow's Macintosh Plus, SE and Classic
 
 [Snow](https://snowemu.com) (MIT license) imitates an old Macintosh's hardware cycle by cycle. This runs the game
 on it to find out how fast a real Mac Plus would be, **without Apple's ROM**: the "ROM" is a few instructions of
@@ -7,7 +7,13 @@ our own, which wait while Nugget Linux is put in memory, as Nugget's own script 
     tools/snow/build.sh          # needs git and Rust, and about two minutes
     MAC=build/snowplus python3 tests/nugget.py IMAGE.bin build/bit-rink.dsk SCREENS
 
-`build/snowplus` takes the same arguments and scripts as [tools/plus](../plus/README.md), but has no hard disk.
+`build/snowplus` takes the same arguments and scripts as [tools/plus](../plus/README.md), but has no hard disk. It
+can do three things more:
+
+- `MODEL=SE` or `MODEL=Classic` in front: that Mac and not a Plus, with its own keyboard and mouse (Apple Desktop
+  Bus), memory timing and floppy drive.
+- `-w DISK.dsk` in place of `-d`: a floppy that isn't locked. What Nugget writes on it is in the file afterward.
+- `-a SOUND.wav`: what the speaker played. This one runs slower.
 
 ## Two corrections
 
@@ -41,3 +47,14 @@ the same half minute of each game on Pro:
 So the two agree within 5%. Ordinary 2-on-2 is a little busier than the test: 28 to 30 on `tools/plus`, and by the
 same 5%, about 27 to 29 on Snow. That is just under the goal of 30. Only a real Plus can say:
 [issue 2](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/2).
+
+The three Macs, with the game as it was later that day (teams, crests, broken sticks and glass, and the extra
+skater), Snow corrected:
+
+| | Plus | SE | Classic |
+| --- | --- | --- | --- |
+| The speed test, 2-on-2 | 28.7 | 29.0 | 29.0 |
+| The speed test, 1-on-1 | 51.6 | 49.9 | 49.6 |
+| 2-on-2 as played, repeated pictures left out | 21.6 | 21.0 | 21.9 |
+
+The goal, save and other tones are in the recordings from all three, at the right pitch.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! snowplus: Nugget Linux on Snow's Macintosh Plus, without Apple's ROM.
+//! snowplus: Nugget Linux on Snow's Macintosh Plus, SE or Classic, without Apple's ROM.
 //!
 //! Snow (https://snowemu.com, MIT) copies the Macintosh Plus's hardware cycle by
 //! cycle, the screen's share of the memory too. Its "ROM" here is a few
@@ -7,42 +7,87 @@
 //! Nugget's kernel and root are then put in memory and started, as
 //! tools/plus does and Nugget's own mame/boot-linux.lua.
 //!
-//!   snowplus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk]
+//!   snowplus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk | -w DISK.dsk] [-a SOUND.wav]
 //!
 //! The same arguments and script as tools/plus (see plus.c), without the hard disk.
+//! -w: the floppy isn't locked, and what Nugget writes on it is kept in the file. -a: what the
+//! Mac's speaker played.
+//! MODEL=SE or MODEL=Classic in the environment: that Mac, and not a Plus.
 //! Frames a second, after "mark": the pictures shown that differ from the one before.
 
 use std::collections::BTreeMap;
 use std::io::Write;
+use std::sync::{Arc, Mutex};
 use std::{env, fs};
 
 use anyhow::{Context, Result, bail};
 use snow_core::cpu_m68k::cpu::{Breakpoint, HistoryEntry};
 use snow_core::devices::bus_id;
+use snow_core::devices::floppy_manager::FloppyAccessMode;
 use snow_core::emulator::comm::{EmulatorCommand as Cmd, EmulatorEvent, EmulatorSpeed};
 use snow_core::emulator::{Emulator, MachineConfig, MouseMode};
 use snow_core::keymap::{KeyEvent, Keymap};
 use snow_core::mac::MacModel;
+use snow_core::renderer::{AudioBuffer, AudioProvider, AudioSink};
 use snow_core::tickable::Tickable;
 
 const HZ: f64 = 7_833_600.0;
 const FRAME: u64 = 130_240; // cycles: 370 lines of 352
 
-/// Our start-up code: no part of it is Apple's
-fn rom() -> Vec<u8> {
-    let mut r = vec![0u8; 128 * 1024];
-    let code: &[u16] = &[
+/// Our start-up code: no part of it is Apple's. It leaves the VIA as each Mac's own ROM
+/// does, and waits. The SE and Classic turn the start-up memory map off by themselves, as
+/// soon as the ROM is read in its usual place; the Plus by a bit of the VIA's.
+fn rom(model: MacModel) -> Vec<u8> {
+    // the version word, which Nugget's kernel tells them apart by, and how large the ROM is
+    let (version, size) = match model {
+        MacModel::Plus => (0x0075, 128 * 1024),
+        MacModel::SE => (0x0276, 256 * 1024),
+        _ => (0x0276, 512 * 1024),
+    };
+    // port A: the main screen and sound pages, and the built-in drive (that bit's the memory
+    // map on a Plus, and the other way up on an SE)
+    let port_a = if model == MacModel::SE { 0x007f } else { 0x006f };
+    let mut code: Vec<u16> = vec![
         0x0040, 0x0000, // the stack
         0x0040, 0x0010, // start at 0x400010
-        0x0075, 0, 0, 0, // the version word Nugget's kernel looks at
-        0x13fc, 0x007f, 0x00ef, 0xe7fe, // move.b #$7f, VIA's direction register A
-        0x13fc, 0x006f, 0x00ef, 0xfffe, // move.b #$6f, its port A: memory at 0, the main screen
-        0x60fe, // and wait
+        version, 0, 0, 0,
+        0x13fc, 0x007f, 0x00ef, 0xe7fe, // move.b #$7f, the VIA's direction register A
+        0x13fc, port_a, 0x00ef, 0xfffe, // move.b #port_a, its port A
     ];
+    if model != MacModel::Plus {
+        code.extend([
+            0x13fc, 0x00b7, 0x00ef, 0xe1fe, // move.b #$b7, its port B: the keyboard's lines idle
+            0x13fc, 0x00b7, 0x00ef, 0xe5fe, // move.b #$b7, direction register B
+        ]);
+    }
+    code.push(0x60fe); // and wait
+    let mut r = vec![0u8; size];
     for (i, w) in code.iter().enumerate() {
         r[i * 2..i * 2 + 2].copy_from_slice(&w.to_be_bytes());
     }
     r
+}
+
+/// A key goes down or up. The SE's and Classic's keyboards number the arrows otherwise,
+/// and send no byte before them.
+fn key_events(model: MacModel, k: u8, up: bool) -> Vec<KeyEvent> {
+    let event = |code, map| if up { KeyEvent::KeyUp(code, map) } else { KeyEvent::KeyDown(code, map) };
+    if model != MacModel::Plus {
+        let code = match k {
+            0x4d => 0x3e,
+            0x48 => 0x3d,
+            0x46 => 0x3b,
+            0x42 => 0x3c,
+            _ => k,
+        };
+        return vec![event(code, Keymap::AekM0115)];
+    }
+    let mut all = Vec::new();
+    if k & 0x40 != 0 {
+        all.push(KeyEvent::KeyDown(0x79, Keymap::AkM0110));
+    }
+    all.push(event((k & 0x3f) << 1 | 1, Keymap::AkM0110));
+    all
 }
 
 /// A key's number on a Mac, by the name or letter the script has
@@ -108,6 +153,51 @@ fn script(name: &str) -> Result<BTreeMap<(u64, usize), Do>> {
     Ok(all)
 }
 
+/// Takes the Mac's sound and keeps all of it: two channels, each from -1 to 1
+#[derive(Clone, Default)]
+struct Sound(Arc<Mutex<Vec<f32>>>);
+
+/// Samples a second that Snow sends (core/src/mac/compact/bus.rs)
+const SOUND_HZ: u32 = 22050;
+
+impl AudioProvider for Sound {
+    fn create_stream(&mut self, _: i32, _: u8, _: u16) -> Result<Box<dyn AudioSink>> {
+        Ok(Box::new(self.clone()))
+    }
+}
+
+impl AudioSink for Sound {
+    fn send(&self, buffer: AudioBuffer) -> Result<()> {
+        self.0.lock().unwrap().extend_from_slice(&buffer);
+        Ok(())
+    }
+    fn is_full(&self) -> bool {
+        false
+    }
+    fn is_empty(&self) -> bool {
+        true
+    }
+}
+
+impl Sound {
+    /// As a WAV file, in 16 bits
+    fn save(&self, name: &str) -> Result<()> {
+        let all = self.0.lock().unwrap();
+        let data: Vec<u8> = all.iter().flat_map(|v| ((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()).collect();
+        let n = data.len() as u32;
+        let mut f = fs::File::create(name)?;
+        f.write_all(b"RIFF")?;
+        f.write_all(&(36 + n).to_le_bytes())?;
+        f.write_all(b"WAVEfmt \x10\0\0\0\x01\0\x02\0")?;
+        f.write_all(&SOUND_HZ.to_le_bytes())?;
+        f.write_all(&(SOUND_HZ * 4).to_le_bytes())?;
+        f.write_all(b"\x04\0\x10\0data")?;
+        f.write_all(&n.to_le_bytes())?;
+        f.write_all(&data)?;
+        Ok(())
+    }
+}
+
 /// The frame rate since a mark, as tools/plus prints it
 fn tell(name: &str, lasted: &[u32; 7], secs: f64) {
     let n: u32 = lasted.iter().sum();
@@ -121,11 +211,12 @@ fn tell(name: &str, lasted: &[u32; 7], secs: f64) {
 fn main() -> Result<()> {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {
-        bail!("snowplus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk]");
+        bail!("snowplus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk | -w DISK.dsk] [-a SOUND.wav]");
     }
     let image = fs::read(&args[1])?;
     let end = (args[2].parse::<f64>()? * HZ) as u64;
     let (mut todo, mut dir, mut every, mut from, mut disk) = (BTreeMap::new(), None, 60, 0.0, None);
+    let (mut unlocked, mut sound) = (false, None);
     for pair in args[3..].chunks(2) {
         let [what, value] = pair else { bail!("{}: what?", pair[0]) };
         match what.as_str() {
@@ -133,29 +224,42 @@ fn main() -> Result<()> {
             "-o" => dir = Some(value.clone()),
             "-e" => every = value.parse()?,
             "-f" => from = value.parse()?,
-            "-d" => disk = Some(value.clone()),
+            "-d" | "-w" => (disk, unlocked) = (Some(value.clone()), what == "-w"),
+            "-a" => sound = Some((Sound::default(), value.clone())),
             _ => bail!("{what}: unknown"),
         }
     }
 
-    let rom = rom();
-    let mut machine = MachineConfig::new(&rom, MacModel::Plus);
+    let model = match env::var("MODEL").as_deref() {
+        Err(_) | Ok("Plus") => MacModel::Plus,
+        Ok("SE") => MacModel::SE,
+        Ok("Classic") => MacModel::Classic,
+        Ok(other) => bail!("MODEL={other}: Plus, SE or Classic"),
+    };
+    let rom = rom(model);
+    let mut machine = MachineConfig::new(&rom, model);
     machine.ram_size = Some(4 * 1024 * 1024);
     machine.mouse_mode = MouseMode::RelativeHw;
     let (mut mac, displays, _) = Emulator::new(&machine, vec![])?;
     let screen = displays.into_iter().next().context("no screen")?.receiver;
     let cmd = mac.create_cmd_sender();
     let events = mac.create_event_recv();
-    cmd.send(Cmd::SetSpeed(EmulatorSpeed::Uncapped))?;
+    // (Snow only makes the sound at its own pace; Sound takes it at once, so that isn't slower)
+    let speed = if sound.is_some() { EmulatorSpeed::Accurate } else { EmulatorSpeed::Uncapped };
+    cmd.send(Cmd::SetSpeed(speed))?;
+    if let Some((sound, _)) = &sound {
+        mac.set_audio_provider(Arc::new(Mutex::new(sound.clone())))?;
+    }
+    let drive = model
+        .buses()
+        .iter()
+        .filter(|b| b.id == bus_id::SWIM)
+        .flat_map(|b| b.slots.iter().map(|s| s.id.clone()))
+        .next()
+        .context("no drive")?;
     if let Some(disk) = disk {
-        let drive = MacModel::Plus
-            .buses()
-            .iter()
-            .filter(|b| b.id == bus_id::SWIM)
-            .flat_map(|b| b.slots.iter().map(|s| s.id.clone()))
-            .next()
-            .context("no drive")?;
-        cmd.send(Cmd::LoadMedia(bus_id::SWIM.to_string(), drive, disk.into(), true))?;
+        let mode = if unlocked { FloppyAccessMode::Writeback } else { FloppyAccessMode::WriteProtected };
+        cmd.send(Cmd::LoadFloppy(bus_id::SWIM.to_string(), drive.clone(), disk.into(), mode))?;
     }
     cmd.send(Cmd::Run)?;
     while mac.get_cycles() < 10_000 {
@@ -183,15 +287,9 @@ fn main() -> Result<()> {
         while let Some(due) = todo.first_entry().filter(|e| e.key().0 <= now) {
             match due.remove() {
                 Do::Key(k, up) => {
-                    if k & 0x40 != 0 {
-                        cmd.send(Cmd::KeyEvent(KeyEvent::KeyDown(0x79, Keymap::AkM0110)))?;
+                    for e in key_events(model, k, up) {
+                        cmd.send(Cmd::KeyEvent(e))?;
                     }
-                    let code = (k & 0x3f) << 1 | 1;
-                    cmd.send(Cmd::KeyEvent(if up {
-                        KeyEvent::KeyUp(code, Keymap::AkM0110)
-                    } else {
-                        KeyEvent::KeyDown(code, Keymap::AkM0110)
-                    }))?;
                 }
                 // (the low memory Mac OS keeps it in, which Nugget's pointer follows too)
                 Do::Move(x, y) => {
@@ -265,6 +363,18 @@ fn main() -> Result<()> {
         for ((pc, op), (n, cycles)) in &where_to {
             writeln!(f, "{pc:x} {op:04x} {n} {cycles}")?;
         }
+    }
+    if unlocked {
+        cmd.send(Cmd::WriteFloppy(bus_id::SWIM.to_string(), drive))?;
+        mac.tick(1, ())?;
+        while let Ok(e) = events.try_recv() {
+            if let EmulatorEvent::UserMessage(_, text) = e {
+                eprintln!("snow: {text}");
+            }
+        }
+    }
+    if let Some((sound, name)) = sound {
+        sound.save(&name)?;
     }
     eprintln!("{blanks} blanks in {:.1} s", (mac.get_cycles() - start) as f64 / HZ);
     Ok(())

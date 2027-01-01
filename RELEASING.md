@@ -48,7 +48,7 @@ from. The release's text carries a source note:
 
 | Disk | What is on it | The source note names |
 | --- | --- | --- |
-| The plain floppy | The game, built with Nugget Linux's app library and uClibc-ng | This repository at the release's tag, and the Nugget Linux commit it was built with (`tools/nugget/build.sh` has it) |
+| The plain floppy | The game, built with Nugget Linux's app library and uClibc-ng | This repository at the release's tag, and the Nugget Linux commit it was built with (`tools/nugget/pins.sh` has it) |
 | The one-disk version | The same, with Linux, BusyBox and Nugget Linux's desktop | All of that, and a source archive attached to the release: the kernel, BusyBox and uClibc-ng as built, with Nugget Linux's changes and ours (`tools/onedisk`) |
 
 A link to someone else's repository is not enough for the one-disk version, because that repository can change or

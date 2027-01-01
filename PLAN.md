@@ -5,7 +5,7 @@ Written 2027-01-01 with Claude Fable for William Shackelford. This file is the d
 ## Where it stands
 
 2027-01-01. 1-on-1 and 2-on-2 play from the menu to the final horn on Nugget Linux, in two emulated Macintosh
-Pluses, from a floppy and, in one of them, from a hard disk. 1-on-1 is over the goal of 30 frames a second; 2-on-2
+Pluses, from a floppy and, in one of them, from a hard disk, and on an emulated SE and Classic from a floppy. 1-on-1 is over the goal of 30 frames a second; 2-on-2
 is just under it, at 27 to 30 ([tools/snow](tools/snow/README.md) has the numbers). Steps 1 and 2 below are done and
 step 4 is part done. The Lisa check, step 3, was passed over to get the Mac version onto a floppy first. Nothing
 has run on a real machine: that is [issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
@@ -210,7 +210,8 @@ The game passes only when it passes on every system in this table. A system that
 | Mac Plus, speed | Snow’s Mac Plus with two corrections (tools/snow) | The most realistic frame rate without a real machine |
 | Mac Plus, the one-disk version | The stand-in, by the disk’s own loader | Goes from starting the Mac into the game, plays, quits |
 | Mac Plus, hard disk system | The stand-in, with a disk laid out like Nugget’s | Installs by dragging, and opens with no floppy |
-| Mac SE and Mac Classic | MAME | Keyboard and screen work on the other two stated Macs |
+| Mac SE and Mac Classic | Snow’s, with a few instructions of our own in place of the ROM (tools/snow) | Keyboard, mouse, screen and speed on the other two stated Macs |
+| Saving on an unlocked floppy | Snow’s Plus, SE and Classic | The record is there the next time |
 | Lisa 2/10 | LisaEm with Nugget’s patch | Starts from the hard disk, plays a full game, within 120 KB |
 | Real machines and drives | Volunteers, one issue for each | What emulators get wrong, mainly speed |
 
