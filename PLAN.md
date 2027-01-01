@@ -6,7 +6,7 @@ Written 2027-01-01 with Claude Fable for William Shackelford. This file is the d
 
 2027-01-01. 1-on-1 and 2-on-2 play from the menu to the final horn on Nugget Linux, in two emulated Macintosh
 Pluses, from a floppy and, in one of them, from a hard disk. 1-on-1 is over the goal of 30 frames a second; 2-on-2
-is under it, at 22 to 29 ([tools/snow](tools/snow/README.md) has the numbers). Steps 1 and 2 below are done and
+is just under it, at 27 to 30 ([tools/snow](tools/snow/README.md) has the numbers). Steps 1 and 2 below are done and
 step 4 is part done. The Lisa check, step 3, was passed over to get the Mac version onto a floppy first. Nothing
 has run on a real machine: that is [issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
 

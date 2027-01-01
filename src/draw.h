@@ -10,5 +10,6 @@ void draw_page(int page);		/* that, onto a page */
 void draw_game(int page);		/* what moved, and any message */
 void draw_menu(int side, int level);	/* the title and the choices, on both pages */
 void draw_choices(int side, int level);	/* (just the choices: skaters a side, and the level) */
+void draw_speed(int two, int one);	/* the speed test's results: tenths of a picture a second */
 
 #endif

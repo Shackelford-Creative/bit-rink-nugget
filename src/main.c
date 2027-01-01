@@ -27,7 +27,33 @@ static void sounds(void)
 		plat_beep(700, 20);
 }
 
-/* the menu: 0 to quit */
+/* ---- the speed test ---- */
+/* T in the menu: half a minute of each game, the same one every time, with
+ * made-up keys, and then how many pictures a second it showed */
+#define TEST_TICKS	1800
+static unsigned long test_end;		/* 0: not testing */
+static unsigned test_pictures;
+static u32 test_dice;
+
+static unsigned test_keys(void)
+{
+	static const u16 ways[8] = { K_UP, K_UP | K_LEFT, K_UP | K_RIGHT, K_LEFT, K_RIGHT, K_DOWN, K_UP, 0 };
+	static unsigned k;
+	static u32 next;
+
+	if (!G.now)
+		next = 0, k = 0;
+	if (G.now >= next) {
+		u32 d = rnd(&test_dice);
+
+		next = G.now + 20;
+		k = ways[d & 7] | (d & 0x18 ? 0 : K_PASS) | (d & 0x60 ? 0 : K_CALL) | (d & 0x80 ? K_SHOOT : 0);
+	}
+	/* (tapping, at a face-off) */
+	return G.phase == PH_DRAW ? G.now & 8 ? K_SHOOT : 0 : k;
+}
+
+/* the menu: 0 to quit, 2 for the speed test */
 static int menu(int *side, int *level)
 {
 	unsigned was = ~0u, k;
@@ -39,6 +65,8 @@ static int menu(int *side, int *level)
 			return 0;
 		if (k & ~was & (K_SHOOT | K_OK))
 			return 1;
+		if (k & ~was & K_TEST)
+			return 2;
 		if (k & ~was & (K_LEFT | K_RIGHT)) {
 			*level += k & K_LEFT ? -1 : 1;
 			*level = CLAMP(*level, ROOKIE, LEGEND);
@@ -64,18 +92,20 @@ static void new_ends(void)
 		draw_page(pg);
 }
 
-/* a game: 0 to leave it */
+/* a game: 0 to leave it. 2: the speed test's over */
 static int play(int side, int level)
 {
 	unsigned k = 0, was = ~0u;
 	unsigned long last;
 	int period, paused = 0;
 
-	engine_start(level, side, plat_ticks() * 2654435761u + 1);
+	engine_start(level, side, test_end ? 1 : plat_ticks() * 2654435761u + 1);
 	draw_rink();
 	new_ends();
 	period = G.period;
 	last = plat_ticks();
+	if (test_end)
+		test_end = last + TEST_TICKS, test_pictures = 0, test_dice = 1;
 	for (;;) {
 		unsigned long now = plat_ticks();
 		struct input in;
@@ -85,6 +115,14 @@ static int play(int side, int level)
 		k = plat_keys();
 		if ((k & ~was & K_QUIT) || plat_closed())
 			return 0;
+		if (test_end) {
+			if (now >= test_end) {
+				test_end = now - test_end + TEST_TICKS;	/* (how long it took) */
+				return 2;
+			}
+			test_pictures++;
+			k = test_keys();
+		}
 		if (k & ~was & K_PAUSE)
 			paused = !paused;
 		if (G.phase == PH_OVER && k & ~was & (K_SHOOT | K_OK))
@@ -117,16 +155,49 @@ static int play(int side, int level)
 	}
 }
 
+/* tenths of a picture a second (60.15 blanks), or -1 if it was stopped */
+static int speed_of(int side)
+{
+	int ran;
+
+	test_end = 1;
+	ran = play(side, PRO);
+	side = ran == 2 ? (int)(test_pictures * 6015UL / (test_end * 10)) : -1;
+	test_end = 0;
+	return side;
+}
+
+static void speed_test(void)
+{
+	unsigned k, go, was = ~0u;
+	int two = speed_of(2), one = two < 0 ? -1 : speed_of(1);
+
+	if (one < 0)
+		return;
+	draw_speed(two, one);
+	do {
+		plat_wait();
+		plat_flip();
+		k = plat_keys();
+		go = k & ~was;
+		was = k;
+	} while (!(go & (K_SHOOT | K_OK | K_QUIT)) && !plat_closed());
+}
+
 int main(void)
 {
-	int side = 2, level = ROOKIE;	/* (Bit Rink starts on 2 on 2 as well) */
+	int go, side = 2, level = ROOKIE;	/* (Bit Rink starts on 2 on 2 as well) */
 
 	if (!plat_open())
 		return 1;
 	if (draw_open())
-		while (menu(&side, &level))
-			while (play(side, level))
-				;
+		while ((go = menu(&side, &level))) {
+			if (go == 2)
+				speed_test();
+			else
+				while (play(side, level))
+					;
+		}
 	plat_close();
 	return 0;
 }

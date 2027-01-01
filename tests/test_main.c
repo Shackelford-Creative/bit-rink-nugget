@@ -97,6 +97,44 @@ static void pausing(void)
 	CHECK(G.now > now_was + 100, "and it goes on after");
 }
 
+static int blanks_a_frame;
+static void finish_test(void)
+{
+	play_script();
+	/* (the results are up when neither game runs: Space, a while after) */
+	keys = looks < 5 ? 0 : looks < 8 ? K_TEST : 0;
+	if (!test_end && looks > 1000)
+		keys = looks & 64 ? K_QUIT : 0;
+}
+
+static void the_speed_test(void)
+{
+	int a, b;
+	u32 first;
+
+	group = "speed test";
+	for (blanks_a_frame = 1; blanks_a_frame <= 4; blanks_a_frame++) {
+		begin();
+		frame_ticks = blanks_a_frame;
+		a = speed_of(2), b = 6015 / (10 * blanks_a_frame);
+		CHECK(a >= b - 2 && a <= b + 2, "%d blanks a picture: %d tenths, not %d", blanks_a_frame, a, b);
+		CHECK(!test_end, "and it's over");
+	}
+	begin();
+	speed_of(2), first = G.seed;
+	ticks += 12345;
+	speed_of(2);
+	CHECK(G.seed == first, "the same game every time");
+	begin();
+	hold(100, K_QUIT);
+	CHECK(speed_of(2) == -1, "Q stops it");
+	begin();
+	each_frame = finish_test;
+	CHECK(game_main() == 0 && flips > 1700, "T in the menu, to the results and out: %d", flips);
+	draw_speed(223, 441);
+	CHECK(inside(), "the results fit");
+}
+
 static void speed(void)
 {
 	static const int each[] = { 1, 2, 3, 6, 60 };
@@ -210,6 +248,7 @@ int main(void)
 	whole();
 	pausing();
 	speed();
+	the_speed_test();
 	other_way_up();
 	passing();
 	a_game();

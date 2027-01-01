@@ -105,7 +105,7 @@ static const struct { unsigned short code, k; } does[] = {
 	{ KEY_LEFT, K_LEFT }, { KEY_A, K_LEFT }, { KEY_RIGHT, K_RIGHT }, { KEY_D, K_RIGHT },
 	{ KEY_SPACE, K_SHOOT }, { KEY_X, K_PASS }, { KEY_TAB, K_PASS }, { KEY_C, K_CALL },
 	{ KEY_P, K_PAUSE }, { KEY_Q, K_QUIT }, { KEY_ESC, K_QUIT },
-	{ KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
+	{ KEY_T, K_TEST }, { KEY_ENTER, K_OK }, { KEY_KPENTER, K_OK },
 };
 static unsigned held;
 

@@ -20,4 +20,4 @@ It also has a SCSI hard disk: `-h DISK.hda`. `mkhd.py` makes one laid out like N
 
 What it can't show: sound, writing to a floppy, and starting from a hard disk, and the ROM's own
 part of starting from a floppy. Its speed comes from the 68000's own cycle counts plus the wait while the screen is being read from
-memory. It is close to [Snow's](../snow/README.md), a little faster, and neither has been compared with a real Plus.
+memory. It is within 5% of [Snow's](../snow/README.md), and neither has been compared with a real Plus.

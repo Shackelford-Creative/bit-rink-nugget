@@ -30,6 +30,14 @@ Ninety seconds of play each. Pictures a second:
 | 1-on-1, Legend | 49.3 | 48.4 | 43.6 |
 
 The two count differently. `tools/plus` counts every page shown; Snow's count leaves out a picture that is the same
-as the one before. Counted Snow's way, `tools/plus` shows about 26 in 2-on-2 on Pro and not 29. So a real Plus
-probably shows 22 to 26 in 2-on-2, under the goal of 30. Only a real one can say:
+as the one before, as when little is moving. The game's own speed test (T in the menu) counts every page on both, over
+the same half minute of each game on Pro:
+
+| The speed test | tools/plus | Snow, corrected |
+| --- | --- | --- |
+| 2-on-2 | 32.1 | 30.6 |
+| 1-on-1 | 53.6 | 52.6 |
+
+So the two agree within 5%. Ordinary 2-on-2 is a little busier than the test: 28 to 30 on `tools/plus`, and by the
+same 5%, about 27 to 29 on Snow. That is just under the goal of 30. Only a real Plus can say:
 [issue 2](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/2).

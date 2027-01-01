@@ -67,4 +67,5 @@ To bring the game to another machine, write another `plat_*.c`. Nothing else sho
 | [tools/sim](../tools/sim/README.md) | The game alone on a simulated 68000 | Quick before and after comparisons |
 | [tools/plus](../tools/plus/README.md) | Nugget Linux and the game on our own small Mac Plus | Testing on Nugget, installing, and where the time goes |
 | [tools/snow](../tools/snow/README.md) | The same on Snow's Mac Plus | The closest we have to a real one's speed |
+| T in the game's menu | Half a minute of each game, always the same, and the pictures a second it showed | Comparing any two machines, real ones too |
 | A real Mac | [Issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9) | The truth |

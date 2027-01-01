@@ -879,10 +879,44 @@ void draw_menu(int side, int level)
 	centered(bg, 256, 94, "A RETRO HOCKEY GAME", 1, 0);
 	frame(bg, 96, 118, 416, 250, 1, 0);
 	centered(bg, 256, 216, "ARROWS TO CHOOSE, SPACE TO PLAY", 1, 0);
-	centered(bg, 256, 232, "Q TO QUIT", 1, 0);
+	centered(bg, 256, 232, "T: SPEED TEST    Q: QUIT", 1, 0);
 	for (pg = 0; pg < 2; pg++)
 		draw_page(pg);
 	draw_choices(side, level);
+}
+
+/* (for a photo from someone with the real machine) */
+static void speed_line(int y, const char *game, int tenths)
+{
+	char s[40], n[8];
+	char *q = s;
+	const char *p;
+
+	for (p = game; *p; p++)
+		*q++ = *p;
+	number(n, tenths / 10);
+	for (p = n; *p; p++)
+		*q++ = *p;
+	*q++ = '.', *q++ = '0' + tenths % 10, *q = 0;
+	centered(bg, 256, y, s, 2, 0);
+}
+
+void draw_speed(int two, int one)
+{
+	int pg;
+
+	crowd(bg);
+	frame(bg, 96, 60, 416, 270, 1, 0);
+	frame(bg, 99, 63, 413, 267, 1, 0);
+	centered(bg, 256, 80, "SPEED TEST", 3, 0);
+	speed_line(122, "2 ON 2: ", two);
+	speed_line(146, "1 ON 1: ", one);
+	centered(bg, 256, 172, "PICTURES A SECOND. THE GOAL IS 30", 1, 0);
+	centered(bg, 256, 200, "ON A REAL MAC? SEND US A PHOTO:", 1, 0);
+	centered(bg, 256, 214, "GITHUB.COM/SHACKELFORD-CREATIVE/BIT-RINK-NUGGET", 1, 0);
+	centered(bg, 256, 244, "SPACE: BACK TO THE MENU", 1, 0);
+	for (pg = 0; pg < 2; pg++)
+		draw_page(pg);
 }
 
 int draw_open(void)
