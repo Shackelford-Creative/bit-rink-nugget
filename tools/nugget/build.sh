@@ -33,12 +33,19 @@ if [ ! -f "$D/sources" ]; then
   touch "$D/sources"
 fi
 
+# GMP from GNU itself: the address the toolchain's builder tries first has given
+# GitHub's machines something else (which its checksum turned away)
+G=gmp-6.3.0.tar.xz
+mkdir -p "$D/tarballs"
+[ -f "$D/tarballs/$G" ] || curl -sfL --retry 5 --retry-all-errors -o "$D/tarballs/$G" "https://ftp.gnu.org/gnu/gmp/$G"
+echo "e85a0dab5195889948a3462189f0e0598d331d3457612e2d3350799dba2e244316d256f8161df5219538eb003e4b5343f989aaa00f96321559063ed8c8f29fd2  $D/tarballs/$G" | sha512sum -c -
+
 docker build -q -t macplus-build "$S/docker"
 mkdir -p "$D/x-tools" "$D/work" "$S/writer/build" "$S/floppy/build" "$D/out"
 # (the container's user isn't this one)
-chmod -R a+rwX "$D/x-tools" "$D/work" "$D/out" "$S/floppy" "$S/hfs"
+chmod -R a+rwX "$D/tarballs" "$D/x-tools" "$D/work" "$D/out" "$S/floppy" "$S/hfs"
 docker run --rm -e NET=1 -e CROSS=m68k-macplus-uclinux-uclibc- \
-  -v "$D/x-tools:/home/build/x-tools" -v "$D/work:/home/build/work" -v "$D/out:/image" \
+  -v "$D/tarballs:/home/build/src" -v "$D/x-tools:/home/build/x-tools" -v "$D/work:/home/build/work" -v "$D/out:/image" \
   -v "$S/src:/src" -v "$S:/out" -v "$S/docker:/scripts" -v "$S/floppy:/floppy" -v "$S/userland:/userland" \
   -v "$S/desktop:/desktop" -v "$S/hfs:/hfs" -v "$S/doom:/doom" macplus-build bash -c '
     set -e
