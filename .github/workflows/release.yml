@@ -1,0 +1,53 @@
+# Makes a draft release of what is on main: the floppies the "Nugget Linux"
+# workflow built and played from this same commit, and their source. Nobody
+# sees a draft until someone presses Publish on it. See RELEASING.md.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    name: Draft a release
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The changelog has the date, and the tests passed on this commit
+        run: |
+          tests/version.sh
+          if grep -m1 '^## ' CHANGELOG.md | grep 'not released'; then
+            echo "::error::put the date in CHANGELOG.md"; exit 1
+          fi
+          for w in tests.yml nugget.yml; do
+            [ "$(gh run list -w $w -c "$GITHUB_SHA" -s success --json databaseId -q length)" -gt 0 ] ||
+              { echo "::error::$w has not passed on $GITHUB_SHA"; exit 1; }
+          done
+      - name: Get the floppies it played
+        run: |
+          gh run download "$(gh run list -w nugget.yml -c "$GITHUB_SHA" -s success -L 1 --json databaseId -q '.[0].databaseId')" -n floppies-and-screens -D got
+          mkdir out
+          find got -name '*.dsk' -o -name '*.image' | xargs -I{} cp {} out/
+          ls -l out
+      - name: Pack the source
+        run: |
+          V=$(sed -n 's/^#define VERSION[[:space:]]*"\(.*\)".*/\1/p' src/version.h)
+          echo "V=$V" >> "$GITHUB_ENV"
+          tools/nugget/sources.sh "out/$(tools/game.sh GAME_FILE)-$V-sources.tar"
+      - name: Draft the release
+        run: |
+          tools/release-notes.sh > notes.md
+          case $V in *-*) pre=--prerelease;; esac
+          gh release create "v$V" --draft $pre --target "$GITHUB_SHA" --title "$(tools/game.sh GAME) $V" --notes-file notes.md out/*

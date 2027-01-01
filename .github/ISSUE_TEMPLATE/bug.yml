@@ -1,0 +1,24 @@
+name: Something is wrong
+description: The game misbehaves, looks wrong or is too slow
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: A photo or a screenshot helps a lot.
+    validations: {required: true}
+  - type: input
+    id: machine
+    attributes:
+      label: Which computer or emulator?
+      placeholder: Macintosh SE, 4 MB, with a Floppy Emu
+    validations: {required: true}
+  - type: input
+    id: versions
+    attributes:
+      label: Which versions of Bit Rink and Nugget Linux?
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?

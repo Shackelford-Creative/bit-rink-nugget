@@ -1,0 +1,23 @@
+# Build output
+build/
+*.o
+*.elf
+*.bin
+*.gdb
+tools/speedtest/harness
+tools/speedtest/musashi/
+tools/speedtest/out*/
+
+# Never commit ROM files or disk images: ROMs are Apple's copyrighted code, and each tester supplies their own.
+roms/
+*.rom
+*.ROM
+*.dsk
+*.hda
+*.image
+*.dc42
+
+.DS_Store
+.venv/
+__pycache__/
+target/

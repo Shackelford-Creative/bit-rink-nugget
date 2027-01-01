@@ -1,0 +1,16 @@
+name: An idea
+description: Something the game or its tools could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: The rules stay the same as Bit Rink's on the web and the App Store. Looks, sounds, speed and tools are open.
+    validations: {required: true}
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to make it?
+      options:
+        - label: Yes, I'd like to send a pull request

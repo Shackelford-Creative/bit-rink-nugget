@@ -1,0 +1,14 @@
+[package]
+name = "snowplus"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+snow_core = { path = "../../build/snow/core" }
+
+[profile.release]
+debug = false
+
+[workspace]
