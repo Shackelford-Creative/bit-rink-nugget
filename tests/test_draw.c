@@ -135,6 +135,35 @@ static void everywhere(void)
 }
 
 /* you're the solid one, and where the rules say you are */
+/* a picture looks the same whichever pixel it starts at */
+static void shifts(void)
+{
+	static u8 first[46][48];
+	int i, x, y, bad = 0, black = 0;
+
+	group = "shifts";
+	start(PRO);
+	G.phase = PH_LIVE;
+	fresh();
+	for (i = 0; i < 20; i++) {
+		G.sk[YOU].p.x = POS(15) + i * (POS(1) / 3) + 65536, G.sk[YOU].p.y = POS(53);
+		G.sk[CPU].p.x = POS(70), G.sk[CPU].p.y = POS(70);
+		G.pk.x = POS(70), G.pk.y = POS(50);
+		draw_game(i & 1);
+		for (y = 0; y < 46; y++)
+			for (x = 0; x < 48; x++) {
+				int at = 130 + 45 + i - 22 + x, v = plat_page(i & 1)[(132 + y) * 64 + (at >> 3)] >> (7 - (at & 7)) & 1;
+
+				if (!i)
+					first[y][x] = v, black += v;
+				else
+					bad += v != first[y][x];
+			}
+	}
+	CHECK(black > 400, "a player's there: %d", black);
+	CHECK(!bad, "%d pixels differ", bad);
+}
+
 static void places(void)
 {
 	int period;
@@ -206,13 +235,18 @@ int main(void)
 			all += blocks[i].n;
 			CHECK(blocks[i].n <= 32768, "a block of %lu", blocks[i].n);
 		}
+#ifdef SMALL
 		CHECK(all <= 56 * 1024, "the Lisa's 56 KB: %lu", all);
+#else
+		CHECK(all <= 96 * 1024, "the Macs' 96 KB: %lu", all);
+#endif
 	}
 	menu_screen();
 	rink_shape();
 	no_trails();
 	everywhere();
 	places();
+	shifts();
 	numbers();
 	return checked("drawing");
 }

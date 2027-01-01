@@ -43,11 +43,12 @@ static unsigned t1latch, t2low;
 static u64 t1at, t2at, sr_at;		/* when they're done, in E; 0 not running */
 static int button_down;
 static u64 flips;
+static unsigned blanks, last_flip, lasted[7];	/* how many frames stayed up 1, 2 ... 5, more blanks */
 
 /* ---- the keyboard ---- */
 static unsigned char kq[256], kreply, kcmd;
 static unsigned char kh, kt;
-static int kreceiving;
+static int kreceiving, kanswered;	/* (one answer to each command) */
 static u64 kgiveup;
 
 static void kpush(unsigned char b) { kq[kt++] = b; }
@@ -58,11 +59,13 @@ static void key(int mac, int up)
 	kpush((mac & 0x3f) << 1 | 1 | (up ? 0x80 : 0));
 }
 
-static void kbd_command(void) { kreceiving = 0; }
+static void kbd_command(void) { kreceiving = kanswered = 0; }
 
 /* the Mac's ready for the answer */
 static void kbd_listen(void)
 {
+	if (kanswered)
+		return;
 	kreceiving = 1;
 	if (kcmd == 0x16)
 		kreply = 0x0b, sr_at = E + 2500;
@@ -120,7 +123,7 @@ static void via_write(int r, unsigned v)
 	case 0: orb = v; break;
 	case 1: case 15:
 		if ((ora ^ v) & 0x40)
-			flips++;
+			flips++, lasted[blanks - last_flip > 6 ? 6 : blanks - last_flip]++, last_flip = blanks;
 		ora = v;
 		break;
 	case 2: ddrb = v; break;
@@ -161,7 +164,7 @@ static void via_run(void)
 	if (sr_at && E >= sr_at) {
 		sr_at = 0;
 		if (kreceiving)
-			sr = kreply, kreceiving = 0;
+			sr = kreply, kreceiving = 0, kanswered = 1;
 		ifr |= 4;
 	}
 }
@@ -545,14 +548,26 @@ static void picture(const char *dir, unsigned n)
 	fclose(f);
 }
 
+static void tell(const char *name, u64 n, double secs)
+{
+	int i;
+
+	fprintf(stderr, "%s: %.1f frames a second; up for 1, 2, 3, 4, 5 and more blanks:", name, n / secs);
+	for (i = 1; i < 7; i++)
+		fprintf(stderr, " %u", lasted[i]);
+	fputc('\n', stderr);
+}
+
 int main(int c, char **v)
 {
 	const char *dir = 0;
 	double from = 0;
-	unsigned every = 60, blanks = 0;
+	unsigned every = 60;
 	u64 end, next_blank = 342 * 352, mark_at = 0, mark_flips = 0;
 	int i, mark = 0;
 	size_t n;
+	u64 *prof = 0;			/* cycles at each address */
+	double prof_from = 0;
 	FILE *f;
 
 	if (c < 3 || !(f = fopen(v[1], "rb")))
@@ -577,11 +592,16 @@ int main(int c, char **v)
 		}
 	ram[0x109] = 0x40;		/* MemTop, as the ROM leaves it: 4 MB */
 	ram[2] = 0x3f, ram[6] = 0x10;	/* (the stack; start at 0x1000) */
+	if (getenv("PROF")) {
+		prof = calloc(TOP / 2, sizeof *prof);
+		prof_from = getenv("PROFFROM") ? atof(getenv("PROFFROM")) : 0;
+	}
 	m68k_init();
 	m68k_set_cpu_type(M68K_CPU_TYPE_68000);
 	m68k_pulse_reset();
 	fprintf(stderr, "%zu bytes at 0x1000\n", n);
 	while (now < end && !stopping) {
+		unsigned pc = m68k_get_reg(0, M68K_REG_PC);
 		u64 t, was = now;
 
 		bus = now;
@@ -589,7 +609,8 @@ int main(int c, char **v)
 		now += t;
 		if (bus > now)
 			stalls += bus - now, now = bus;
-		(void)was;
+		if (prof && pc < TOP && now >= prof_from * HZ)
+			prof[pc >> 1] += now - was;
 		if (now >= next_blank) {
 			next_blank += FRAME;
 			ifr |= 2;
@@ -599,16 +620,23 @@ int main(int c, char **v)
 				picture(dir, blanks);
 			if (mark < nmarks && now >= marks[mark].at) {
 				if (mark)
-					fprintf(stderr, "%s: %.1f frames a second\n", marks[mark - 1].name, (flips - mark_flips) * (double)HZ / (now - mark_at));
+					tell(marks[mark - 1].name, flips - mark_flips, (now - mark_at) / (double)HZ);
 				mark_at = now, mark_flips = flips, mark++;
+				memset(lasted, 0, sizeof lasted);
 			}
 		}
 		via_run();
 		scc_run();
 		m68k_set_irq((ifr & ier & 0x7f ? 1 : 0) | ((scc[0].ip || scc[1].ip) && wr9 & 8 ? 2 : 0));
 	}
+	if (prof && (f = fopen(getenv("PROF"), "w"))) {
+		for (i = 0; i < TOP / 2; i++)
+			if (prof[i])
+				fprintf(f, "%x %llu\n", i * 2, prof[i]);
+		fclose(f);
+	}
 	if (mark)
-		fprintf(stderr, "%s: %.1f frames a second\n", marks[mark - 1].name, (flips - mark_flips) * (double)HZ / (now - mark_at));
+		tell(marks[mark - 1].name, flips - mark_flips, (now - mark_at) / (double)HZ);
 	fprintf(stderr, "%.1f s, %llu flips, %.0f%% of the time waiting for memory, pc %06x sr %04x\n", now / (double)HZ, flips,
 		100. * stalls / now, m68k_get_reg(0, M68K_REG_PC), m68k_get_reg(0, M68K_REG_SR));
 	return 0;

@@ -3,7 +3,9 @@
  * The rink, the boards and the panels are drawn once into bg. Each frame puts
  * bg back where the players were (on the page being drawn, two frames ago),
  * then draws them where they are. Each player's picture is kept ready shifted
- * to all eight places in a byte, so drawing one is only ANDs and ORs.
+ * to all sixteen places in a word, so drawing one is only ANDs and ORs, 32
+ * pixels at a time. (SMALL, for the Lisa's memory: to eight places, half the
+ * size, and one that starts at an odd byte goes 8 pixels at a time.)
  */
 #include "engine.h"
 #include "draw.h"
@@ -291,42 +293,69 @@ enum { NSPR = 5 };	/* two skaters, two goalies, the puck */
 static const u8 pics_for[2][6] = {	/* (in order: you x 2, the CPU x 2, your goalie, theirs) */
 	{ 0, 1, 6, 7, 8, 11 }, { 2, 3, 4, 5, 9, 10 }
 };
-static u8 *ready;			/* seven pictures, each at eight shifts */
-static u16 ready_at[7], ready_size[7];
+#ifdef SMALL
+#define PLACES	8
+#else
+#define PLACES	16
+#endif
+static u8 *ready[7];			/* seven pictures, each at all its places */
+static u16 ready_size[7];
 static const struct pic *who[7];
 static int turned;
 
-static u16 pic_size(const struct pic *p) { return (u16)p->h * (p->nb + 1) * 2; }
+/* words across a picture, wherever in its first one it starts */
+static u16 pic_words(const struct pic *p) { return (p->nb * 8 + PLACES - 1 + 15) >> 4; }
+static u16 pic_size(const struct pic *p) { return (u16)p->h * pic_words(p) * 4; }
 
-/* a picture at each of the eight places in a byte: for each row its mask
- * (what to keep: 1s) and its black, byte by byte in turn */
+/* a picture at each of its places. Each row goes two words at a time (one at
+ * the end, if there's one left): first what to keep of them, in 1s, then
+ * their black */
 static void get_ready(int slot, int n)
 {
 	const struct pic *p = &pics[n];
-	u8 *q = ready + ready_at[slot];
-	int s, r, b;
+	const u8 *d = pic_data + p->at, *from = ready[slot];
+	u8 *q = ready[slot];
+	i16 words = pic_words(p), s, r, w, b;
 
 	who[slot] = p;
 	ready_size[slot] = pic_size(p);
-	for (s = 0; s < 8; s++) {
-		const u8 *d = pic_data + p->at;
+	for (r = p->h; r; r--, d += 2 * p->nb)
+		for (w = 0; w < words; w += 2) {
+			i16 bytes = words - w > 1 ? 4 : 2;
 
-		for (r = 0; r < p->h; r++, d += 2 * p->nb) {
-			u16 m = 0, k = 0;
+			for (b = 0; b < bytes; b++) {
+				i16 at = 2 * w + b;
 
-			for (b = 0; b <= p->nb; b++) {
-				m = m << 8 | (b < p->nb ? d[b] : 0);
-				k = k << 8 | (b < p->nb ? d[p->nb + b] : 0);
-				*q++ = ~(m >> s);
-				*q++ = k >> s;
+				q[b] = at < p->nb ? ~d[at] : 0xff;
+				q[bytes + b] = at < p->nb ? d[p->nb + at] : 0;
+			}
+			q += 2 * bytes;
+		}
+	/* (then each is the one before, a pixel to the right) */
+	for (s = 1; s < PLACES; s++)
+		for (r = p->h; r; r--) {
+			u8 keep = 0x80, black = 0;
+
+			for (w = 0; w < words; w += 2) {
+				i16 bytes = words - w > 1 ? 4 : 2;
+
+				for (b = bytes; b; b--) {
+					u8 m = from[0], k = from[bytes];
+
+					q[0] = m >> 1 | keep;
+					q[bytes] = k >> 1 | black;
+					keep = m & 1 ? 0x80 : 0;
+					black = k & 1 ? 0x80 : 0;
+					from++, q++;
+				}
+				from += bytes, q += bytes;
 			}
 		}
-	}
 }
 
-static u16 all_ready(void)
+/* memory for them: a piece each, which is easier to find than one big one */
+static int ready_open(void)
 {
-	u16 at = 0;
 	int i, k;
 
 	for (i = 0; i < 7; i++) {
@@ -338,10 +367,11 @@ static u16 all_ready(void)
 			if (z > big)
 				big = z;
 		}
-		ready_at[i] = at;
-		at += big * 8;
+		ready[i] = plat_mem((u32)big * PLACES);
+		if (!ready[i])
+			return 0;
 	}
-	return at;
+	return 1;
 }
 
 void draw_sides(int switched)
@@ -359,39 +389,58 @@ static void stamp(u8 *page, int slot, int x, int y)
 	const struct pic *p = who[slot];
 	const u8 *d;
 	u8 *q;
-	i16 h = p->h, n = p->nb, r;
-	u16 off = 0, one = ready_size[slot];
+	i16 h = p->h, r;
+	u16 words = pic_words(p), off = 0, one = ready_size[slot];
 
-	for (r = x & 7; r; r--)
+	for (r = x & (PLACES - 1); r; r--)
 		off += one;
-	d = ready + ready_at[slot] + off;
+	d = ready[slot] + off;
 	if (y < 0)	/* (a head over the top of the screen) */
-		d += -y * 2 * (n + 1), h += y, y = 0;
+		d += -y * 4 * words, h += y, y = 0;
 	if (y + h > SH)
 		h = SH - y;
 	if (h <= 0)
 		return;
+#ifdef SMALL
 	q = row(page, y) + (x >> 3);
-	/* (the widths there are, each written out: this is where the time goes) */
-#define B	*q = (*q & d[0]) | d[1]; q++; d += 2;
-	if (n == 4)
+	if (x & 8) {
+		i16 w, b;
+
 		do {
-			B B B B B
-			q += STRIDE - 5;
+			for (w = words; w > 0; w -= 2) {
+				i16 bytes = w > 1 ? 4 : 2;
+
+				for (b = bytes; b; b--, q++, d++)
+					*q = (*q & d[0]) | d[bytes];
+				d += bytes;
+			}
+			q += STRIDE - 2 * words;
 		} while (--h);
-	else if (n == 5)
+		return;
+	}
+#else
+	q = row(page, y) + ((x >> 4) << 1);
+#endif
+	/* (the widths there are, each written out: this is where the time goes) */
+#define TWO	*(u32 *)q = (*(u32 *)q & *(const u32 *)d) | *(const u32 *)(d + 4); q += 4; d += 8;
+	if (words == 3)
 		do {
-			B B B B B B
-			q += STRIDE - 6;
+			TWO
+			*(u16 *)q = (*(u16 *)q & *(const u16 *)d) | *(const u16 *)(d + 2);
+			d += 4;
+			q += STRIDE - 4;
+		} while (--h);
+	else if (words == 4)
+		do {
+			TWO TWO
+			q += STRIDE - 8;
 		} while (--h);
 	else
 		do {
-			for (r = 0; r <= n; r++) {
-				B
-			}
-			q += STRIDE - n - 1;
+			TWO
+			q += STRIDE - 4;
 		} while (--h);
-#undef B
+#undef TWO
 }
 
 /* bg back on a page: rows y..y+h-1, the 16-pixel columns that x..x+w-1 is in */
@@ -400,6 +449,7 @@ static void restore(u8 *page, int x, int y, int w, int h)
 	u16 off, n;
 	const u16 *s;
 	u16 *d;
+	i16 rows;
 
 	if (y < 0)
 		h += y, y = 0;
@@ -407,6 +457,7 @@ static void restore(u8 *page, int x, int y, int w, int h)
 		h = SH - y;
 	if (h <= 0)
 		return;
+	rows = h;
 	off = ((u16)y << 6) + ((x >> 4) << 1);
 	n = ((x + w - 1) >> 4) - (x >> 4) + 1;
 	s = (const u16 *)(bg + off);
@@ -414,15 +465,17 @@ static void restore(u8 *page, int x, int y, int w, int h)
 	if (n == 3)
 		do {
 			*(u32 *)d = *(const u32 *)s;
-			d[2] = s[2];
-			d += STRIDE / 2, s += STRIDE / 2;
-		} while (--h);
+			d += 2, s += 2;
+			*d = *s;
+			d += STRIDE / 2 - 2, s += STRIDE / 2 - 2;
+		} while (--rows);
 	else if (n == 4)
 		do {
-			((u32 *)d)[0] = ((const u32 *)s)[0];
-			((u32 *)d)[1] = ((const u32 *)s)[1];
-			d += STRIDE / 2, s += STRIDE / 2;
-		} while (--h);
+			*(u32 *)d = *(const u32 *)s;
+			d += 2, s += 2;
+			*(u32 *)d = *(const u32 *)s;
+			d += STRIDE / 2 - 2, s += STRIDE / 2 - 2;
+		} while (--rows);
 	else
 		do {
 			u16 k;
@@ -430,10 +483,10 @@ static void restore(u8 *page, int x, int y, int w, int h)
 			for (k = 0; k < n; k++)
 				d[k] = s[k];
 			d += STRIDE / 2, s += STRIDE / 2;
-		} while (--h);
+		} while (--rows);
 }
 
-struct at { i16 x, y; u8 w, h, slot; };
+struct at { i16 x, y; u8 w, h, slot, stay; };
 static struct was {
 	struct at at[NSPR];
 	u8 n, goals[2], period, secs, msg;
@@ -581,10 +634,53 @@ static int put(struct at *a, int slot, const pos *p, int lift)
 		x = RW - x, y = RH - y;
 	a->x = RX + x - c->ax;
 	a->y = RY + y + lift - c->ay;
-	a->w = c->nb << 3;
+	a->w = (c->nb + 1) << 3;	/* (shifted, it reaches into one more byte) */
 	a->h = c->h;
 	a->slot = slot;
 	return 1;
+}
+
+/* one that hasn't moved has to be drawn again if another was, or will be, over it */
+static int disturbs(const struct at *a, i16 x, i16 y, i16 w, i16 h)
+{
+	/* (16 to spare each side: what's put back goes by whole words) */
+	return a->stay && a->y < y + h && y < a->y + a->h && a->x - 16 < x + w && x - 16 < a->x + a->w;
+}
+
+/* which of them are on this page already, in the same place, and can stay */
+static void who_stays(const struct was *w, struct at *old, struct at *now, int n)
+{
+	int i, j, again;
+
+	for (i = 0; i < n; i++)
+		now[i].stay = 0;
+	for (j = 0; j < w->n; j++) {
+		old[j].stay = 0;
+		for (i = 0; i < n; i++)
+			if (now[i].slot == old[j].slot && now[i].x == old[j].x && now[i].y == old[j].y)
+				old[j].stay = now[i].stay = 1;
+	}
+	do {
+		again = 0;
+		for (i = 0; i < n; i++) {
+			if (!now[i].stay)
+				continue;
+			for (j = 0; j < n && now[i].stay; j++)
+				if (!now[j].stay && disturbs(&now[i], now[j].x, now[j].y, now[j].w, now[j].h))
+					now[i].stay = 0;
+			for (j = 0; j < w->n && now[i].stay; j++)
+				if (!old[j].stay && disturbs(&now[i], old[j].x, old[j].y, old[j].w, old[j].h))
+					now[i].stay = 0;
+			if (w->msg && disturbs(&now[i], SIGN_X, w->my, SIGN_W, w->mh))
+				now[i].stay = 0;
+			if (now[i].stay)
+				continue;
+			again = 1;
+			for (j = 0; j < w->n; j++)
+				if (old[j].slot == now[i].slot)
+					old[j].stay = 0;
+		}
+	} while (again);
 }
 
 void draw_game(int pg)
@@ -593,11 +689,6 @@ void draw_game(int pg)
 	struct was *w = &was[pg];
 	struct at now[NSPR];
 	int i, j, n = 0, msg = message();
-
-	for (i = 0; i < w->n; i++)
-		restore(page, w->at[i].x, w->at[i].y, w->at[i].w, w->at[i].h);
-	if (w->msg)
-		restore(page, SIGN_X, w->my, SIGN_W, w->mh);
 
 	for (i = 0; i < 2; i++) {
 		struct skater *s = &G.sk[i];
@@ -620,10 +711,16 @@ void draw_game(int pg)
 			now[j] = now[j - 1];
 		now[j] = t;
 	}
+	who_stays(w, w->at, now, n);
+	for (i = 0; i < w->n; i++)
+		if (!w->at[i].stay)
+			restore(page, w->at[i].x, w->at[i].y, w->at[i].w, w->at[i].h);
+	if (w->msg)
+		restore(page, SIGN_X, w->my, SIGN_W, w->mh);
 	for (i = 0; i < n; i++) {
-		stamp(page, now[i].slot, now[i].x, now[i].y);
+		if (!now[i].stay)
+			stamp(page, now[i].slot, now[i].x, now[i].y);
 		w->at[i] = now[i];
-		w->at[i].w += 8;	/* (shifted, it reaches into one more byte) */
 	}
 	w->n = n;
 	if (msg)
@@ -680,7 +777,6 @@ void draw_menu(int level)
 int draw_open(void)
 {
 	bg = plat_mem((u32)STRIDE * SH);
-	ready = plat_mem(all_ready());
 	sign = plat_mem(STRIDE * SIGN_H);
-	return bg && ready && sign;
+	return bg && sign && ready_open();
 }

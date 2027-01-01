@@ -13,6 +13,7 @@ t() {	# name, sources and options
 }
 t test $RULES
 t test_draw $RULES src/draw.c
+t test_draw -DSMALL $RULES src/draw.c	# (the Lisa's)
 t test_main $RULES src/draw.c
 t test_mac -Itests/fake -Isrc
 if [ "$1" = balance ]; then
