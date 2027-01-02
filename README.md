@@ -19,7 +19,7 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic, and from version 0.
 | | |
 | --- | --- |
 | Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; fourteen teams with their crests; a box score after each game, and your saved record; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps and a tune for each goal, or no sound; running from a floppy and from a hard disk |
-| The Lisa | The same game, without sound. It's built and comes with version 0.2.0 |
+| The Lisa | The same game, without sound, from version 0.2.0 |
 | Speed | On the Macs the goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. On the Lisa the goal is 15, and our emulated one shows 18 in 2-on-2 and 31 in 1-on-1. T in the menu measures it on yours |
 
 [PLAN.md](PLAN.md) is the whole plan, with the reasons.

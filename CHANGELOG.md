@@ -3,7 +3,9 @@
 What changed in each version, for players, newest first. Versions follow [SemVer](https://semver.org);
 [RELEASING.md](RELEASING.md) says what each number means here.
 
-## 0.2.0 (not released)
+## 0.2.0 (2027-01-02)
+
+The Lisa version. It has been tested only on an emulated Lisa so far, and nobody has tried it on a real one.
 
 - The Apple Lisa 2/10 with 2 MB: the same game in a window on Nugget Linux's desktop, in the Mac version's shape, from
   the Lisa's hard disk. It has no sound. A script puts it on a Nugget Linux disk image.

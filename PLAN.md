@@ -243,6 +243,7 @@ speed, it stops and asks William, as for any difference in play.
 
 **As built, on the emulated Lisa, 2027-01-02.** The speed test shows 18.2 pictures a second in 2-on-2 and 31.0 in
 1-on-1. 32 KB of memory is free with the game in play, and the program is 85 KB. Steps L1 to L4 are done.
+On 2027-01-02 William chose to release it as 0.2.0, labeled as tested only in an emulator.
 
 **Build order.** Built with Claude Opus.
 
