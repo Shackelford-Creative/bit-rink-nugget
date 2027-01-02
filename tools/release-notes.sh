@@ -14,7 +14,7 @@ cat <<TXT
 
 - **On Nugget Linux,** on a Macintosh Plus, SE or Classic with 4 MB, or in an emulator: put in the floppy
   \`$F.dsk\`, open its icon, then Games, then $G. To keep it, drag it to the Games folder on your hard disk.
-- **With nothing else:** start the Mac from \`$F-one-disk.dsk\`. The game is up in about two minutes.
+- **With nothing else:** start the Mac from \`$F-one-disk.dsk\`. The game is up in about two minutes, without sound.
 
 The \`.image\` files are the same disks in DiskCopy form. Take whichever your floppy tool or emulator likes.
 

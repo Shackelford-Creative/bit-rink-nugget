@@ -34,7 +34,8 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played i
 
 ## How to play
 
-**With the one-disk version,** start the Mac from it. The menu comes up by itself in about two minutes.
+**With the one-disk version,** start the Mac from it. The menu comes up by itself in about two minutes. It has
+no sound: Nugget Linux leaves sound out of its single-disk system to save room.
 
 **With the plain floppy,** put it in once Nugget Linux's desktop is up, open its icon, open **Games**, and open **Bit Rink**. To
 keep it, drag Bit Rink into the Games folder on your hard disk: it is then in the Apps menu, under Games.
