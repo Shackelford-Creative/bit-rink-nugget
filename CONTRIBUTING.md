@@ -26,7 +26,7 @@ You need git and a C compiler (`cc`).
 That builds and runs the unit tests in a few seconds. Most changes need nothing more.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says where everything is. In short: `src/engine.c` is the rules (`src/shootout.c` the shootout's),
-`src/draw.c` the rink and play, `src/screens.c` the menu and the box score, `src/main.c` the menu and the loop, and `src/plat_mac.c` the Macintosh.
+`src/draw.c` the rink and play, `src/screens.c` the menu and the box score, `src/main.c` the menu and the loop, `src/plat_mac.c` the Macintosh, and `src/plat_lisa.c` the Lisa.
 
 ## Go further
 
@@ -48,6 +48,11 @@ builds Nugget Linux from its source:
 
 The floppy is `build/bit-rink.dsk`. `tests/nugget.py` starts Nugget Linux, opens the game from the floppy, plays
 it, and keeps the screens in `build/screens`. No Apple ROM is needed for any of this.
+
+The same build makes the Lisa's version, `build/bit-rink-lisa.zip`. To play that on an emulated Lisa (needs Rust):
+
+    tools/snow/build.sh
+    python3 tests/lisa.py build/lisa/disk.image build/screens-lisa
 
 **Without Docker,** push to your fork: if you turn on Actions there, its "Nugget Linux" run keeps the floppy and
 the screens for you to download.

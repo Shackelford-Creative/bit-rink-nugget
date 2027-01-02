@@ -24,7 +24,7 @@ d1ecf65cc2217dd4118a4dafc1abf27c585b5cb578f3bd7991fc640b79643ff2  uClibc-ng-$UCL
 SUMS
 (cd "$W/$N" && sha256sum -c SHA256SUMS)
 cat > "$W/$N/README.txt" <<TXT
-The source of everything on the $(tools/game.sh GAME) floppy.
+The source of everything on the $(tools/game.sh GAME) floppy, and of the Lisa's version.
 
 game.tar.gz                the game, with the scripts that build it and the floppy
                            (commit $(git rev-parse HEAD))

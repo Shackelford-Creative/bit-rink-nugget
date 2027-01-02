@@ -9,6 +9,7 @@ These are pictures of Bit Rink's art, **copyright Shackelford Creative, LLC**, a
 | `mockups-beside-current-game.png` | The main menu and a 2-on-2 game on a Mac Plus, made from Bit Rink's standard look. **This is the look the owner chose to build from (2027-01-01).** |
 | `mac-plus-menu.png`, `mac-plus-game.png` | Those two screens alone, at 512 x 342 |
 | `teams-crests-box-score.png` | The fourteen crests, the menu's team rows, the scoreboard with crests and the box score. **Approved by the owner (2027-01-01).** |
+| `lisa-screens.png` | The menu and a 2-on-2 game on the Mac (left) and in a window on Nugget's Lisa desktop, as tall as a Lisa shows them (right). **Approved by the owner (2027-01-02)**, after a first one in which only the rink had the Lisa's shape. Drawn by the game's own code; `tools/lisa-mock.py` made the first |
 | `mockups-from-8-bit-look.png`, `mac-plus-menu-8bit.png`, `mac-plus-game-8bit.png` | The same screens made from Bit Rink's 8-bit look, kept for comparison |
 
 The skaters are an automatic conversion of the current art. The real art is cleaned up by hand.

@@ -29,8 +29,8 @@ These numbers are this repository's own. The web and App Store versions of Bit R
 1. Put the date in the changelog's newest heading: `## 0.1.0 (2027-01-31)`.
 2. Merge that by pull request, with the "Tests" and "Nugget Linux" checks passing.
 3. Check the first thing under "Before any release" below.
-4. On GitHub, open **Actions**, then **Release**, and press **Run workflow** on `main`. It takes the floppy that
-   the "Nugget Linux" check built and played from that commit, packs their source, and drafts a release with them and
+4. On GitHub, open **Actions**, then **Release**, and press **Run workflow** on `main`. It takes the floppy and the
+   Lisa's zip that the "Nugget Linux" check built and played from that commit, packs their source, and drafts a release with them and
    the changelog's text. It stops if a check hasn't passed or the changelog has no date.
 5. Read the draft under **Releases** and press **Publish**. That also makes the tag, such as `v0.1.0`.
 

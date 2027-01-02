@@ -1,5 +1,5 @@
 # Plays Bit Rink on Nugget Linux itself, built from its source, in the
-# Macintosh Plus stand-in. Nugget takes about an hour to build the first time;
+# Macintosh Plus stand-in and on an emulated Lisa. Nugget takes about an hour to build the first time;
 # after that it comes from the cache, until tools/nugget/build.sh or pins.sh
 # changes.
 name: Nugget Linux
@@ -38,7 +38,7 @@ jobs:
         run: |
           df -h / /mnt
           tools/nugget/build.sh "$KIT"
-          tar czf kit.tar.gz -C "$KIT" image.bin x-tools work/sysroot-bb src/userland src/sdk src/src/linux/arch/m68k/include/asm/macplus_cursor.h
+          tar czf kit.tar.gz -C "$KIT" image.bin lisa.image x-tools work/sysroot-bb src/userland src/sdk src/src/linux/arch/m68k/include/asm/macplus_cursor.h
           sudo rm -rf "$KIT"
       - name: Keep it for next time
         if: steps.kit.outputs.cache-hit != 'true'
@@ -46,7 +46,7 @@ jobs:
         with:
           path: kit.tar.gz
           key: nugget-${{ hashFiles('tools/nugget/build.sh', 'tools/nugget/pins.sh') }}
-      - name: Build the game and its floppy
+      - name: Build the game, its floppy and the Lisa's
         run: |
           mkdir -p "$KIT"
           tar xzf kit.tar.gz -C "$KIT"
@@ -73,7 +73,9 @@ jobs:
           wait
           for m in Plus SE Classic; do echo "== $m"; cat build/screens-snow/$m.txt; done
           for m in Plus SE Classic; do [ -f build/screens-snow/$m.passed ] || { echo "::error::it failed on the $m"; exit 1; }; done
-      - name: Keep the floppy and the screens
+      - name: Play it on Snow's Lisa
+        run: python3 tests/lisa.py build/lisa/disk.image build/screens-lisa
+      - name: Keep the floppy, the Lisa's zip and the screens
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -82,5 +84,7 @@ jobs:
             build/*.dsk
             build/*.image
             build/screens
+            build/*.zip
             build/screens-snow
+            build/screens-lisa
           if-no-files-found: ignore

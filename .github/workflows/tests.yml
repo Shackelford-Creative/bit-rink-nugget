@@ -28,7 +28,7 @@ jobs:
           [ ! -d art ] || python3 art/mkart.py
           python3 src/mktables.py
           git diff --exit-code
-      - name: Rules, drawing, menu and Macintosh part
+      - name: Rules, drawing, menu, and the Macintosh and Lisa parts
         run: tests/run.sh
       - name: The same, watching for memory mistakes
         run: SANITIZE="-fsanitize=address,undefined -fno-sanitize=shift,alignment -fno-sanitize-recover=all" tests/run.sh

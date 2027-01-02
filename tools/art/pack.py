@@ -12,6 +12,12 @@ import struct
 TONES = '_:%#'           # a crest's two bits a pixel: white, a quarter dots, half dots, black
 PICS = 17                # (in the order draw.c has them: see art/mkart.py's PICS)
 
+def squash(rows):
+    """three rows to two, for the Lisa, whose pixels are taller: the first as it is, the next two as one
+    (black where either is)"""
+    return [rows[y // 2 * 3] if not y & 1 else tuple(a | b for a, b in zip(rows[y // 2 * 3 + 1], rows[y // 2 * 3 + 2]))
+            for y in range(len(rows) * 2 // 3)]
+
 def pack(pics, teams):
     """pics: (width, feet x, feet y, [(mask, black) a row, the left pixel the top bit]);
     teams: (16 rows of 16, 7 rows of 7), of TONES or . for clear, which is white on the crest's plate"""

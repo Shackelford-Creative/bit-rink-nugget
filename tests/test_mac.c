@@ -20,6 +20,7 @@ static int fake_close(int fd);
 #define close	fake_close
 #define write	fake_write
 #define unlink	fake_unlink
+#include "../src/nugget.c"
 #include "../src/plat_mac.c"
 #undef open
 #undef read

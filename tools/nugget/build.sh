@@ -5,6 +5,7 @@
 #   DIR/x-tools, DIR/work/sysroot-bb   the compiler and C library for apps
 #   DIR/src                            Nugget's source, with its SDK
 #   DIR/image.bin                      the kernel and desktop, for tools/plus
+#   DIR/lisa.image                     the Lisa's hard disk, for tools/snow
 # Needs Docker, about 15 GB and about an hour; the versions are in pins.sh.
 set -e
 . "$(dirname "$0")/pins.sh"
@@ -40,19 +41,32 @@ mkdir -p "$D/tarballs"
 echo "e85a0dab5195889948a3462189f0e0598d331d3457612e2d3350799dba2e244316d256f8161df5219538eb003e4b5343f989aaa00f96321559063ed8c8f29fd2  $D/tarballs/$G" | sha512sum -c -
 
 docker build -q -t macplus-build "$S/docker"
-mkdir -p "$D/x-tools" "$D/work" "$S/writer/build" "$S/floppy/build" "$D/out"
+mkdir -p "$D/x-tools" "$D/work" "$S/writer/build" "$S/floppy/build" "$S/lisa/build" "$D/out"
 # (the container's user isn't this one)
-chmod -R a+rwX "$D/tarballs" "$D/x-tools" "$D/work" "$D/out" "$S/floppy" "$S/hfs"
+chmod -R a+rwX "$D/tarballs" "$D/x-tools" "$D/work" "$D/out" "$S/floppy" "$S/hfs" "$S/lisa"
 docker run --rm -e NET=1 -e CROSS=m68k-macplus-uclinux-uclibc- \
   -v "$D/tarballs:/home/build/src" -v "$D/x-tools:/home/build/x-tools" -v "$D/work:/home/build/work" -v "$D/out:/image" \
   -v "$S/src:/src" -v "$S:/out" -v "$S/docker:/scripts" -v "$S/floppy:/floppy" -v "$S/userland:/userland" \
-  -v "$S/desktop:/desktop" -v "$S/hfs:/hfs" -v "$S/doom:/doom" macplus-build bash -c '
+  -v "$S/desktop:/desktop" -v "$S/hfs:/hfs" -v "$S/doom:/doom" -v "$S/lisa:/lisa" macplus-build bash -c '
     set -e
     ls /home/build/x-tools/*/bin/*-gcc >/dev/null 2>&1 || /scripts/build-toolchain.sh
     /scripts/build-uclibc.sh
     /userland/build-userland.sh 2>&1 | tail -20
     /scripts/kbuild.sh > /tmp/kernel.log 2>&1 || { tail -40 /tmp/kernel.log; exit 1; }
     /scripts/mkimage.sh /home/build/work/rootfs-desktop /image/image.bin
+    # the Lisa, as Nugget'"'"'s lisa/make-lisa.sh does (without its floppies)
+    unset NET
+    # (its root starts from the one without the network, and its loader takes that kernel'"'"'s headers)
+    /userland/build-userland.sh 2>&1 | tail -20
+    for LISA in "" 1; do
+      export LISA
+      /scripts/kbuild.sh > /tmp/kernel.log 2>&1 || { tail -40 /tmp/kernel.log; exit 1; }
+    done
+    /lisa/mkrootfs.sh
+    /scripts/mkimage.sh /home/build/work/rootfs-lisa /lisa/build/image.bin
+    python3 -I /lisa/prereloc.py /lisa/build/image.bin /home/build/work/kbuild-lisa/System.map
+    ZOPFLI_ITER=1 /lisa/build.sh
+    python3 -I /lisa/mklisa.py --profile /lisa/build/pfboot.bin /lisa/build/stage2.bin /lisa/build/image.bin /image/lisa.image /lisa/build/pfs/*
     # (what is in it, which is ours here; the directory itself is not)
     chmod -R a+rX /home/build/x-tools/* /home/build/work/sysroot-bb'
-cp "$D/out/image.bin" "$D/image.bin"
+cp "$D/out/image.bin" "$D/out/lisa.image" "$D/"

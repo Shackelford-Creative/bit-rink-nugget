@@ -29,7 +29,11 @@ static int art_cut, art_mark = -1;
 const unsigned char *plat_art(unsigned long *n)
 {
 	static unsigned char art[32768];
+#ifdef LISA
+	FILE *f = fopen(ART_LISA, "rb");
+#else
 	FILE *f = fopen(ART_FILE, "rb");
+#endif
 
 	*n = f ? fread(art, 1, sizeof art, f) : 0;
 	if (f)
@@ -50,6 +54,12 @@ void plat_wait(void) { ticks += frame_ticks; }
 unsigned long plat_ticks(void) { return ticks; }
 unsigned plat_keys(void) { if (each_frame) each_frame(); return keys; }
 int plat_closed(void) { return closed; }
+#ifdef LISA
+static int playing, plays, lost;	/* (lost: the test had something over the window) */
+void plat_play(int on) { playing = on; plays++; }
+int plat_free(void) { return 28; }
+int plat_lost(void) { int l = lost; lost = 0; return l; }
+#endif
 void plat_beep(int hz, int ms) { beeps++; (void)hz; (void)ms; }
 static int tunes;
 void plat_tune(const char *tune) { tunes++; (void)tune; }
@@ -91,6 +101,9 @@ static void guard_pages(void)
 	for (i = 0; i < 2; i++) {
 		memset(paper[i], MARK, GUARD);
 		memset(paper[i] + GUARD + PAGE, MARK, GUARD);
+#ifdef LISA
+		memset(paper[i] + GUARD, MARK, PAGE);
+#endif
 	}
 }
 
@@ -103,6 +116,12 @@ static int inside(void)
 		ok &= marked(paper[i]) && marked(paper[i] + GUARD + PAGE);
 	for (i = 0; i < nblocks; i++)
 		ok &= marked(blocks[i].p) && marked(blocks[i].p + GUARD + blocks[i].n);
+#ifdef LISA
+	/* the window is a part of the screen: 64 of each row's bytes */
+	for (i = 0; i < PAGE; i++)
+		if (i % STRIDE >= SW / 8)
+			ok &= paper[0][GUARD + i] == MARK;
+#endif
 	return ok;
 }
 

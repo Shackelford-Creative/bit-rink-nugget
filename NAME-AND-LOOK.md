@@ -29,7 +29,7 @@ Apart from that, you may not share changed art, or use the art in something else
 
 The art is kept apart from the program: the program is GPL and has no pictures in it, and the art is a file of its
 own, `art/bit-rink.art`, that the program reads when it starts. The build puts the two one after the other, so that
-players have one thing to copy. Without the `art` folder the game builds with plain pictures that are open source.
+players have one thing to copy. (The Lisa's, `art/bit-rink-lisa.art`, stays a separate file there too.) Without the `art` folder the game builds with plain pictures that are open source.
 
 ## The name
 

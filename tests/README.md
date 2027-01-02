@@ -1,13 +1,17 @@
 # Tests
 
-`tests/run.sh` runs the unit tests on this computer. It needs only a C compiler, and takes a few seconds.
+`tests/run.sh` runs the unit tests on this computer. It needs only a C compiler and Python 3, and takes about 20 seconds.
 
 | File | What it tests |
 | --- | --- |
 | `test.c` | The rules: the maths, the boards and nets, goals, skating, shots, poke checks, saves, and 180 whole games |
 | `test_draw.c` | The drawing, on a made-up machine: that what is redrawn a bit at a time is exactly what a clean drawing is, that nothing is drawn past the edge of the screen, and the players, scoreboard and menu |
 | `test_main.c` | The menu, pausing, quitting, the speed of play at any frame rate, and the controls when the ends switch |
+| `test_draw_lisa.c` | The same for the Lisa's drawing: one page, in a window on a wider screen |
+| `test_main_lisa.c` | `test_main.c` as the Lisa has it, and something coming over the window |
 | `test_mac.c` | The Macintosh part, against a made-up Nugget Linux: the keys, the two pages, and giving the screen back |
+| `test_lisa.c` | The Lisa part, the same way: that the keys it changes always go back, the ones held and typed, its window, pictures and memory |
+| `test_add.py` | `tools/lisa/add.py`, on made-up Lisa disks |
 
 `SANITIZE="-fsanitize=address,undefined -fno-sanitize=shift,alignment" tests/run.sh` also looks for stray
 memory use.
@@ -76,8 +80,14 @@ With `MAC=build/snowplus` it plays on [Snow's](../tools/snow/README.md) Macintos
 or `MODEL=Classic` on that one. There it has no hard disk, but it does have an unlocked floppy: the record has to be
 on it after a game, and read from it the next time.
 
-[tools/nugget](../tools/nugget/README.md) makes the image and the floppy. GitHub Actions does all of it on every
+    tests/lisa.py build/lisa/disk.image SCREENS
+
+plays the Lisa's version on Snow's Lisa 2/10, opened from the hard disk: the speed test, and the memory it says is left
+(24 KB or more); 2-on-2 and 1-on-1; P while a direction is held; a menu over the window; a whole shootout; quitting and
+starting again; the record, after starting the Lisa again from the disk as it was left; and what it says with no pictures.
+
+[tools/nugget](../tools/nugget/README.md) makes the images and the floppy. GitHub Actions does all of it on every
 push (`.github/workflows/nugget.yml`) and keeps the floppy and the screens with the run.
 
-Not tested by anything here: a real machine, Nugget's own hard disk image, and the Lisa. The sound has been checked
+Not tested by anything here: a real machine, and Nugget's own hard disk image for the Mac. The sound has been checked
 by hand, in a recording from Snow (`-a`), and has not been heard on a real Mac.

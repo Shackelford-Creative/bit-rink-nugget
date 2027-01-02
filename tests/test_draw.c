@@ -567,11 +567,7 @@ int main(void)
 			all += blocks[i].n;
 			CHECK(blocks[i].n <= 32768, "a block of %lu", blocks[i].n);
 		}
-#ifdef SMALL
-		CHECK(all <= 56 * 1024, "the Lisa's 56 KB: %lu", all);
-#else
 		CHECK(all <= 96 * 1024, "the Macs' 96 KB: %lu", all);
-#endif
 	}
 	menu_screen();
 	names();

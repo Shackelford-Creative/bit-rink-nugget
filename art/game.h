@@ -21,3 +21,4 @@
 #define TEAM_67		3
 
 #define ART_FILE	"art/bit-rink.art"
+#define ART_LISA	"art/bit-rink-lisa.art"	/* the Lisa's */
