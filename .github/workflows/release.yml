@@ -1,4 +1,4 @@
-# Makes a draft release of what is on main: the floppies the "Nugget Linux"
+# Makes a draft release of what is on main: the floppy the "Nugget Linux"
 # workflow built and played from this same commit, and their source. Nobody
 # sees a draft until someone presses Publish on it. See RELEASING.md.
 name: Release
@@ -35,7 +35,7 @@ jobs:
             [ "$(gh run list -w $w -c "$GITHUB_SHA" -s success --json databaseId -q length)" -gt 0 ] ||
               { echo "::error::$w has not passed on $GITHUB_SHA"; exit 1; }
           done
-      - name: Get the floppies it played
+      - name: Get the floppy it played
         run: |
           gh run download "$(gh run list -w nugget.yml -c "$GITHUB_SHA" -s success -L 1 --json databaseId -q '.[0].databaseId')" -n floppies-and-screens -D got
           mkdir out

@@ -11,7 +11,6 @@ Delete this folder and the same game builds as Nugget Hockey, which is all open 
 | `crests.txt` | The fourteen teams' crests, a character a pixel |
 | `bit-rink.art` | The pictures as the game reads them. Made by `mkart.py`: change that or `crests.txt`, not this |
 | `game.h` | The game's name and its teams' names. The code in it is GPL, as it's compiled in; the name is a trademark |
-| `logo.txt` | The name in large letters, which the one-disk version shows as it starts. The same terms as `game.h` |
 
 After a change, run `python3 art/mkart.py`. With `--preview FILE.pgm` it also makes a picture of the players.
 

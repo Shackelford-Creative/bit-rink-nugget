@@ -93,7 +93,7 @@ The game is split the way Bit Rink is: a rules part that knows nothing about the
 
 **The name and the look stay ours.** William decided on 2027-01-01 that the game is free to use and share, that its name and look stay his, that a changed version someone else shares must not use them, and that any official Nugget Linux repository or release may include the game. [NAME-AND-LOOK.md](NAME-AND-LOOK.md) says so.
 
-**How those terms are written (Fable's review, approved by William on 2027-01-01).** The code is GPL version 2 only. The art (players, crests, title) is copyright Shackelford Creative, LLC, on its own terms. The name is a trademark, which is what protects a name. The design of the screens is not reserved, because the code that draws them is GPL. Three build steps follow from this, and the first two come before any release: (1) the pictures move out of the program into data it reads at the start, attached to the end of the game's file (built 2027-01-01; opens from a floppy, a hard disk and the Apps menu); (2) each release carries a source note, and the one-disk version a source archive; (3) every source file starts with its license line. A lawyer should read NAME-AND-LOOK.md before the first release.
+**How those terms are written (Fable's review, approved by William on 2027-01-01).** The code is GPL version 2 only. The art (players, crests, title) is copyright Shackelford Creative, LLC, on its own terms. The name is a trademark, which is what protects a name. The design of the screens is not reserved, because the code that draws them is GPL. Three build steps follow from this, and the first two come before any release: (1) the pictures move out of the program into data it reads at the start, attached to the end of the game's file (built 2027-01-01; opens from a floppy, a hard disk and the Apps menu); (2) each release carries a source note and a source archive; (3) every source file starts with its license line. A lawyer should read NAME-AND-LOOK.md before the first release.
 
 **Nugget Hockey, the stand-in (William, 2027-01-01).** Forking has to be easy, and the copyrighted art stays in its own files. So Bit Rink’s name and art are all in `art/`, and without that folder the same game builds as Nugget Hockey, with a name, teams and plain pictures that are all open source. [FORKING.md](FORKING.md) has the steps.
 
@@ -166,11 +166,8 @@ William set the goal on 2027-01-01: he sends someone a link, they download one f
 
 **Runs off the disk.** With Nugget Linux running, the player puts the disk in, opens its icon, opens its Games folder and opens Bit Rink. Nothing is copied to the hard disk. The saved record is kept on the floppy when it is not locked, and the game plays without saving when it is. On a Mac with one drive, the disk goes in once Nugget Linux is up, as Nugget’s own games disk does.
 
-**Or one disk that starts the game.** Approved by William on 2027-01-01, beside the plain floppy and not in place of
-it: an 800K disk a Mac starts from, which goes straight into Bit Rink. It is Nugget Linux’s single-disk system
-with the game inside and the shell tools it doesn’t need left out, because that disk is full as it comes. Nugget’s
-documents ask that a changed version has its own name, so the disk is called Bit Rink, “on Nugget Linux”. This is
-for playing at once on a Mac with nothing else set up. It can’t install to a hard disk; the plain floppy does that.
+**One floppy only.** A second disk, which started a Mac straight into the game, was built and tested. William dropped it
+on 2027-01-01: it had no sound, because Nugget Linux's single-disk system has none, and it couldn't install the game.
 
 **Nugget Linux's own disks, after that.** William approved this order on 2027-01-01: our own floppy is released
 first, and then the game is offered for the games disk that comes with Nugget Linux. Nugget has no store or catalog:
@@ -210,7 +207,6 @@ The game passes only when it passes on every system in this table. A system that
 | Processor cost per frame | The 68000 simulator used for the speed test | Each frame stays inside its speed budget |
 | Mac Plus, two-disk system | The stand-in (tools/plus), on GitHub Actions | Starts from the game’s floppy, plays, quits, within memory and speed |
 | Mac Plus, speed | Snow’s Mac Plus with two corrections (tools/snow) | The most realistic frame rate without a real machine |
-| Mac Plus, the one-disk version | The stand-in, by the disk’s own loader | Goes from starting the Mac into the game, plays, quits |
 | Mac Plus, hard disk system | The stand-in, with a disk laid out like Nugget’s | Installs by dragging, and opens with no floppy |
 | Mac SE and Mac Classic | Snow’s, with a few instructions of our own in place of the ROM (tools/snow) | Keyboard, mouse, screen and speed on the other two stated Macs |
 | Saving on an unlocked floppy | Snow’s Plus, SE and Classic | The record is there the next time |

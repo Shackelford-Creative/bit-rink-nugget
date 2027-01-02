@@ -18,7 +18,7 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played i
 
 | | |
 | --- | --- |
-| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; fourteen teams with their crests; a box score after each game, and your saved record; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps and a tune for each goal, or no sound; running from a floppy and from a hard disk; a disk that starts a Mac straight into the game |
+| Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; fourteen teams with their crests; a box score after each game, and your saved record; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps and a tune for each goal, or no sound; running from a floppy and from a hard disk |
 | Still to come | The Apple Lisa |
 | Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. T in the menu measures it on yours |
 
@@ -28,16 +28,13 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played i
 
 | Machine | Nugget Linux to use |
 | --- | --- |
-| Macintosh Plus, SE or Classic with 4 MB | Its two-disk set, or its hard disk version. Its single 800K disk can't open other floppies, so the game doesn't work with it. Or none: one version of the game's disk starts the Mac by itself |
+| Macintosh Plus, SE or Classic with 4 MB | Its two-disk set, or its hard disk version. Its single 800K disk can't open other floppies, so the game doesn't work with it. |
 | Lisa 2/10 with 2 MB | Planned |
 | Faster Macs, the PowerPC 601 card, the NeXTstation | Maybe later, with more to see and hear and the same rules |
 
 ## How to play
 
-**With the one-disk version,** start the Mac from it. The menu comes up by itself in about two minutes. It has
-no sound: Nugget Linux leaves sound out of its single-disk system to save room.
-
-**With the plain floppy,** put it in once Nugget Linux's desktop is up, open its icon, open **Games**, and open **Bit Rink**. To
+Put the floppy in once Nugget Linux's desktop is up, open its icon, open **Games**, and open **Bit Rink**. To
 keep it, drag Bit Rink into the Games folder on your hard disk: it is then in the Apps menu, under Games.
 
 | Key | What it does |
@@ -57,7 +54,7 @@ On the menu, up and down move between the rows: your team, the CPU's, the game a
 the one the arrow points at.
 
 After a game comes its box score, with your record on that level. The record is saved on the disk your Nugget Linux
-apps are on. When that disk is locked, and on the one-disk version, it starts over each time.
+apps are on. When that disk is locked, it starts over each time.
 
 A game still tied after overtime goes to a shootout, which is also in the menu by itself: five tries each, then
 sudden death. You skate in by yourself. Hold Space and let go to shoot: steer left or right as you do to pick that

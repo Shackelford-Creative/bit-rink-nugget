@@ -21,6 +21,4 @@ The first version.
 - Your record on each level, saved with the teams you picked, unless the disk is locked.
 - Short sounds, and a tune for each goal. M turns them off.
 - A floppy for Nugget Linux on a Macintosh Plus, SE or Classic with 4 MB. The game can be copied to a hard disk.
-- A one-disk version that starts the Mac straight into the game. It has no sound: Nugget Linux's single-disk system
-  leaves it out to save room.
 - A speed test in the menu, for real machines.

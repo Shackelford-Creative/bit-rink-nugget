@@ -29,8 +29,8 @@ Keep `art` for as long as you like while only you play it, or while you work on 
 
 1. **Delete `art` and `design`:** `git rm -r art design`.
 2. **Write your own README,** and take out NAME-AND-LOOK.md. You may say your game is based on the code of Bit Rink.
-3. **Share your source,** as the GPL asks: a public fork does that. [RELEASING.md](RELEASING.md) has what a disk with
-   Linux on it needs besides.
+3. **Share your source,** as the GPL asks: a public fork does that. [RELEASING.md](RELEASING.md) has what
+   your floppy needs besides.
 
 ## To make it your own
 
@@ -38,7 +38,6 @@ Keep `art` for as long as you like while only you play it, or while you work on 
   scripts take them from there. `tests/run.sh` checks that they fit.
 - **Pictures:** change [tools/art/plain.py](tools/art/plain.py), which draws the players and crests, and run it. Or
   write a new file of pictures with [tools/art/pack.py](tools/art/pack.py) and name it in `src/game.h`.
-- **The one-disk version's logo:** `tools/onedisk/logo.txt`.
 - Nugget Linux asks that what you share isn't itself called "Nugget Linux". Saying it's based on it is fine.
 
 ## To send a change back
@@ -51,6 +50,6 @@ Leave `art` and `design` as they are, and open a pull request. [CONTRIBUTING.md]
   `tools/game.sh GAME` doesn't say Bit Rink and that `tests/run.sh` passes. Don't copy anything out of `art` or
   `design` first, and don't draw new art by copying or tracing ours.
 - Asked to **contribute here:** keep both games building. Put Bit Rink's pictures, name and logo only in `art/` (and
-  pictures of them in `design/`), and free ones in `src/game.h`, `tools/art/` and `tools/onedisk/logo.txt`. Comments
+  pictures of them in `design/`), and free ones in `src/game.h` and `tools/art/`. Comments
   and guides may say Bit Rink. Code may not: it uses `GAME`, and scripts use `tools/game.sh`.
 - `tests/run.sh` tests the drawing with both, and GitHub runs the tests again with `art` and `design` deleted.

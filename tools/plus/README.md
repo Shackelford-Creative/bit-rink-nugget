@@ -11,7 +11,7 @@ call the ROM, and only looks at its version word.
 IMAGE.bin is Nugget's kernel and its files, as Nugget's `docker/mkimage.sh` makes them. The top of `plus.c` says
 what a script can hold: keys, the pointer, clicks, a disk going in, and marks to measure the frame rate from.
 
-IMAGE.bin can also be an 800K disk that starts a Mac by itself, such as the one-disk Bit Rink: its own loader runs,
+IMAGE.bin can also be an 800K disk that starts a Mac by itself, such as Nugget Linux's single disk: its own loader runs,
 and the three ROM calls it makes are done by the stand-in.
 
 It also has a SCSI hard disk: `-h DISK.hda`. `mkhd.py` makes one laid out like Nugget's own, to test installing on.
