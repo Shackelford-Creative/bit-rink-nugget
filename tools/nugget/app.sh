@@ -14,7 +14,7 @@ DISK=build/$(tools/game.sh GAME_FILE).dsk
 docker run --rm -v "$D/x-tools:/home/build/x-tools:ro" -v "$D/work:/home/build/work:ro" \
   -v "$D/src/userland:/userland:ro" -v "$D/src/src/linux/arch/m68k/include:/src/linux/arch/m68k/include:ro" -v "$PWD:/game" -w /game/src \
   -e PATH=/home/build/x-tools/m68k-macplus-uclinux-uclibc/bin:/usr/bin:/bin debian:trixie \
-  bash /userland/nugapp/build-app.sh /game/build/program main.c draw.c screens.c engine.c shootout.c fixed.c plat_mac.c
+  bash /userland/nugapp/build-app.sh /game/build/program main.c draw.c screens.c engine.c shootout.c fixed.c nugget.c plat_mac.c
 python3 tools/nugget/add-art.py build/program "$(tools/game.sh ART_FILE)" "build/$GAME"
 python3 "$D/src/sdk/mkdisk.py" "$DISK" --name "$GAME" --games "build/$GAME"
 python3 tools/nugget/room.py "$D/src/sdk/mkdisk.py" "$DISK" "$GAME"

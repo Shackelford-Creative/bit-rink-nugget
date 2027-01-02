@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""mkart.py: writes bit-rink.art, the players and crests as black and white pictures.
+"""mkart.py: writes bit-rink.art, the players and crests as black and white pictures, and
+bit-rink-lisa.art, the same for the Lisa: its pixels are half again as tall as they are
+wide, so the players are drawn with two rows where the Mac's have three.
 
 Copyright Shackelford Creative, LLC. The shapes drawn here are Bit Rink's art, which
 isn't under the GPL: NAME-AND-LOOK.md has their terms.
@@ -16,7 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'art'))
 from mkfont import FONT
 from pack import pack
-SX = SY = 1.5           # pixels to one of the standard look's (the Mac; the Lisa's are wider)
+SX = SY = 1.5           # pixels to one of the standard look's (the Mac)
+LISA_SY = 1             # (rows, on the Lisa)
 CLEAR, WHITE, BLACK, DOTS, LDOTS = range(5)
 
 class Kit:
@@ -32,9 +35,11 @@ SKIN = (WHITE, WHITE); BOOT = (BLACK, BLACK); STEEL = (BLACK, BLACK); CAGE = (WH
 
 class Canvas:
     """a picture being drawn: what ink each pixel has. Places are in the standard look's units;
-    mirror turns it left to right"""
-    def __init__(s, w, h, mirror):
-        s.uw, s.w, s.h, s.mirror = w, math.ceil(w * SX) + 2, math.ceil(h * SY) + 2, mirror
+    mirror turns it left to right; sy is SY, or the Mac's for a bubble, whose letters are the same on
+    both"""
+    def __init__(s, w, h, mirror, sy=None):
+        s.sy = sy = sy or SY
+        s.uw, s.w, s.h, s.mirror = w, math.ceil(w * SX) + 2, math.ceil(h * sy) + 2, mirror
         s.p = [[CLEAR] * s.w for _ in range(s.h)]
     def X(s, x): return s.uw - x if s.mirror else x
     def set(s, i, j, c):
@@ -48,7 +53,7 @@ class Canvas:
         """the pixels whose middle is inside, with that middle in the standard look's units"""
         for j in range(s.h):
             for i in range(s.w):
-                u, v = (i - .5) / SX, (j - .5) / SY
+                u, v = (i - .5) / SX, (j - .5) / s.sy
                 if x0 <= u <= x1 and y0 <= v <= y1: yield i, j, u, v
     def blob(s, x, y, rx, ry, c, band=None, bc=None):
         """an ellipse of a part, and where band says so, of another (a stripe)"""
@@ -63,11 +68,11 @@ class Canvas:
             nx, ny = (u - cx) / hw, (v - cy) / hh
             if abs(nx) > .85 and abs(ny) > .85: continue
             s.set(i, j, s.ink(bc if band and band(nx, ny) else c, nx * 1.1, ny * .35))
-    def dot(s, x, y, c): s.set(round(s.X(x) * SX + .5), round(y * SY + .5), c)
+    def dot(s, x, y, c): s.set(round(s.X(x) * SX + .5), round(y * s.sy + .5), c)
     def line(s, x0, y0, x1, y1, c):
-        x0, x1 = s.X(x0), s.X(x1); n = int(max(abs(x1 - x0) * SX, abs(y1 - y0) * SY)) + 1
+        x0, x1 = s.X(x0), s.X(x1); n = int(max(abs(x1 - x0) * SX, abs(y1 - y0) * s.sy)) + 1
         for k in range(n + 1):
-            t = k / n; s.set(round((x0 + (x1 - x0) * t) * SX + .5), round((y0 + (y1 - y0) * t) * SY + .5), c)
+            t = k / n; s.set(round((x0 + (x1 - x0) * t) * SX + .5), round((y0 + (y1 - y0) * t) * s.sy + .5), c)
     def edge(s, c):
         """a line around everything"""
         e = [(i, j) for j in range(s.h) for i in range(s.w) if s.p[j][i] == CLEAR and any(
@@ -78,10 +83,12 @@ class Canvas:
 DIGITS = {'4': ('#.#', '#.#', '###', '..#', '..#'), '0': ('###', '#.#', '#.#', '#.#', '###')}
 
 def number(c, text, x, y, ink):
-    """a jersey number with its middle at x"""
+    """a jersey number with its middle at x. (The Lisa's has a row less: its second, which is like the
+    first or the third)"""
     left = round(c.X(x) * SX) - (len(text) * 4 - 1) // 2
     for n, ch in enumerate(text):
-        for r, row in enumerate(DIGITS[ch]):
+        rows = DIGITS[ch] if SY > 1 else DIGITS[ch][:1] + DIGITS[ch][2:]
+        for r, row in enumerate(rows):
             for k, b in enumerate(row):
                 if b == '#': c.set(left + n * 4 + k, round(y * SY) + r, ink)
 
@@ -142,7 +149,7 @@ def puck():
 
 def arrow():
     """over your head in 2-on-2"""
-    c = Canvas(11, 8, False)
+    c = Canvas(11, 8, False, 1.5)
     for r in range(6):
         for i in range(r, 11 - r): c.set(2 + i, 1 + r, BLACK)
     c.edge(WHITE)
@@ -159,14 +166,14 @@ def broken(c, x, y, flip):
 
 def pieces():
     """a broken stick on the ice"""
-    c = Canvas(18, 7, False)
+    c = Canvas(18, 7, False, 1.5)
     broken(c, 2, 2, False)
     c.edge(WHITE)
     return c, (8, 3)
 
 def bare():
     """the bubble over whoever's playing without one"""
-    c = Canvas(22, 12, False)
+    c = Canvas(22, 12, False, 1.5)
     for y in range(1, 13):
         for x in range(1, 31): c.set(x, y, BLACK if y in (1, 12) or x in (1, 30) else WHITE)
     for r in range(3):
@@ -177,7 +184,7 @@ def bare():
 
 def hey(font):
     """the bubble in its place, while you call for the puck"""
-    c = Canvas(20, 12, False)
+    c = Canvas(20, 12, False, 1.5)
     for y in range(1, 12):
         for x in range(1, 28): c.set(x, y, BLACK if y in (1, 11) or x in (1, 27) else WHITE)
     for r in range(3):
@@ -200,34 +207,45 @@ def bits(c):
         out.append((m, b))
     return out
 
-PICS = []
-for name, kit in (('solid', SOLID), ('outline', OUTLINE)):
-    for back in (1, 0):
-        for f in (0, 1): PICS.append(('%s %s, stride %d' % (name, 'back' if back else 'front', f), skater(kit, back, f)))
-for name, kit in (('solid', SOLID), ('outline', OUTLINE)):
-    for back in (1, 0): PICS.append(('%s goalie, %s' % (name, 'back' if back else 'front'), goalie(kit, back)))
-PICS.append(('the puck', puck()))
+def pictures():
+    """all of them, at the size SY says: (what it is, (canvas, where its feet are))"""
+    pics = []
+    for name, kit in (('solid', SOLID), ('outline', OUTLINE)):
+        for back in (1, 0):
+            for f in (0, 1): pics.append(('%s %s, stride %d' % (name, 'back' if back else 'front', f), skater(kit, back, f)))
+    for name, kit in (('solid', SOLID), ('outline', OUTLINE)):
+        for back in (1, 0): pics.append(('%s goalie, %s' % (name, 'back' if back else 'front'), goalie(kit, back)))
+    pics.append(('the puck', puck()))
 
-PICS.append(('the arrow over you', arrow()))
-PICS.append(('calling for a pass', hey(FONT)))
-PICS.append(('a broken stick on the ice', pieces()))
-PICS.append(('without a stick', bare()))
+    pics.append(('the arrow over you', arrow()))
+    pics.append(('calling for a pass', hey(FONT)))
+    pics.append(('a broken stick on the ice', pieces()))
+    pics.append(('without a stick', bare()))
+    return pics
 
 def crests():
     """the fourteen teams' crests and marks, from crests.txt"""
     rows = [l.rstrip('\n') for l in open(os.path.join(HERE, 'crests.txt')) if l.strip() and not l.startswith('//')]
     return [(rows[i + 1:i + 17], rows[i + 18:i + 25]) for i, r in enumerate(rows) if r.startswith('team ')]
 
-def main():
-    """writes the file, and with --preview a grey sheet of all of them"""
+def write(name):
+    """writes the file, for the SY there is"""
     pics = []
-    for name, (c, (ax, ay)) in PICS:
+    for _, (c, (ax, ay)) in pictures():
         # (trimmed to what's drawn)
         js = [j for j in range(c.h) if any(c.p[j])]; is_ = [i for i in range(c.w) if any(c.p[j][i] for j in range(c.h))]
         j0, j1, i0, i1 = js[0], js[-1], is_[0], is_[-1]; w = i1 - i0 + 1
         rows = [[v >> (c.w - 1 - i1) & (1 << w) - 1 for v in row] for row in bits(c)[j0:j1 + 1]]
-        pics.append((w, round(ax * SX + .5) - i0, round(ay * SY + .5) - j0, rows))
-    with open(os.path.join(HERE, 'bit-rink.art'), 'wb') as f: f.write(pack(pics, crests()))
+        pics.append((w, round(ax * SX + .5) - i0, round(ay * c.sy + .5) - j0, rows))
+    with open(os.path.join(HERE, name), 'wb') as f: f.write(pack(pics, crests()))
+
+def main():
+    """both files, and with --preview a grey sheet of the Mac's pictures"""
+    global SY
+    write('bit-rink.art')
+    PICS = pictures()
+    SY = LISA_SY
+    write('bit-rink-lisa.art')
     if len(sys.argv) > 2:
         W = sum(c.w + 6 for _, (c, _) in PICS); H = 52; img = [[150] * W for _ in range(H)]; x = 3
         for _, (c, _) in PICS:

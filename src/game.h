@@ -28,6 +28,7 @@
 #define TEAM_67		9
 
 #define ART_FILE	"tools/art/plain.art"
+#define ART_LISA	"tools/art/plain-lisa.art"	/* the Lisa's */
 
 #endif
 #endif

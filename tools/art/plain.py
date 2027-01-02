@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""plain.py: writes tools/art/plain.art, plain pictures that are under the GPL
-like the code. A fork can release its game with these, or start from them:
+"""plain.py: writes tools/art/plain.art, and plain-lisa.art for the Lisa: plain
+pictures that are under the GPL like the code. A fork can release its game with these, or start from them:
 FORKING.md. They're simple shapes made here from nothing of Bit Rink's art."""
 import os
 from mkfont import FONT
-from pack import pack
+from pack import pack, squash
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -76,5 +76,8 @@ pics.append(Grid(27, 15).box(0, 0, 27, 12, '#').box(12, 12, 15, 15, '#').word(2,
 pics.append(Grid(23, 7).box(0, 0, 10, 3, '#').box(13, 4, 23, 7, '#').pic(11, 4))                 # a broken stick
 pics.append(Grid(31, 16).box(0, 0, 31, 12, '_', '#').box(5, 5, 13, 7, '#').box(18, 5, 26, 7, '#').box(14, 12, 17, 16, '#').pic(15, 16))
 
-with open(os.path.join(HERE, 'plain.art'), 'wb') as f:
-    f.write(pack(pics, [crest(n) for n in range(14)]))
+# (the Lisa's players and puck have two rows where the Mac's have three; the bubbles are letters, and the same)
+lisa = [(w, x, y * 2 // 3, squash(rows)) for w, x, y, rows in pics[:13]] + pics[13:]
+for name, these in (('plain.art', pics), ('plain-lisa.art', lisa)):
+    with open(os.path.join(HERE, name), 'wb') as f:
+        f.write(pack(these, [crest(n) for n in range(14)]))

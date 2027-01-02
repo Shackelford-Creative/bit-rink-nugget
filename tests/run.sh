@@ -16,7 +16,8 @@ t() {	# name, sources and options
 }
 t test $RULES
 t test_draw $RULES src/draw.c src/screens.c
-t test_draw -DSMALL $RULES src/draw.c src/screens.c	# (the Lisa's)
+t test_draw_lisa -DLISA $RULES src/draw.c src/screens.c
+t test_draw_lisa -DLISA -DSTAND_IN $RULES src/draw.c src/screens.c
 t test_draw -DSTAND_IN $RULES src/draw.c src/screens.c	# (Nugget Hockey's: src/game.h)
 t test_main $RULES src/draw.c src/screens.c
 t test_mac -Itests/fake -Isrc

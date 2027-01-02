@@ -107,7 +107,7 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 
 |  | Mac Plus, SE, Classic | Lisa 2/10 |
 | --- | --- | --- |
-| Game area | Full screen, 512 x 342 | A window of 512 x 320 under the menu bar |
+| Game area | Full screen, 512 x 342 | A window of 512 x 228 under the menu bar |
 | Rink | Upright, 252 x 312, scoreboard and crests beside it | Upright, 252 x 208: the same width, and two thirds of the rows, which is the same shape on tall pixels |
 | Skater sprite | The current sprites’ poses, redrawn in black and white at this scale | The same pictures with two thirds of the rows |
 | Teams told apart by | Solid black against outlined white | The same |
@@ -145,7 +145,7 @@ The Lisa’s memory is the tightest limit in the whole plan, and the Mac’s lim
 | Program size | Up to 60 KB planned; 89 KB as built, which these Macs have room for | Up to 88 KB. The 48 KB first planned came from the size of Nugget’s own Lisa games, and the measurement showed a 112 KB program starts and runs |
 | Working memory | Up to 64 KB | Up to 44 KB: a 16 KB block, and up to 28 KB taken at the start, in pieces of 32 KB or less |
 | Kept rink picture | 22 KB | 7 KB, and a working copy of the same size |
-| Ready-shifted sprites | About 17 KB for 20 pictures | Up to 8 KB, shifted to eight places |
+| Ready-shifted sprites | About 17 KB for 20 pictures | Up to 10 KB, shifted to four places, every other pixel |
 | Disk space | Under 100 KB of an 800K floppy | Under 100 KB of the 5 MB hard disk |
 
 **Speed on the Mac.** The speed test measured the share of the processor used at 60 frames a second, in plain C with no hand tuning.
@@ -176,7 +176,7 @@ has run on a real Lisa: that is [issue 5](https://github.com/Shackelford-Creativ
 | How much memory a game can have | About 160 KB with the desktop idle, for the program, its data and everything it asks for. A 112 KB program started and ran with 48 KB to spare. |
 | What happens when memory runs out | Nugget stops the game with a message, and the game gets no warning. With 16 KB left, one more request ended the test program. |
 | Whether held keys can be read | Yes. A program can mark keys as held keys in the console’s key table, the way Shift is one, and read eight of them at once. Reading takes 1.7 thousandths of a second. |
-| The screen | A 512 x 320 window under the menu bar is drawn straight onto the screen. There is one page, and nothing counts the screen’s blanks. Taking the whole screen would cost 32 KB of memory more. |
+| The screen | A window under the menu bar is drawn straight onto the screen. There is one page, and nothing counts the screen’s blanks. Taking the whole screen would cost 32 KB of memory more. |
 | Speed | A busy program gets about four fifths of the processor, and memory is slow. All told the Lisa does about half the work of a Mac Plus. Reading the clock costs 2.7 thousandths of a second, and asking the desktop for events 4. |
 | The rules’ share | 2-on-2 takes about 1.5 million processor cycles a second for its rules, about half of what the Lisa has. |
 | Files | Nugget runs a Lisa app from a copy in memory and uses the copy up as the app starts, so a game can’t read its own file. Other files come through the desktop’s disk helper. |
@@ -188,8 +188,8 @@ it saves no memory. The measurement showed that none is needed: the Lisa has roo
 | --- | --- |
 | The program | Up to 88 KB. The Mac’s is 89 KB with its sound and tunes, which the Lisa leaves out |
 | Its data block | 16 KB. Nugget rounds it up to a power of two, and it must stay under 32 KB |
-| Taken at the start | Up to 28 KB: the kept rink picture and a working copy of it at 7 KB each, the shifted sprites up to 8 KB, the pictures as read up to 6 KB |
-| All together | Up to 132 KB |
+| Taken at the start | Up to 33 KB: the kept rink picture and a working copy of it at 8 KB each, a message 2 KB, the shifted sprites up to 10 KB, the pictures as read up to 5 KB. (28 KB planned at first: the sprites were counted too small) |
+| All together | Up to 137 KB |
 | Left free while playing | 24 KB or more. The game takes all its memory before the menu shows, and says so and quits if that leaves less than 16 KB |
 
 If a real Lisa has less room than the emulated one, these come in order, and each keeps the game the same: the pictures
@@ -197,11 +197,12 @@ packed on the disk and unpacked as they are read, which is where compression hel
 saves 7 KB and costs speed; and the menu and box score as a program of their own, which saves about 10 KB and costs a
 few seconds of disk at each change.
 
-**The screen** (mockup `design/mockups/lisa-screens.png`; no Lisa art is built before William approves it). The game
-plays in a window of 512 x 320 with the game’s name on it, like Nugget’s own Lisa games. A Lisa’s pixels are half again
-as tall as they are wide. So the rink is 252 x 208: three pixels to a rink unit across, as on the Mac, and two down. That
-is the Mac’s rink in shape, and it needs a third less drawing. The scoreboard, the key hints, the menu and the box score
-keep the Mac’s layout and lettering, which look taller on a Lisa, as all its text does.
+**The screen** (mockup `design/mockups/lisa-screens.png`, approved by William on 2027-01-02). The game plays in a window
+of 512 x 228 with the game’s name on it, like Nugget’s own Lisa games. A Lisa’s pixels are half again as tall as they are
+wide, so everything has two rows where the Mac has three, and the whole screen keeps the Mac’s shape. The rink is
+252 x 208. The layout is written once, in the Mac’s rows, and the drawing takes it down to the Lisa’s. The letters have
+five rows for the Mac’s seven, and are drawn for that size. (The first mockup brought only the rink to the Lisa’s shape.
+William saw that the rest looked squeezed.)
 
 **Art.** The Lisa’s sprites, nets and rink markings are the Mac’s with their rows brought to two thirds. The art script
 makes them from the same drawings, and a picture that reads poorly is touched up by hand in the script’s source. They go

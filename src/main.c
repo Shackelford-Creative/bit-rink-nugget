@@ -7,13 +7,18 @@
 #include "draw.h"
 #include "game.h"
 
+#ifndef LISA
 /* goals have a tune each: nothing much moves meanwhile. (plat.h says how they're written) */
 static const char you_score[] = "T200 V6 G4/16 C5 E5 G5/8 E5/16 G5/4";
 static const char cpu_scores[] = "T180 V6 E4/8 C4 A3/4";
 /* (... and six, seven, six, seven, with the numbers on the screen) */
 static const char six_seven[] = "T83 V6 G4/32 C5 E5 G5/16 R/4 E4/4 G4 E4 G4";
+#endif
 
-/* the sounds: one voice, and short, because sound costs the processor */
+/* the sounds: one voice, and short, because sound costs the processor. (The Lisa has none) */
+#ifdef LISA
+#define sounds()	((void)0)
+#else
 static void sounds(void)
 {
 	u32 e = G.events;
@@ -45,11 +50,12 @@ static void sounds(void)
 	else if (e & EV_DROP)
 		plat_beep(700, 20);
 }
+#endif
 
 /* ---- the speed test ---- */
 /* T in the menu: half a minute of each game, the same one every time, with
  * made-up keys, and then how many pictures a second it showed */
-#define TEST_TICKS	1800			/* half a minute of blanks */
+#define TEST_TICKS	1800			/* half a minute of ticks */
 static unsigned long test_end;		/* when it ends, or 0: not testing */
 static unsigned test_pictures;		/* how many it has shown */
 static u32 test_dice;			/* what the made-up keys come from */
@@ -159,6 +165,8 @@ static int menu(void)
 	for (;;) {
 		k = plat_keys();
 		go = k & ~was;
+		if (plat_lost())
+			draw_menu(have_box);
 		if ((go & K_QUIT) || plat_closed())
 			return 0;
 		if (go & (K_SHOOT | K_OK))
@@ -167,10 +175,12 @@ static int menu(void)
 			return 2;
 		if (go & K_BOX && have_box)
 			return 3;
+#ifndef LISA
 		if (go & K_MENU) {
 			pick.quiet ^= 1;
 			draw_sound();
 		}
+#endif
 		if (go & (K_LEFT | K_RIGHT))
 			change(go & K_LEFT ? -1 : 1);
 		if (go & (K_UP | K_DOWN)) {
@@ -189,8 +199,9 @@ static int menu(void)
 }
 
 /* waits for one of these keys, pressed from now on (not by someone still
- * tapping away at the game): which, or 0 if the desktop wants us gone */
-static unsigned wait_key(unsigned want, unsigned long ignore)
+ * tapping away at the game): which, or 0 if the desktop wants us gone. again draws the screen once more,
+ * if something was over it */
+static unsigned wait_key(unsigned want, unsigned long ignore, void (*again)(void))
 {
 	unsigned long start = plat_ticks();
 	unsigned was = ~0u, k;
@@ -201,6 +212,8 @@ static unsigned wait_key(unsigned want, unsigned long ignore)
 		if (plat_closed())
 			return 0;
 		k = plat_keys();
+		if (plat_lost())
+			again();
 		if (k & ~was & want && plat_ticks() - start >= ignore)
 			return k & ~was & want;
 		was = k;
@@ -214,8 +227,17 @@ static void new_ends(void)
 
 	draw_sides(!(G.period & 1));
 	draw_pane();
-	for (pg = 0; pg < 2; pg++)
+	for (pg = 0; pg < PAGES; pg++)
 		draw_page(pg);
+}
+
+/* what wait_key waits under: the box score of an old game, or of the one that's just over */
+static void old_box(void) { draw_box(0); }
+static void new_box(void)
+{
+	draw_rink();
+	new_ends();
+	draw_box(1);
 }
 
 /* the keys, as the rules take them */
@@ -245,6 +267,7 @@ static int play(int side, int level)
 	draw_rink();
 	new_ends();
 	period = G.period;
+	plat_play(1);
 	last = plat_ticks();
 	if (test_end)
 		test_end = last + TEST_TICKS, test_pictures = 0, test_dice = 1;
@@ -255,18 +278,29 @@ static int play(int side, int level)
 
 		last = now;
 		k = plat_keys();
-		if ((k & ~was & K_QUIT) || plat_closed())
+		if ((k & ~was & K_QUIT) || plat_closed()) {
+			plat_play(0);
 			return 0;
+		}
+		if (plat_lost()) {
+			paused = 1;
+			plat_play(0);
+			draw_rink();
+			new_ends();
+		}
 		if (test_end) {
 			if (now >= test_end) {
 				test_end = now - test_end + TEST_TICKS;	/* (how long it took) */
+				plat_play(0);
 				return 2;
 			}
 			test_pictures++;
 			k = 0;
 		}
-		if (k & ~was & K_PAUSE)
+		if (k & ~was & K_PAUSE) {
 			paused = !paused;
+			plat_play(!paused);
+		}
 		if (k & ~was & K_MENU)
 			pick.quiet ^= 1;
 		if (G.phase == PH_BREAK && G.period < 3 && k & ~was & (K_SHOOT | K_OK))
@@ -285,6 +319,7 @@ static int play(int side, int level)
 			sounds();
 		}
 		if (G.phase == PH_OVER) {
+			plat_play(0);
 			/* (the last of it on the page that shows, for behind the box score) */
 			plat_wait();
 			draw_game(plat_back());
@@ -293,7 +328,7 @@ static int play(int side, int level)
 			count_game();
 			draw_box(1);
 			keep();
-			return !!(wait_key(K_SHOOT | K_OK | K_MENU | K_QUIT, 45) & (K_SHOOT | K_OK));
+			return !!(wait_key(K_SHOOT | K_OK | K_MENU | K_QUIT, 45, new_box) & (K_SHOOT | K_OK));
 		}
 		if (G.period != period || G.pane != pane) {
 			period = G.period, pane = G.pane;
@@ -305,27 +340,29 @@ static int play(int side, int level)
 	}
 }
 
-/* tenths of a picture a second (60.15 blanks), or -1 if it was stopped */
+/* tenths of a picture a second (HZ100), or -1 if it was stopped */
 static int speed_of(int side)
 {
 	int ran;
 
 	test_end = 1;
 	ran = play(side, PRO);
-	side = ran == 2 ? (int)(test_pictures * 6015UL / (test_end * 10)) : -1;
+	side = ran == 2 ? (int)(test_pictures * (unsigned long)HZ100 / (test_end * 10)) : -1;
 	test_end = 0;
 	return side;
 }
 
+static int two, one;
+static void speeds(void) { draw_speed(two, one); }
+
 /* both games, and the results till a key is pressed */
 static void speed_test(void)
 {
-	int two = speed_of(2), one = two < 0 ? -1 : speed_of(1);
-
+	two = speed_of(2), one = two < 0 ? -1 : speed_of(1);
 	if (one < 0)
 		return;
-	draw_speed(two, one);
-	wait_key(K_SHOOT | K_OK | K_QUIT, 0);
+	speeds();
+	wait_key(K_SHOOT | K_OK | K_QUIT, 0, speeds);
 }
 
 /* argv[0] is the program's own file, which the pictures are in */
@@ -341,8 +378,8 @@ int main(int argc, char **argv)
 			if (go == 2)
 				speed_test();
 			else if (go == 3) {
-				draw_box(0);
-				wait_key(K_SHOOT | K_OK | K_MENU | K_QUIT | K_BOX, 0);
+				old_box();
+				wait_key(K_SHOOT | K_OK | K_MENU | K_QUIT | K_BOX, 0, old_box);
 			} else
 				while (play(pick.side, pick.level))
 					;
