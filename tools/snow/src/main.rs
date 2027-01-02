@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! snowplus: Nugget Linux on Snow's Macintosh Plus, SE or Classic, without Apple's ROM.
+//! snowplus: Nugget Linux on Snow's Macintosh Plus, SE, Classic or Lisa 2/10, without Apple's ROM.
 //!
 //! Snow (https://snowemu.com, MIT) copies the Macintosh Plus's hardware cycle by
 //! cycle, the screen's share of the memory too. Its "ROM" here is a few
@@ -13,6 +13,9 @@
 //! -w: the floppy isn't locked, and what Nugget writes on it is kept in the file. -a: what the
 //! Mac's speaker played.
 //! MODEL=SE or MODEL=Classic in the environment: that Mac, and not a Plus.
+//! MODEL=Lisa: a Lisa 2/10 with 2 MB. IMAGE is then Nugget's for its hard disk (nugget-lisa.image),
+//! started from a copy, and there is no floppy. Its mouse only says how far it went, so the first
+//! "move" takes a second longer, by way of the corner.
 //! Frames a second, after "mark": the pictures shown that differ from the one before.
 
 use std::collections::BTreeMap;
@@ -22,7 +25,7 @@ use std::{env, fs};
 
 use anyhow::{Context, Result, bail};
 use snow_core::cpu_m68k::cpu::{Breakpoint, HistoryEntry};
-use snow_core::devices::bus_id;
+use snow_core::devices::{DeviceConfig, DeviceModel, FunctionConfig, HardDiskConfig, bus_id};
 use snow_core::devices::floppy_manager::FloppyAccessMode;
 use snow_core::emulator::comm::{EmulatorCommand as Cmd, EmulatorEvent, EmulatorSpeed};
 use snow_core::emulator::{Emulator, MachineConfig, MouseMode};
@@ -31,8 +34,10 @@ use snow_core::mac::MacModel;
 use snow_core::renderer::{AudioBuffer, AudioProvider, AudioSink};
 use snow_core::tickable::Tickable;
 
-const HZ: f64 = 7_833_600.0;
-const FRAME: u64 = 130_240; // cycles: 370 lines of 352
+/// How fast a model goes: cycles a second, and cycles a picture
+fn clock(model: MacModel) -> (f64, u64) {
+    if model == MacModel::Lisa210 { (5_093_760.0, 84_480) } else { (7_833_600.0, 130_240) }
+}
 
 /// Our start-up code: no part of it is Apple's. It leaves the VIA as each Mac's own ROM
 /// does, and waits. The SE and Classic turn the start-up memory map off by themselves, as
@@ -64,6 +69,55 @@ fn rom(model: MacModel) -> Vec<u8> {
     let mut r = vec![0u8; size];
     for (i, w) in code.iter().enumerate() {
         r[i * 2..i * 2 + 2].copy_from_slice(&w.to_be_bytes());
+    }
+    r
+}
+
+/// A Lisa's start-up code, no part of it Apple's: the memory map that Nugget's loader expects
+/// (2 MB of memory from 0, the I/O at $FC0000, the ROM at $FE0000, and nothing else), and wait.
+fn lisa_rom() -> Vec<u8> {
+    let code = [
+        0x0000u16, 0x0480, // the stack
+        0x00fe, 0x0010, // start at $FE0010
+        0, 0, 0, 0,
+        // for each of the 128 segments: its mode and length (+0), and where it starts (+8)
+        0x207c, 0x0000, 0x8000, //    movea.l #$8000,a0
+        0x7000, 0x7200, //            moveq #0,d0; moveq #0,d1
+        0x343c, 0x0700, //         1: move.w #$700,d2   memory, all 128 KB of it,
+        0x0c40, 0x0010, 0x651a, //    cmpi.w #16,d0; bcs.s 4f
+        0x343c, 0x0900, //            move.w #$900,d2   the I/O,
+        0x0c40, 0x007e, 0x670e, //    cmpi.w #126,d0; beq.s 3f
+        0x343c, 0x0f00, //            move.w #$f00,d2   the ROM,
+        0x0c40, 0x007e, 0x6204, //    cmpi.w #126,d0; bhi.s 3f
+        0x343c, 0x0c00, //            move.w #$c00,d2   or nothing
+        0x7200, //                 3: moveq #0,d1
+        0x3141, 0x0008, 0x3082, // 4: move.w d1,8(a0); move.w d2,(a0)
+        0x0641, 0x0100, //            addi.w #256,d1    (in pages of 512 bytes)
+        0xd1fc, 0x0002, 0x0000, //    adda.l #$20000,a0
+        0x5240, //                    addq.w #1,d0
+        0x0c40, 0x0080, 0x66c4, //    cmpi.w #128,d0; bne.s 1b
+        0x4a39, 0x00fc, 0xe012, //    tst.b $FCE012     the map is on from here
+        0x707c, 0x6148, //            moveq #$7c,d0; bsr.s cops: the mouse on
+        0x60fe, //                    and wait
+    ];
+    // Nugget's kernel asks the ROM, at $FE00A8, to hand the keyboard's processor (the COPS) a
+    // command, in d0: for the clock, and to switch off. The carry says if it failed
+    let cops = [
+        0x41f9u16, 0x00fc, 0xdd81, //     lea $FCDD81,a0    the keyboard's VIA
+        0x1140, 0x001e, //                move.b d0,30(a0)  the command, ready on port A
+        0x40e7, 0x007c, 0x0700, //        move.w sr,-(sp); ori.w #$700,sr
+        0x0810, 0x0006, 0x67fa, //     1: btst #6,(a0); beq.s 1b
+        0x0810, 0x0006, 0x66fa, //     2: btst #6,(a0); bne.s 2b    it's about to look
+        0x117c, 0x00ff, 0x0006, //        move.b #-1,6(a0)  there it is
+        0x720f, 0x51c9, 0xfffe, //        moveq #15,d1; 3: dbra d1,3b
+        0x117c, 0x0000, 0x0006, //        move.b #0,6(a0)   and gone again
+        0x46df, 0x023c, 0x00fe, 0x4e75, // move.w (sp)+,sr; andi.b #$fe,ccr; rts
+    ];
+    let mut r = vec![0u8; 16 * 1024];
+    for (at, code) in [(0, code.as_slice()), (0xa8, cops.as_slice())] {
+        for (i, w) in code.iter().enumerate() {
+            r[at + i * 2..at + i * 2 + 2].copy_from_slice(&w.to_be_bytes());
+        }
     }
     r
 }
@@ -120,11 +174,11 @@ enum Do {
 }
 
 /// The script's lines, by the cycle each is due
-fn script(name: &str) -> Result<BTreeMap<(u64, usize), Do>> {
+fn script(name: &str, hz: f64) -> Result<BTreeMap<(u64, usize), Do>> {
     let mut all = BTreeMap::new();
     let mut add = |at: f64, what: Do| {
         let n = all.len();
-        all.insert(((at * HZ) as u64, n), what);
+        all.insert(((at * hz) as u64, n), what);
     };
     for line in fs::read_to_string(name)?.lines() {
         let w: Vec<&str> = line.split_whitespace().collect();
@@ -214,13 +268,22 @@ fn main() -> Result<()> {
         bail!("snowplus IMAGE.bin SECONDS [-s SCRIPT] [-o DIR] [-e EVERY] [-f FROM] [-d DISK.dsk | -w DISK.dsk] [-a SOUND.wav]");
     }
     let image = fs::read(&args[1])?;
-    let end = (args[2].parse::<f64>()? * HZ) as u64;
+    let model = match env::var("MODEL").as_deref() {
+        Err(_) | Ok("Plus") => MacModel::Plus,
+        Ok("SE") => MacModel::SE,
+        Ok("Classic") => MacModel::Classic,
+        Ok("Lisa") => MacModel::Lisa210,
+        Ok(other) => bail!("MODEL={other}: Plus, SE, Classic or Lisa"),
+    };
+    let lisa = model == MacModel::Lisa210;
+    let (hz, frame_time) = clock(model);
+    let end = (args[2].parse::<f64>()? * hz) as u64;
     let (mut todo, mut dir, mut every, mut from, mut disk) = (BTreeMap::new(), None, 60, 0.0, None);
     let (mut unlocked, mut sound) = (false, None);
     for pair in args[3..].chunks(2) {
         let [what, value] = pair else { bail!("{}: what?", pair[0]) };
         match what.as_str() {
-            "-s" => todo = script(value)?,
+            "-s" => todo = script(value, hz)?,
             "-o" => dir = Some(value.clone()),
             "-e" => every = value.parse()?,
             "-f" => from = value.parse()?,
@@ -230,17 +293,27 @@ fn main() -> Result<()> {
         }
     }
 
-    let model = match env::var("MODEL").as_deref() {
-        Err(_) | Ok("Plus") => MacModel::Plus,
-        Ok("SE") => MacModel::SE,
-        Ok("Classic") => MacModel::Classic,
-        Ok(other) => bail!("MODEL={other}: Plus, SE or Classic"),
-    };
-    let rom = rom(model);
+    let rom = if lisa { lisa_rom() } else { rom(model) };
+    // the Lisa's hard disk: a copy of the image, so that it's the same the next time
+    let mut drives = vec![];
+    let hard_disk = env::temp_dir().join(format!("snowplus-{}.image", std::process::id()));
+    if lisa {
+        fs::write(&hard_disk, &image)?;
+        drives.push(DeviceConfig {
+            bus: bus_id::LISA_PARALLEL.into(),
+            slot: "0".into(),
+            model: Some(DeviceModel::ProFile),
+            rom: None,
+            function: FunctionConfig::HardDisk(HardDiskConfig { media: Some(hard_disk.clone()), ..Default::default() }),
+        });
+    }
     let mut machine = MachineConfig::new(&rom, model);
-    machine.ram_size = Some(4 * 1024 * 1024);
+    machine.ram_size = Some(if lisa { 2 } else { 4 } * 1024 * 1024);
     machine.mouse_mode = MouseMode::RelativeHw;
-    let (mut mac, displays, _) = Emulator::new(&machine, vec![])?;
+    let (mut mac, displays, refused) = Emulator::new(&machine, drives)?;
+    if let Some(r) = refused.first() {
+        bail!("{}", r.reason);
+    }
     let screen = displays.into_iter().next().context("no screen")?.receiver;
     let cmd = mac.create_cmd_sender();
     let events = mac.create_event_recv();
@@ -255,31 +328,38 @@ fn main() -> Result<()> {
         .iter()
         .filter(|b| b.id == bus_id::SWIM)
         .flat_map(|b| b.slots.iter().map(|s| s.id.clone()))
-        .next()
-        .context("no drive")?;
+        .next();
     if let Some(disk) = disk {
+        let drive = drive.clone().context("no drive for a floppy")?;
         let mode = if unlocked { FloppyAccessMode::Writeback } else { FloppyAccessMode::WriteProtected };
-        cmd.send(Cmd::LoadFloppy(bus_id::SWIM.to_string(), drive.clone(), disk.into(), mode))?;
+        cmd.send(Cmd::LoadFloppy(bus_id::SWIM.to_string(), drive, disk.into(), mode))?;
     }
     cmd.send(Cmd::Run)?;
-    while mac.get_cycles() < 10_000 {
+    while mac.get_cycles() < 30_000 {
         mac.tick(1, ())?;
     }
     let write = |addr: u32, data: &[u8]| cmd.send(Cmd::InspectWrite { addr, data: data.to_vec(), phys: true });
-    write(0x1000, &image)?;
-    write(0x108, &[0, 0x40, 0, 0])?; // MemTop: 4 MB
-    cmd.send(Cmd::CpuSetPC(0x1000))?;
+    if lisa {
+        // what the boot ROM would do: the disk's first block, after its 20 bytes of tags
+        write(0x20000, image.get(20..532).context("not a ProFile's image")?)?;
+        cmd.send(Cmd::CpuSetPC(0x20000))?;
+    } else {
+        write(0x1000, &image)?;
+        write(0x108, &[0, 0x40, 0, 0])?; // MemTop: 4 MB
+        cmd.send(Cmd::CpuSetPC(0x1000))?;
+    }
     // Stopped at every interrupt (the screen's is one), so that no picture is missed:
     // left to itself it runs on past a whole one now and then
     cmd.send(Cmd::ToggleBreakpoint(Breakpoint::InterruptLevel(1)))?;
     let start = mac.get_cycles();
     // PROF=FILE, from second PROFFROM: where the time goes, as tools/plus has it
     let prof = env::var("PROF").ok();
-    let prof_from = env::var("PROFFROM").ok().and_then(|s| s.parse().ok()).unwrap_or(0.0) * HZ;
+    let prof_from = env::var("PROFFROM").ok().and_then(|s| s.parse().ok()).unwrap_or(0.0) * hz;
     let (mut profiling, mut where_to) = (false, BTreeMap::<(u32, u16), (u64, u64)>::new());
 
     let (mut blanks, mut shown, mut up, mut lasted) = (0u32, Vec::new(), 0usize, [0u32; 7]);
     let mut mark: Option<(String, u64)> = None;
+    let mut at: Option<(i16, i16)> = None; // a Lisa's pointer
     loop {
         mac.tick(1, ())?;
         cmd.send(Cmd::Run)?; // (before any key: stopped, it ignores them)
@@ -292,6 +372,19 @@ fn main() -> Result<()> {
                     }
                 }
                 // (the low memory Mac OS keeps it in, which Nugget's pointer follows too)
+                // (a Lisa's mouse only says how far it went: first to the corner, and from there)
+                Do::Move(x, y) if lisa => {
+                    let (x, y) = (i16::try_from(x)?, i16::try_from(y)?);
+                    let (relx, rely) = match at {
+                        Some((ax, ay)) => (x - ax, y - ay),
+                        None => {
+                            todo.insert((now + hz as u64, 0), Do::Move(x as u16, y as u16));
+                            (-900, -500)
+                        }
+                    };
+                    at = Some(if at.is_some() { (x, y) } else { (0, 0) });
+                    cmd.send(Cmd::MouseUpdateRelative { relx, rely, btn: None })?;
+                }
                 Do::Move(x, y) => {
                     let (x, y) = (x.to_be_bytes(), y.to_be_bytes());
                     write(0x828, &[y[0], y[1], x[0], x[1]])?;
@@ -300,7 +393,7 @@ fn main() -> Result<()> {
                 Do::Button(down) => cmd.send(Cmd::MouseUpdateRelative { relx: 0, rely: 0, btn: Some(down) })?,
                 Do::Mark(name) => {
                     if let Some((name, at)) = &mark {
-                        tell(name, &lasted, (now - at) as f64 / HZ);
+                        tell(name, &lasted, (now - at) as f64 / hz);
                     }
                     lasted = [0; 7];
                     mark = Some((name, now));
@@ -338,8 +431,8 @@ fn main() -> Result<()> {
                 .collect();
             // (by the clock, should one ever be missed)
             let was = blanks;
-            blanks = ((now + FRAME / 2) / FRAME) as u32;
-            if let Some(dir) = dir.as_ref().filter(|_| blanks / every > was / every && now as f64 >= from * HZ) {
+            blanks = ((now + frame_time / 2) / frame_time) as u32;
+            if let Some(dir) = dir.as_ref().filter(|_| blanks / every > was / every && now as f64 >= from * hz) {
                 let mut f = fs::File::create(format!("{dir}/f{:06}.pbm", blanks / every * every))?;
                 write!(f, "P4\n{w} {h}\n")?;
                 f.write_all(&bits)?;
@@ -356,7 +449,7 @@ fn main() -> Result<()> {
         }
     }
     if let Some((name, at)) = &mark {
-        tell(name, &lasted, (mac.get_cycles() - start - at) as f64 / HZ);
+        tell(name, &lasted, (mac.get_cycles() - start - at) as f64 / hz);
     }
     if let Some(name) = prof {
         let mut f = fs::File::create(name)?;
@@ -364,7 +457,10 @@ fn main() -> Result<()> {
             writeln!(f, "{pc:x} {op:04x} {n} {cycles}")?;
         }
     }
-    if unlocked {
+    if lisa {
+        fs::remove_file(&hard_disk)?;
+    }
+    if let Some(drive) = drive.filter(|_| unlocked) {
         cmd.send(Cmd::WriteFloppy(bus_id::SWIM.to_string(), drive))?;
         mac.tick(1, ())?;
         while let Ok(e) = events.try_recv() {
@@ -376,6 +472,6 @@ fn main() -> Result<()> {
     if let Some((sound, name)) = sound {
         sound.save(&name)?;
     }
-    eprintln!("{blanks} blanks in {:.1} s", (mac.get_cycles() - start) as f64 / HZ);
+    eprintln!("{blanks} blanks in {:.1} s", (mac.get_cycles() - start) as f64 / hz);
     Ok(())
 }

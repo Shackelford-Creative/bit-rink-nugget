@@ -1,4 +1,4 @@
-# Nugget Linux on Snow's Macintosh Plus, SE and Classic
+# Nugget Linux on Snow's Macintosh Plus, SE, Classic and Lisa
 
 [Snow](https://snowemu.com) (MIT license) imitates an old Macintosh's hardware cycle by cycle. This runs the game
 on it to find out how fast a real Mac Plus would be, **without Apple's ROM**: the "ROM" is a few instructions of
@@ -14,6 +14,15 @@ can do three things more:
   Bus), memory timing and floppy drive.
 - `-w DISK.dsk` in place of `-d`: a floppy that isn't locked. What Nugget writes on it is in the file afterward.
 - `-a SOUND.wav`: what the speaker played. This one runs slower.
+
+## The Lisa
+
+    MODEL=Lisa build/snowplus nugget-lisa.image SECONDS -s SCRIPT -o DIR
+
+`nugget-lisa.image` is the hard disk that Nugget's `lisa/make-lisa.sh` makes, with an app added as
+`lisa/mklisa.py --profile` describes. It reaches the desktop in about 65 seconds of the Lisa's time, 4 of yours.
+The start-up code is ours here too: the memory map, and the one routine that Nugget's kernel asks the ROM for.
+`realistic.patch` lets Snow put a ProFile on a Lisa 2/10, which is what Nugget expects there.
 
 ## Two corrections
 
