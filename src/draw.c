@@ -647,6 +647,21 @@ void draw_sides(int switched)
 #define STAMP2(h, f, q, d)	do { u32 v_; STAMP(h, 2, f, q, d, L_); } while (0)
 #define STAMP3(h, f, q, d)	do { u32 v_; STAMP(h, 3, f, q, d, L_ W_); } while (0)
 #define STAMP4(h, f, q, d)	do { u32 v_; STAMP(h, 4, f, q, d, L_ L_); } while (0)
+#ifdef LISA
+/* (and from an odd byte, a byte at a time: B_'s black is that many past its mask) */
+#define B_(n)	"move.b (%[a_])+,%[v]\n\tand.b (%[p])+,%[v]\n\tor.b " #n "(%[p]),%[v]\n\tmove.b %[v],(%[b_])+\n\t"
+#define BL_	B_(3) B_(3) B_(3) B_(3) "addq.l #4,%[p]\n\t"
+#define BW_	B_(1) B_(1) "addq.l #2,%[p]\n\t"
+#define BYTES2(h, f, q, d)	do { u32 v_; STAMP(h, 2, f, q, d, BL_); } while (0)
+#define BYTES3(h, f, q, d)	do { u32 v_; STAMP(h, 3, f, q, d, BL_ BW_); } while (0)
+#define BYTES4(h, f, q, d)	do { u32 v_; STAMP(h, 4, f, q, d, BL_ BL_); } while (0)
+/* (and to the screen, whose rows are longer) */
+#define SHOW(h, n, s, d, rows) do { \
+	i16 h_ = (h) - 1, skip_ = RSTRIDE - 2 * (n), skip2_ = STRIDE - 2 * (n); \
+	__asm__ volatile("1:\n\t" rows "adda.w %[skip],%[a_]\n\tadda.w %[skip2],%[b_]\n\tdbra %[h_],1b" \
+	: [h_] "+d" (h_), [a_] "+a" (s), [b_] "+a" (d) \
+	: [skip] "d" (skip_), [skip2] "d" (skip2_) : "cc", "memory"); } while (0)
+#endif
 #define COPY1(h, s, d)	COPY(h, 1, s, d, CW_)
 #define COPY3(h, s, d)	COPY(h, 3, s, d, CL_ CW_)
 #define COPY4(h, s, d)	COPY(h, 4, s, d, CL_ CL_)
@@ -672,6 +687,25 @@ static void copy_rows(i16 h, i16 n, const u16 *s, u16 *d)
 		for (k = 0; k < n; k++)
 			d[k] = s[k];
 }
+#ifdef LISA
+/* ... and from an odd byte */
+static void stamp_bytes(i16 h, i16 n, const u8 *f, u8 *q, const u8 *d)
+{
+	i16 k, b;
+
+	for (; h; h--, f += RSTRIDE - 2 * n, q += RSTRIDE - 2 * n)
+		for (k = n; k > 0; k -= 2) {
+			const i16 bytes = k > 1 ? 4 : 2;
+
+			for (b = bytes; b; b--, q++, f++, d++)
+				*q = (*f & d[0]) | d[bytes];
+			d += bytes;
+		}
+}
+#define BYTES2(h, f, q, d)	stamp_bytes(h, 2, f, q, d)
+#define BYTES3(h, f, q, d)	stamp_bytes(h, 3, f, q, d)
+#define BYTES4(h, f, q, d)	stamp_bytes(h, 4, f, q, d)
+#endif
 #define STAMP2(h, f, q, d)	stamp_rows(h, 2, f, q, d)
 #define STAMP3(h, f, q, d)	stamp_rows(h, 3, f, q, d)
 #define STAMP4(h, f, q, d)	stamp_rows(h, 4, f, q, d)
@@ -703,18 +737,12 @@ static void stamp(u8 *page, const u8 *from, int slot, int x, int y)
 	q = row(page, y) + (x >> 3);
 	f = from + (q - page);
 	if (x & 8) {
-		i16 w, b;
-
-		do {
-			for (w = words; w > 0; w -= 2) {
-				i16 bytes = w > 1 ? 4 : 2;
-
-				for (b = bytes; b; b--, q++, f++, d++)
-					*q = (*f & d[0]) | d[bytes];
-				d += bytes;
-			}
-			q += RSTRIDE - 2 * words, f += RSTRIDE - 2 * words;
-		} while (--h);
+		if (words == 3)
+			BYTES3(h, f, q, d);
+		else if (words == 4)
+			BYTES4(h, f, q, d);
+		else
+			BYTES2(h, f, q, d);
 		return;
 	}
 #else
@@ -780,6 +808,25 @@ static void show(i16 col, i16 n, i16 y, i16 end)
 		n = REDGE / 16 - col;
 	s = work + ROFF(y) + (col << 1);
 	d = plat_page(0) + MUL(y, STRIDE) + (col << 1);
+#ifdef __m68k__
+	/* (the widths one that moves a little has) */
+	end -= y;
+	if (end <= 0)
+		return;
+	if (n == 3) {
+		SHOW(end, 3, s, d, CL_ CW_);
+		return;
+	}
+	if (n == 4) {
+		SHOW(end, 4, s, d, CL_ CL_);
+		return;
+	}
+	if (n == 5) {
+		SHOW(end, 5, s, d, CL_ CL_ CW_);
+		return;
+	}
+	y = 0;
+#endif
 	for (; y < end; y++, s += RSTRIDE - 2 * n, d += STRIDE - 2 * n) {
 		for (k = n >> 1; k; k--, s += 4, d += 4)
 			*(u32 *)d = *(const u32 *)s;
