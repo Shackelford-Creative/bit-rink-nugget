@@ -46,7 +46,8 @@ Those links may not open for outside contributors. [CONTRIBUTING.md](CONTRIBUTIN
   and runs its tests on any modern computer.
 - **Whole-number maths.** No floating point in the game. Avoid division and 32-bit multiplication in
   anything that runs every frame.
-- **Budgets.** On the Lisa: program up to 48 KB, working memory up to 56 KB in blocks of 32 KB or less. Check
+- **Budgets.** On the Lisa: program up to 88 KB, a 16 KB data block, up to 28 KB taken at the start in pieces of
+  32 KB or less, and 24 KB or more left free while playing (PLAN.md, The Lisa version). Check
   `tools/speedtest` style cycle counts before and after changes to drawing or rules.
 - **Never commit ROM files or disk images that contain someone else's software.** Each tester supplies
   their own ROMs. `.gitignore` lists the usual names.

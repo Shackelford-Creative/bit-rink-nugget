@@ -9,8 +9,12 @@ and the saved record. It plays from the menu to the box score on Nugget Linux, f
 and Classic, and from a hard disk on an emulated Plus. 1-on-1 is over the goal of 30 frames a second; 2-on-2 is just
 under it, at 27 to 30 ([tools/snow](tools/snow/README.md) has the numbers). Of the steps below, 1, 2 and 4 are done,
 and so is the Mac's part of 5 and 6. The Lisa check, step 3, was passed over to get the Mac version onto a floppy
-first, and the Lisa follows version 0.1.0. Nothing has run on a real machine: that is
+first. Version 0.1.0 came out on 2027-01-02 with the Macintosh version. Nothing has run on a real machine: that is
 [issue 9](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
+
+2027-01-02. William asked for the Lisa version. Nugget Linux for the Lisa now starts on an emulated Lisa 2/10 here
+([tools/snow](tools/snow/README.md)), and what the Lisa can hold was measured on it. [The Lisa version](#the-lisa-version)
+below is the design for it, and it replaces what the other sections guessed about the Lisa.
 
 ## Summary
 
@@ -31,7 +35,7 @@ The port targets two systems, read from Nugget Linux’s own documents on 2027-0
 | Machine | Macintosh Plus, SE or Classic | Lisa 2/10 |
 | Where it is stated | The [README](https://github.com/ActionRetro/nugget-linux/blob/main/README.md) of release 0.6, under “What you need” | The [app guide](https://github.com/ActionRetro/nugget-linux/blob/main/sdk/README.md) and the [nugdesk branch](https://github.com/ActionRetro/nugget-linux/tree/nugdesk), which ships a Lisa disk image |
 | Processor | 68000 at 7.83 MHz | 68000 at 5 MHz |
-| Memory | 4 MB, a few hundred KB free with the desktop running | 2 MB, about 120 KB free |
+| Memory | 4 MB, a few hundred KB free with the desktop running | 2 MB, about 160 KB free for a game, measured on 2027-01-02 |
 | Screen | 512 x 342, black and white, two pages for smooth animation | 720 x 364, black and white, tall pixels, one page |
 | Sound | One voice | None |
 | Disks | 800K floppies or a hard disk | 5 MB ProFile hard disk |
@@ -103,14 +107,14 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 
 |  | Mac Plus, SE, Classic | Lisa 2/10 |
 | --- | --- | --- |
-| Game area | Full screen, 512 x 342 | A window of about 700 x 330 under the menu bar |
-| Rink | Upright, 252 x 312, scoreboard and crests beside it | Upright, about 378 x 312 to look the same shape on tall pixels, scoreboard and crests beside it |
-| Skater sprite | The current sprites’ poses, redrawn in black and white at this scale | The same, drawn wider to look right on tall pixels |
+| Game area | Full screen, 512 x 342 | A window of 512 x 320 under the menu bar |
+| Rink | Upright, 252 x 312, scoreboard and crests beside it | Upright, 252 x 208: the same width, and two thirds of the rows, which is the same shape on tall pixels |
+| Skater sprite | The current sprites’ poses, redrawn in black and white at this scale | The same pictures with two thirds of the rows |
 | Teams told apart by | Solid black against outlined white | The same |
 | Target frame rate | 30 frames a second, 60 if tuning allows | 15 to 20 frames a second |
-| Skate | Arrow keys or W A S D, held | To be settled in the first Lisa step, see below |
-| Shoot, pass, pass back | Space, X, C | Mouse button and the two Option keys, or keys if held keys work |
-| Pull goalie, pause, quit | G, P, Q or Escape | G, P or Escape, Command-Q |
+| Skate | Arrow keys or W A S D, held | W A S D or the keypad’s arrows, held |
+| Shoot, pass, pass back | Space, X, C | Space, X, C, held |
+| Pull goalie, pause, quit | G, P, Q or Escape | G, P or a click, Q or Command-Q |
 | Sound | Short beeps for shots, saves, goals, whistles and a goal jingle, each under a tenth of a second where possible | None |
 
 **Art.** The current game is the template, as William asked on 2027-01-01, so the two versions look related. The starting point is Bit Rink’s standard 16-bit look, which William chose on 2027-01-01 after seeing mockups made from both it and the 8-bit look. The rink is the standard look’s 168 x 208 picture drawn at one and a half times its size, which gives 252 x 312. Each picture starts from the current game’s own: the skater and goalie poses, the crests, the title, the pixel lettering, the scoreboard and the menu layout. Each is then reworked by hand into black and white, because a plain conversion of color art turns to mush on a 1-bit screen. Mockups of the main menu and a game screen, set beside the current game, were drawn first and are in the repository under design/mockups. Crests are 32 x 32 on the team picker and 16 x 16 on the scoreboard. Gray areas such as the crowd strip use dot patterns.
@@ -124,7 +128,7 @@ The game’s screens follow the current Bit Rink, as William decided on 2027-01-
 - **Box score.** A panel over the rink when the game ends: the result (YOU WIN!, CPU WINS, TIE GAME), FINAL, both crests with the score and names, a team table (G, SOG, SV%, FO, FO%), a skater table (G, A, P) with each team's mark, the saved record for that level, and SPACE: PLAY AGAIN, M: MENU. B on the menu shows the last game's box score again.
 - **Budget.** A crest and its mark are stored at two bits a pixel, 78 bytes a team and 1.1 KB for all fourteen; the larger sizes are made when drawn. They are in `art/crests.txt`, and ride with the other pictures.
 
-**Lisa controls.** On the Mac a full-screen game reads which keys are held. On the Lisa a game runs in a window, and Nugget’s guide only promises typed keys, the mouse and the held Option keys there. The first Lisa step checks whether held keys can be read. If they cannot, the skater follows the mouse pointer, the button shoots and the Option keys pass, which is how Nugget’s own Lisa games are played.
+**Lisa controls.** Held keys can be read on the Lisa, as measured on 2027-01-02, so the Lisa plays with the keyboard like the Mac. [The Lisa version](#the-lisa-version) says how. The mouse and the Option keys stay as the way out if that fails on a real Lisa.
 
 **2-on-2 on a Mac Plus.** To keep up, skaters and goalies move two steps at a time, 30 times a second, and the puck
 still moves 60 times a second. Scores over thousands of games stay close to Bit Rink’s (tests/README.md).
@@ -137,11 +141,11 @@ The Lisa’s memory is the tightest limit in the whole plan, and the Mac’s lim
 
 | Budget | Mac Plus, SE, Classic | Lisa 2/10 |
 | --- | --- | --- |
-| Free memory with the desktop running | A few hundred KB | 112 to 160 KB in Nugget’s notes, with a largest single piece of 60 to 116 KB |
-| Program size | Up to 60 KB planned; 89 KB as built, which these Macs have room for | Up to 48 KB. The Mac’s 89 KB has to shrink by nearly half before it fits, because the Lisa runs apps from a copy held in memory. Nugget’s own Lisa games are about 15 to 45 KB. |
-| Working memory | Up to 64 KB | Up to 56 KB, in blocks of 32 KB or less |
-| Kept rink picture | 22 KB | 27 KB |
-| Ready-shifted sprites | About 17 KB for 20 pictures | About 12 KB for 10 pictures, with fewer skating poses |
+| Free memory with the desktop running | A few hundred KB | About 160 KB for a game: its program, its data and everything it asks for. Measured on 2027-01-02 |
+| Program size | Up to 60 KB planned; 89 KB as built, which these Macs have room for | Up to 88 KB. The 48 KB first planned came from the size of Nugget’s own Lisa games, and the measurement showed a 112 KB program starts and runs |
+| Working memory | Up to 64 KB | Up to 44 KB: a 16 KB block, and up to 28 KB taken at the start, in pieces of 32 KB or less |
+| Kept rink picture | 22 KB | 7 KB, and a working copy of the same size |
+| Ready-shifted sprites | About 17 KB for 20 pictures | Up to 8 KB, shifted to eight places |
 | Disk space | Under 100 KB of an 800K floppy | Under 100 KB of the 5 MB hard disk |
 
 **Speed on the Mac.** The speed test measured the share of the processor used at 60 frames a second, in plain C with no hand tuning.
@@ -154,9 +158,98 @@ The Lisa’s memory is the tightest limit in the whole plan, and the Mac’s lim
 
 Bit Rink’s largest game is 2-on-2 with goalies, which is 6 skaters. A real Mac loses some processor time to its screen and to Linux, the real computer players will think harder than the test’s, and sound takes about 10%. The target of 30 frames a second leaves room for all three.
 
-**Speed on the Lisa.** A Lisa-sized version of the speed test was measured on 2027-01-01: 2-on-2 with goalies, a 720 x 364 screen, wider sprites and one screen page. The rules cost about 6,900 processor cycles a step and drawing about 100,700 a frame. Nugget’s notes say a program gets about 70% of the Lisa’s 5 MHz, which is 3.5 million cycles a second. With the rules at 60 steps a second, that leaves room for about 30 frames a second. The real game’s computer players and the desktop will take some of that, so the target is 15 to 20. This was counted in a processor simulator and has not run on a Lisa or a Lisa emulator.
+**Speed on the Lisa.** A Lisa-sized version of the speed test was measured on 2027-01-01: 2-on-2 with goalies, a 720 x 364 screen, wider sprites and one screen page. The rules cost about 6,900 processor cycles a step and drawing about 100,700 a frame. Nugget’s notes say a program gets about 70% of the Lisa’s 5 MHz, which is 3.5 million cycles a second. With the rules at 60 steps a second, that leaves room for about 30 frames a second. The real game’s computer players and the desktop will take some of that, so the target is 15 to 20. This was counted in a processor simulator and has not run on a Lisa or a Lisa emulator. Measured on the emulated Lisa on 2027-01-02: a program gets about four fifths of the processor, and the Lisa’s memory is slow, so all told it does about half the work of a Mac Plus. The rules of a 2-on-2 game take about 1.5 million processor cycles a second, about half of what the Lisa has, which leaves the other half for drawing. The target stays 15 to 20 frames a second.
 
 **If the Lisa runs short.** In order: use fewer skating poses, shift sprites while drawing in place of keeping shifted copies, and as a last resort offer only 1-on-1 on the Lisa. The last one would break the same-game rule and is William’s call.
+
+## The Lisa version
+
+Planned on 2027-01-02 with Claude Fable, after William asked for the Lisa version and suggested compression to make it
+fit. Nugget Linux for the Lisa was built from its source that day and started on an emulated Lisa 2/10, which is Snow’s
+with a few instructions of our own in place of Apple’s ROM. A small test program then measured the machine. Nothing here
+has run on a real Lisa: that is [issue 5](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/5).
+
+**What was measured.**
+
+| Question | Answer |
+| --- | --- |
+| How much memory a game can have | About 160 KB with the desktop idle, for the program, its data and everything it asks for. A 112 KB program started and ran with 48 KB to spare. |
+| What happens when memory runs out | Nugget stops the game with a message, and the game gets no warning. With 16 KB left, one more request ended the test program. |
+| Whether held keys can be read | Yes. A program can mark keys as held keys in the console’s key table, the way Shift is one, and read eight of them at once. Reading takes 1.7 thousandths of a second. |
+| The screen | A 512 x 320 window under the menu bar is drawn straight onto the screen. There is one page, and nothing counts the screen’s blanks. Taking the whole screen would cost 32 KB of memory more. |
+| Speed | A busy program gets about four fifths of the processor, and memory is slow. All told the Lisa does about half the work of a Mac Plus. Reading the clock costs 2.7 thousandths of a second, and asking the desktop for events 4. |
+| The rules’ share | 2-on-2 takes about 1.5 million processor cycles a second for its rules, about half of what the Lisa has. |
+| Files | Nugget runs a Lisa app from a copy in memory and uses the copy up as the app starts, so a game can’t read its own file. Other files come through the desktop’s disk helper. |
+
+**Memory: it fits without compression.** Packing a program saves room on the disk, but it has to be unpacked to run, so
+it saves no memory. The measurement showed that none is needed: the Lisa has room for the game as it is.
+
+| What | Budget |
+| --- | --- |
+| The program | Up to 88 KB. The Mac’s is 89 KB with its sound and tunes, which the Lisa leaves out |
+| Its data block | 16 KB. Nugget rounds it up to a power of two, and it must stay under 32 KB |
+| Taken at the start | Up to 28 KB: the kept rink picture and a working copy of it at 7 KB each, the shifted sprites up to 8 KB, the pictures as read up to 6 KB |
+| All together | Up to 132 KB |
+| Left free while playing | 24 KB or more. The game takes all its memory before the menu shows, and says so and quits if that leaves less than 16 KB |
+
+If a real Lisa has less room than the emulated one, these come in order, and each keeps the game the same: the pictures
+packed on the disk and unpacked as they are read, which is where compression helps; the drawing built for size, which
+saves 7 KB and costs speed; and the menu and box score as a program of their own, which saves about 10 KB and costs a
+few seconds of disk at each change.
+
+**The screen** (mockup `design/mockups/lisa-screens.png`; no Lisa art is built before William approves it). The game
+plays in a window of 512 x 320 with the game’s name on it, like Nugget’s own Lisa games. A Lisa’s pixels are half again
+as tall as they are wide. So the rink is 252 x 208: three pixels to a rink unit across, as on the Mac, and two down. That
+is the Mac’s rink in shape, and it needs a third less drawing. The scoreboard, the key hints, the menu and the box score
+keep the Mac’s layout and lettering, which look taller on a Lisa, as all its text does.
+
+**Art.** The Lisa’s sprites, nets and rink markings are the Mac’s with their rows brought to two thirds. The art script
+makes them from the same drawings, and a picture that reads poorly is touched up by hand in the script’s source. They go
+in a file of their own, `art/bit-rink-lisa.art`, and the stand-in game’s the same way, so the Lisa carries only its own
+pictures.
+
+**Drawing on one page.** What changed is drawn in the working copy of the rink in memory, with the Mac’s drawing code:
+the kept rink picture first, then the sprites. Each changed rectangle is then copied to the screen in one go, so nothing
+half drawn shows. The panels are drawn straight onto the screen when they change.
+
+**The clock.** The game reads the system clock once a picture. The rules still run 60 steps a second, with the skaters
+every second step, exactly as on the Mac.
+
+**Controls.** W A S D or the keypad’s arrows skate, Space shoots, X passes, C asks for a pass back and G pulls the
+goalie, all held as on the Mac. While a game is in play and its window is in front, the game marks those keys as held
+keys in the console’s key table and reads them together once a picture. It puts the table back when the game is paused,
+when another window comes in front, when it quits, and when it is told to stop. P or a click pauses, and Q or
+Command-Q quits. The first build step checks that P pauses while a direction is held. If a real Lisa shows a problem
+with this, the skater follows the mouse, the button shoots and the Option keys pass.
+
+A game that Nugget stops for memory can’t put the key table back, and those keys would not type until the Lisa is
+restarted. That is why the game takes all its memory before it touches the keys.
+
+**Sound.** None: Nugget has none on the Lisa. The menu leaves the sound line out.
+
+**Pictures and the saved record.** Both come through the desktop’s disk helper. The pictures are a file named after
+the game with “Art” added, beside the game in the Games folder. The game has it copied to the memory disk, reads it and
+deletes the copy. If it isn’t there, the game says which file it looked for and quits. The record is a small file in
+the NugPrefs folder, where Nugget’s own apps keep theirs.
+
+**How people get it.** A release carries the two Lisa files, and `tools/lisa/add.py`, which puts them into a Nugget
+Linux disk image for the Lisa, for a ProFile emulator or an emulated Lisa. A ready-made disk image would be easier
+still, but it contains Nugget Linux itself, so the release would have to carry Nugget’s and Linux’s source with it.
+Whether to offer one is William’s to decide when the Lisa version is released.
+
+**The same game.** No rule changes. If the build finds that the Lisa can’t keep the rules of 2-on-2 running at full
+speed, it stops and asks William, as for any difference in play.
+
+**Build order.** Built with Claude Opus.
+
+| Step | What gets built | Done when |
+| --- | --- | --- |
+| L1. The Lisa’s part | `src/plat_lisa.c`: the window, the clock, the one-page drawing and the held keys, with unit tests against a made-up Nugget Linux | 1-on-1 plays on the emulated Lisa with the Mac’s pictures, and its memory and frame rate are measured |
+| L2. Art and screens | The Lisa’s pictures from the art script; the rink at 252 x 208; panels, menu and box score in the window | The screens match the approved mockup, for Bit Rink and for the stand-in game |
+| L3. Files | The pictures and the record through the disk helper | The record is there after a restart |
+| L4. Tests | `tests/lisa.py` plays both games, a shootout and the box score on the emulated Lisa, on GitHub Actions, and checks the memory left | All pass, and the budgets above hold |
+| L5. Release | The two files, `tools/lisa/add.py`, the documents, and issue 5 opened for testers | William has the files and the link |
+
 
 ## How people get the game
 
@@ -175,7 +268,7 @@ its games are in its own repository, and its author decides. William is asked be
 
 **Installable.** To keep the game, the player drags Bit Rink from the floppy into the Games folder on Nugget HD, and it is in the Apps menu from then on. This is how Nugget Linux installs every app, so no installer is written. The game is one file with its art inside it, about 92 KB on the Mac. That is about 2% of the 5 MB hard disk, and it fills about an eighth of the floppy, so other apps can share the same floppy.
 
-**The Lisa.** Nugget Linux keeps the Lisa’s apps on its ProFile hard disk, and its documents give no way to add an app from a floppy. Until a way is found, the Lisa gets the game as a copy of Nugget’s Lisa disk image with Bit Rink added, built by a script in the repository. How the Lisa takes an added app is checked in build step 3.
+**The Lisa.** Nugget Linux keeps the Lisa’s apps on its ProFile hard disk, and its documents give no way to add an app from a floppy. A release carries the Lisa’s two files, the game and its pictures, and a script that puts them into a Nugget Linux disk image for the Lisa that the player already has. [The Lisa version](#the-lisa-version) has the details.
 
 **Tested on Nugget Linux itself.** Every build step, and every release disk, is run on Nugget Linux in an emulator: the disk is put into a clean Nugget Linux, the game is started from the floppy and played, then dragged to the hard disk and started from there. This is done on the Mac systems and on the Lisa. A disk that has not passed is not released. The Mac Plus tests run on the repository’s own stand-in for a Mac Plus (`tools/plus`), which needs no ROM file.
 
@@ -210,7 +303,7 @@ The game passes only when it passes on every system in this table. A system that
 | Mac Plus, hard disk system | The stand-in, with a disk laid out like Nugget’s | Installs by dragging, and opens with no floppy |
 | Mac SE and Mac Classic | Snow’s, with a few instructions of our own in place of the ROM (tools/snow) | Keyboard, mouse, screen and speed on the other two stated Macs |
 | Saving on an unlocked floppy | Snow’s Plus, SE and Classic | The record is there the next time |
-| Lisa 2/10 | LisaEm with Nugget’s patch | Starts from the hard disk, plays a full game, within 120 KB |
+| Lisa 2/10 | Snow’s Lisa 2/10, with a few instructions of our own in place of the ROM (tools/snow, `MODEL=Lisa`), on GitHub Actions | Starts from the hard disk, plays a full game, with 24 KB or more left free |
 | Real machines and drives | Volunteers, one issue for each | What emulators get wrong, mainly speed |
 
 **What is needed first.** The emulator tests need three things that are not in place yet:
@@ -229,7 +322,7 @@ The work runs in seven steps, and William can play the game from step 2 on. The 
 | --- | --- | --- | --- |
 | 1. Tools | Docker, Nugget’s build tools, disk images and MAME on William’s Mac; the speed test rebuilt as a real Nugget game | The test rink runs on Nugget Linux in a Mac Plus emulator and its real frame rate is known | 1 to 3 hours, longer if the tools must be built from source |
 | 2. Playable 1-on-1 | Rules for skating, the puck, shots, goals and faceoffs; keyboard control; one computer skater; scoreboard | William can play a period of 1-on-1 on the Mac Plus | 3 to 5 hours |
-| 3. Lisa check | The same game in a Lisa window; memory and speed measured; controls settled | 1-on-1 plays on the Lisa inside its budgets, or the shortfall is known | 2 to 4 hours |
+| 3. Lisa check | Done on 2027-01-02 by measuring: see [The Lisa version](#the-lisa-version), which has its own build order | Memory, speed and controls are known | Done |
 | 4. Full rules | 2-on-2, teammate, goalies, passing, periods, overtime, shootout, pulling the goalie, three difficulty levels | Rule tests pass and game statistics are close to Bit Rink’s | 5 to 8 hours |
 | 5. Teams and screens | Fourteen teams and crests, menu, team picker, pause, intermission, box score, saved record, sound | A full game from menu to box score on both machines | 4 to 6 hours |
 | 6. Testing and disks | Every system in the Testing table; a floppy image for the Mac and files for the Lisa’s hard disk; a short read-me | All rows pass and William has the disk images | 2 to 4 hours |
@@ -246,14 +339,14 @@ None of these is decided. Each row gives the plan’s working assumption, which 
 | Choice | Why it comes up | Working assumption |
 | --- | --- | --- |
 | A real machine | William has no ROM files, so tests use a stand-in that needs none. A real Plus or Lisa would give true speed, sound and floppy results. | The stand-in only |
-| Whether the Lisa 2/10 is the minimum | Nugget’s release names only the 4 MB Macs. The Lisa is in its app guide and its newer branch. | The Lisa is included |
+| Whether the Lisa 2/10 is the minimum | Nugget’s release names only the 4 MB Macs. The Lisa is in its app guide and its newer branch. | The Lisa is included. William asked for the Lisa version on 2027-01-02 |
 | Sharing the game | Nugget’s app library is under the GNU General Public License version 2, so sharing the game likely means sharing its C source under that license. This is a reading of the license, not legal advice. | `Decided by William on 2027-01-01: open source, in a new repository of its own, apart from the Apple and web code. He hopes for a mention in a video by Nugget Linux's author`. |
 | How teams are told apart without color | Black and white cannot show team colors or home and away kits. | One team solid, one outlined |
 | Sound | The Mac has one voice and sound slows the game. The Lisa has none. | Short beeps and a goal jingle on the Mac, silence elsewhere |
 | Shootout view | The first-person view needs far more drawing than these machines do quickly. | Played from above |
-| Lisa controls | Held keys may not be readable in a Lisa window. | Keys if they work, otherwise the mouse and Option keys |
+| Lisa controls | Held keys may not be readable in a Lisa window. | Settled on 2027-01-02: they can be read, so it is the keyboard |
 | Playoffs and achievements | Each adds screens, art and saved data. | Left out of the first version |
-| A smaller game on the Lisa | Only arises if step 3 shows the Lisa cannot hold 2-on-2. | Not needed unless step 3 says so |
+| A smaller game on the Lisa | Only arises if the Lisa cannot keep up with 2-on-2. | Not needed by the measurements; the build stops and asks William if it is |
 
 ## Sources
 
