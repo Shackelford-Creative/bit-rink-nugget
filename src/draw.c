@@ -480,7 +480,8 @@ void draw_rink(void)
 
 	/* the scoreboard, and the keys */
 #ifdef LISA
-	crowd(sheet, 0, 0, SW, SH);
+	crowd(sheet, 0, 0, RCOL * 8, SH);	/* (either side of the rink, which draw_page shows) */
+	crowd(sheet, REDGE, 0, SW, SH);
 	key_shown = 0;
 #endif
 	FRAME(sheet, 6, 40, 124, 262, 1, 0);

@@ -322,6 +322,14 @@ void draw_speed(int two, int one)
 	speed_line(122, "2 ON 2: ", two);
 	speed_line(146, "1 ON 1: ", one);
 	CENTERED(sheet, 256, 172, "PICTURES A SECOND. THE GOAL IS " SPEED_GOAL, 1, 0);
+#ifdef LISA
+	{
+		char s[32];
+
+		add(add_n(s, plat_free()), " KB OF MEMORY FREE");
+		CENTERED(sheet, 256, 184, s, 1, 0);
+	}
+#endif
 	CENTERED(sheet, 256, 200, "ON A REAL " MACHINE "? SEND US A PHOTO:", 1, 0);
 	CENTERED(sheet, 256, 214, GAME_HOME, 1, 0);
 	CENTERED(sheet, 256, 244, "SPACE: BACK TO THE MENU    V" VERSION, 1, 0);

@@ -56,7 +56,7 @@ unsigned long plat_ticks(void)
 /* ---- the memory and the pictures ---- */
 
 /* KB of memory free, as Nugget counts it; or plenty, if it doesn't say */
-static int free_kb(void)
+int plat_free(void)
 {
 	char b[256], *p;
 	int fd = open("/proc/meminfo", O_RDONLY), n = -1;
@@ -75,7 +75,7 @@ void *plat_mem(unsigned long n)
 {
 	void *p = malloc(n);
 
-	if (p && free_kb() < LEAST)
+	if (p && plat_free() < LEAST)
 		free(p), p = 0;
 	return p;
 }
@@ -173,17 +173,19 @@ static int find_tables(void)
 	return ntables > 0;
 }
 
-/* the game's keys made keys to hold (1), or all as they were (0) */
+/* The game's keys made keys to hold (1), or all as they were (0). The plain table, which is the first, says
+ * what's held, and the others what a letter is with that: so it goes last when they're made, and first when
+ * they go back. (Otherwise there's a moment when Space is Option and W still W: Option-W closes the window) */
 static void hold_keys(int on)
 {
-	int t, i;
+	int k, t, i;
 
 	if (on == taken)
 		return;
 	if (on)
 		taken = 1;	/* (first: if it's stopped halfway they still go back) */
-	for (t = 0; t < ntables; t++)
-		for (i = 0; i < NHOLDS + NCALLS; i++)
+	for (k = 0; k < ntables; k++)
+		for (t = on ? ntables - 1 - k : k, i = 0; i < NHOLDS + NCALLS; i++)
 			if (i < NHOLDS)
 				set_key(table[t], holds[i].code, on ? HELD_KEY(holds[i].bit) : was_key[t][i]);
 			else
@@ -380,7 +382,7 @@ void plat_play(int on)
 
 int plat_lost(void)
 {
-	const int l = lost;
+	const int l = lost && !closed;		/* (closed, there's nothing of ours to draw on) */
 
 	lost = 0;
 	return l;
@@ -401,7 +403,7 @@ unsigned plat_keys(void)
 	if (!in_front())
 		wait_front(-1);
 	if (playing) {
-		if (!taken)
+		if (!closed)
 			hold_keys(1);		/* (it was behind for a while) */
 		k = held() | tapped;
 		tapped = 0;

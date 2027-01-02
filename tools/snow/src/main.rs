@@ -14,7 +14,7 @@
 //! Mac's speaker played.
 //! MODEL=SE or MODEL=Classic in the environment: that Mac, and not a Plus.
 //! MODEL=Lisa: a Lisa 2/10 with 2 MB. IMAGE is then Nugget's for its hard disk (nugget-lisa.image),
-//! started from a copy, and there is no floppy. Its mouse only says how far it went, so the first
+//! started from a copy, and there is no floppy: -w FILE.image is where the disk goes as it is at the end. Its mouse only says how far it went, so the first
 //! "move" takes a second longer, by way of the corner.
 //! Frames a second, after "mark": the pictures shown that differ from the one before.
 
@@ -307,6 +307,7 @@ fn main() -> Result<()> {
             function: FunctionConfig::HardDisk(HardDiskConfig { media: Some(hard_disk.clone()), ..Default::default() }),
         });
     }
+    let kept = disk.take_if(|_| lisa);
     let mut machine = MachineConfig::new(&rom, model);
     machine.ram_size = Some(if lisa { 2 } else { 4 } * 1024 * 1024);
     machine.mouse_mode = MouseMode::RelativeHw;
@@ -458,6 +459,10 @@ fn main() -> Result<()> {
         }
     }
     if lisa {
+        // (with what Nugget wrote on it)
+        if let Some(to) = kept {
+            fs::copy(&hard_disk, to)?;
+        }
         fs::remove_file(&hard_disk)?;
     }
     if let Some(drive) = drive.filter(|_| unlocked) {

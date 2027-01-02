@@ -57,6 +57,7 @@ int plat_closed(void) { return closed; }
 #ifdef LISA
 static int playing, plays, lost;	/* (lost: the test had something over the window) */
 void plat_play(int on) { playing = on; plays++; }
+int plat_free(void) { return 28; }
 int plat_lost(void) { int l = lost; lost = 0; return l; }
 #endif
 void plat_beep(int hz, int ms) { beeps++; (void)hz; (void)ms; }

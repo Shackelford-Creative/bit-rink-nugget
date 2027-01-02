@@ -1,6 +1,6 @@
 # Bit Rink for Nugget Linux
 
-Bit Rink, the retro hockey game, in black and white for 1980s Macintoshes running
+Bit Rink, the retro hockey game, in black and white for 1980s Macintoshes and the Apple Lisa, running
 [Nugget Linux](https://github.com/ActionRetro/nugget-linux). Bit Rink was created by Shackelford
 Creative.
 
@@ -10,8 +10,8 @@ Apple TV.
 
 ![Bit Rink on Nugget Linux: opening from its floppy, the menu, a 2-on-2 game, and a goal](design/screens/on-nugget-linux.png)
 
-**[Download the floppy image](https://github.com/Shackelford-Creative/bit-rink-nugget/releases)**, free. This is version 0.1.0. It plays from the menu to the box score on
-Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played it on a real one yet:
+**[Download the floppy image](https://github.com/Shackelford-Creative/bit-rink-nugget/releases)**, free. It plays from the menu to the box score on
+Nugget Linux, on an emulated Macintosh Plus, SE and Classic, and from version 0.2.0 on an emulated Lisa. Nobody has played it on a real one yet:
 [you could be the first](https://github.com/Shackelford-Creative/bit-rink-nugget/issues/9).
 
 ## What works
@@ -19,8 +19,8 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played i
 | | |
 | --- | --- |
 | Done | 1-on-1, and 2-on-2 with a teammate, passing and goalies; Rookie, Pro and Legend; three 1-minute periods and sudden-death overtime, then a shootout; a shootout by itself; fourteen teams with their crests; a box score after each game, and your saved record; pulling the goalie; sticks that break, glass that shatters and pucks over it; face-offs, slap shots, poke checks; short beeps and a tune for each goal, or no sound; running from a floppy and from a hard disk |
-| Still to come | The Apple Lisa |
-| Speed | The goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. T in the menu measures it on yours |
+| The Lisa | The same game, without sound. It's built and comes with version 0.2.0 |
+| Speed | On the Macs the goal is 30 frames a second. 1-on-1 is over it. 2-on-2 is just under, at 27 to 30 in our emulators. On the Lisa the goal is 15, and our emulated one shows 18 in 2-on-2 and 31 in 1-on-1. T in the menu measures it on yours |
 
 [PLAN.md](PLAN.md) is the whole plan, with the reasons.
 
@@ -29,7 +29,7 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played i
 | Machine | Nugget Linux to use |
 | --- | --- |
 | Macintosh Plus, SE or Classic with 4 MB | Its two-disk set, or its hard disk version. Its single 800K disk can't open other floppies, so the game doesn't work with it. |
-| Lisa 2/10 with 2 MB | Planned |
+| Lisa 2/10 with 2 MB | Its hard disk for the Lisa, `nugget-lisa.image` |
 | Faster Macs, the PowerPC 601 card, the NeXTstation | Maybe later, with more to see and hear and the same rules |
 
 ## How to play
@@ -37,15 +37,24 @@ Nugget Linux, on an emulated Macintosh Plus, SE and Classic. Nobody has played i
 Put the floppy in once Nugget Linux's desktop is up, open its icon, open **Games**, and open **Bit Rink**. To
 keep it, drag Bit Rink into the Games folder on your hard disk: it is then in the Apps menu, under Games.
 
+**On a Lisa** the game has to be put on the disk image first, on a modern computer with Python 3. Unpack
+`bit-rink-lisa.zip` from the release, and in its folder run
+
+    python3 add.py nugget-lisa.image
+
+That writes a new image with the game in its Games folder, and leaves yours as it was. Start the Lisa from the new one,
+and open **ProFile**, **Games** and **Bit Rink**. `nugget-lisa.image` is Nugget Linux's: look for it with
+[its releases](https://github.com/ActionRetro/nugget-linux/releases), or make it with its `lisa/make-lisa.sh`.
+
 | Key | What it does |
 | --- | --- |
-| Arrows, or W A S D | Skate |
+| Arrows, or W A S D | Skate. (On a Lisa the arrows are on the keypad) |
 | Space | Shoot, or poke at the puck. Hold it for a slap shot. Tap it fast at a face-off |
 | X | Pass (2-on-2) |
 | C | Call for a pass back (2-on-2) |
 | G | Pull your goalie for an extra skater, in the last 30 seconds of the 3rd when you're behind |
-| P | Pause |
-| M | Sound off, or on again, in the menu and while you play |
+| P | Pause. (On a Lisa, so does a click) |
+| M | Sound off, or on again, in the menu and while you play. (The Lisa has no sound) |
 | B | In the menu, after a game: its box score again |
 | T | In the menu: a one-minute speed test, the same game on every machine. On a real Mac, please send us a photo of the result |
 | Q | Quit: once to the menu, twice to the desktop |

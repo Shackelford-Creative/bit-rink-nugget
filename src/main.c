@@ -161,6 +161,8 @@ static int menu(void)
 {
 	unsigned was = ~0u, k, go;
 
+	if (plat_closed())
+		return 0;
 	draw_menu(have_box);
 	for (;;) {
 		k = plat_keys();
@@ -301,8 +303,10 @@ static int play(int side, int level)
 			paused = !paused;
 			plat_play(!paused);
 		}
+#ifndef LISA
 		if (k & ~was & K_MENU)
 			pick.quiet ^= 1;
+#endif
 		if (G.phase == PH_BREAK && G.period < 3 && k & ~was & (K_SHOOT | K_OK))
 			G.left = 1;
 		was = k;

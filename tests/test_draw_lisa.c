@@ -37,6 +37,21 @@ static int clean(void)
 	return !memcmp(had, plat_page(0), PAGE);
 }
 
+/* whatever was in the window before, a game covers all of it */
+static void covers(void)
+{
+	static unsigned char had[PAGE];
+	int y;
+
+	group = "covers the window";
+	start(PRO);
+	memcpy(had, plat_page(0), PAGE);
+	for (y = 0; y < SH; y++)
+		memset(plat_page(0) + y * STRIDE, 0x5a, SW / 8);
+	start(PRO);
+	CHECK(!memcmp(had, plat_page(0), PAGE), "nothing of the menu is left");
+}
+
 /* every kind of moment in whole games; tied: from the last second of a tied overtime */
 static void no_trails(int tied)
 {
@@ -214,6 +229,7 @@ int main(void)
 	CHECK(all <= 28 * 1024, "28 KB at the start: %lu", all);
 	screens();
 	shape();
+	covers();
 	no_trails(0);
 	everywhere();
 	extras();

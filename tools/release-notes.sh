@@ -17,10 +17,14 @@ On Nugget Linux, on a Macintosh Plus, SE or Classic with 4 MB, or in an emulator
 
 The \`.image\` file is the same disk in DiskCopy form. Take whichever your floppy tool or emulator likes.
 
+On Nugget Linux on a Lisa 2/10 with 2 MB, or an emulated one: unpack \`$F-lisa.zip\` on a modern computer, and in its
+folder run \`python3 add.py nugget-lisa.image\`. That makes a copy of Nugget Linux's hard disk with the game in its Games
+folder. \`nugget-lisa.image\` is Nugget Linux's own, and isn't included.
+
 ## Source
 
 The code is under the GNU General Public License, version 2. \`$F-$V-sources.tar\` has the source of everything on
-the floppy: the game, and what is built into it, Nugget Linux's app library (from Nugget Linux at
+the floppy and in the Lisa's zip: the game, and what is built into it, Nugget Linux's app library (from Nugget Linux at
 [${NUGGET%"${NUGGET#????????}"}](https://github.com/ActionRetro/nugget-linux/tree/$NUGGET)) and uClibc-ng.
 TXT
 [ ! -d art ] || echo 'The name and the art have [their own terms](NAME-AND-LOOK.md): share them freely with the game unchanged.' |

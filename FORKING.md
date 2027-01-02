@@ -12,7 +12,7 @@ like that, or make it your own.
 | The game | Bit Rink | Nugget Hockey |
 | How it plays | | The same |
 | Name and teams | `art/game.h` | `src/game.h` |
-| Pictures | `art/bit-rink.art` | `tools/art/plain.art` |
+| Pictures | `art/bit-rink.art`, and `art/bit-rink-lisa.art` for the Lisa | `tools/art/plain.art` and `plain-lisa.art` |
 | You may release a changed version | No ([NAME-AND-LOOK.md](NAME-AND-LOOK.md)) | **Yes**, under the GPL |
 
 ## To try it

@@ -22,8 +22,9 @@ Those links may not open for outside contributors. [CONTRIBUTING.md](CONTRIBUTIN
 | Measure on a simulated 68000, Pro level | `MUSASHI=dir tools/sim/run.sh 60 1` |
 | Build Nugget Linux, then the floppy (Docker) | `tools/nugget/build.sh DIR`, then `tools/nugget/app.sh DIR` |
 | Play it on Nugget Linux | `tests/nugget.py IMAGE.bin build/bit-rink.dsk SCREENS` |
+| Play it on an emulated Lisa (after `tools/snow/build.sh`) | `tests/lisa.py build/lisa/disk.image SCREENS` |
 
-- `art/bit-rink.art`, `tools/art/plain.art`, `src/font.h` and `src/tables.h` are made by scripts (`art/mkart.py`,
+- `art/bit-rink.art` and `tools/art/plain.art` (and the Lisa's, `*-lisa.art`), `src/font.h` and `src/tables.h` are made by scripts (`art/mkart.py`,
   `tools/art/plain.py`, `tools/art/mkfont.py`, `src/mktables.py`). Change those, or `art/crests.txt` for a crest.
 - A change to what is documented changes the document in the same commit: README.md for players,
   CONTRIBUTING.md for how to build, docs/ARCHITECTURE.md for how it works, PLAN.md for what is planned.

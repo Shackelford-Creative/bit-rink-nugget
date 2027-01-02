@@ -143,7 +143,7 @@ The Lisa’s memory is the tightest limit in the whole plan, and the Mac’s lim
 | --- | --- | --- |
 | Free memory with the desktop running | A few hundred KB | About 160 KB for a game: its program, its data and everything it asks for. Measured on 2027-01-02 |
 | Program size | Up to 60 KB planned; 89 KB as built, which these Macs have room for | Up to 88 KB. The 48 KB first planned came from the size of Nugget’s own Lisa games, and the measurement showed a 112 KB program starts and runs |
-| Working memory | Up to 64 KB | Up to 44 KB: a 16 KB block, and up to 28 KB taken at the start, in pieces of 32 KB or less |
+| Working memory | Up to 64 KB | Up to 49 KB: a 16 KB block, and up to 33 KB taken at the start, in pieces of 32 KB or less |
 | Kept rink picture | 22 KB | 7 KB, and a working copy of the same size |
 | Ready-shifted sprites | About 17 KB for 20 pictures | Up to 10 KB, shifted to four places, every other pixel |
 | Disk space | Under 100 KB of an 800K floppy | Under 100 KB of the 5 MB hard disk |
@@ -240,6 +240,9 @@ Whether to offer one is William’s to decide when the Lisa version is released.
 
 **The same game.** No rule changes. If the build finds that the Lisa can’t keep the rules of 2-on-2 running at full
 speed, it stops and asks William, as for any difference in play.
+
+**As built, on the emulated Lisa, 2027-01-02.** The speed test shows 18.2 pictures a second in 2-on-2 and 31.0 in
+1-on-1. 32 KB of memory is free with the game in play, and the program is 85 KB. Steps L1 to L4 are done.
 
 **Build order.** Built with Claude Opus.
 

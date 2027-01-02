@@ -88,7 +88,9 @@ static void the_menu(void)
 	have_box = 0;
 	begin();
 	closed = 1;
+	memset(plat_page(0), 0x55, 8);
 	CHECK(menu() == 0, "closed from the desktop");
+	CHECK(plat_page(0)[0] == 0x55, "and then nothing's drawn: there may be no window");
 	pick.row = ROW_YOU, pick.side = 2, pick.level = ROOKIE, pick.team[0] = 1, pick.team[1] = 2;
 }
 
@@ -133,6 +135,7 @@ static void kept(void)
 	nsaved = 0, memset(record, 0, sizeof record);
 }
 
+#ifndef LISA
 /* M turns the sound off and on again, and it stays off in a game */
 static void quiet(void)
 {
@@ -158,7 +161,13 @@ static void quiet(void)
 	play(1, ROOKIE);
 	CHECK(pick.quiet == 1, "M in a game too");
 	pick.quiet = 0;
-	/* number 67 */
+}
+#endif
+
+/* number 67: your teammate on that team, and no one else */
+static void the_67(void)
+{
+	group = "number 67";
 	pick.team[0] = TEAM_67, pick.team[1] = 1;
 	begin(), hold(4, K_QUIT), play(2, PRO);
 	CHECK(G.wears_67 == 1, "your teammate on that team");
@@ -376,7 +385,12 @@ static void a_game(void)
 		CHECK(play(side, LEGEND) == 0 && closed, "waits at the end till it's closed");
 		CHECK(G.phase == PH_OVER && G.winner >= 0 && G.n == (G.so ? 1 : 2 * side), "the game is over: phase %d", G.phase);
 		CHECK(saves == 1 && have_box, "it's on the record, once: %d", saves);
+#ifdef LISA
+		CHECK(!beeps && !tunes, "no sounds");
+		CHECK(!playing, "the keys are for typing again");
+#else
 		CHECK(beeps > 5, "%d sounds", beeps);
+#endif
 		CHECK(inside(), "drew off the page");
 	}
 	for (side = 0; side < 3; side++) {
@@ -390,13 +404,63 @@ static void a_game(void)
 	CHECK(play(1, PRO) == 0 && !have_box, "no box score for a game that's left");
 }
 
+#ifdef LISA
+/* ---- the Lisa's window: something over it, and then gone ---- */
+
+static u32 stood;
+static int played[2];
+/* (each_frame: it's covered at 100, looked at at 200, and P goes on at 300) */
+static void cover_watch(void)
+{
+	play_script();
+	if (looks == 100) {
+		lost = 1, stood = 0;
+		memset(plat_page(0) + 30 * STRIDE, 0x55, SW / 8);
+	}
+	if (looks == 110)
+		stood = G.now, played[0] = playing;
+	if (looks == 200)
+		stood = G.now - stood, played[1] = playing;
+}
+
+static void over_it(void)
+{
+	static unsigned char was[PAGE];
+
+	group = "something over the window";
+	begin();
+	hold(50, K_QUIT);
+	menu();
+	memcpy(was, plat_page(0), PAGE);
+	memset(plat_page(0) + 40 * STRIDE, 0x55, SW / 8), lost = 1;
+	begin();
+	hold(50, K_QUIT);
+	menu();
+	CHECK(!memcmp(was, plat_page(0), PAGE) && !lost && inside(), "the menu's drawn again");
+
+	begin();
+	each_frame = cover_watch;
+	hold(300, K_PAUSE), hold(305, 0), hold(400, K_QUIT);
+	plays = 0;
+	play(1, ROOKIE);
+	CHECK(!stood && !played[0] && !played[1], "a game stands still, its keys for typing: %lu", (unsigned long)stood);
+	CHECK(G.now > 150 && plays >= 4 && !playing, "P goes on with it");
+	CHECK(inside(), "drew outside the window");
+}
+#endif
+
 int main(void)
 {
 	guard_pages();
 	draw_open();
 	the_menu();
 	kept();
+#ifdef LISA
+	over_it();
+#else
 	quiet();
+#endif
+	the_67();
 	whole();
 	pausing();
 	speed();

@@ -19,8 +19,8 @@ can do three things more:
 
     MODEL=Lisa build/snowplus nugget-lisa.image SECONDS -s SCRIPT -o DIR
 
-`nugget-lisa.image` is the hard disk that Nugget's `lisa/make-lisa.sh` makes, with an app added as
-`lisa/mklisa.py --profile` describes. It reaches the desktop in about 65 seconds of the Lisa's time, 4 of yours.
+`nugget-lisa.image` is the hard disk that Nugget's `lisa/make-lisa.sh` makes, with the game added by
+[tools/lisa/add.py](../lisa/README.md). It's started from a copy: `-w FILE.image` keeps the disk as it was at the end. It reaches the desktop in about 65 seconds of the Lisa's time, 4 of yours.
 The start-up code is ours here too: the memory map, and the one routine that Nugget's kernel asks the ROM for.
 `realistic.patch` lets Snow put a ProFile on a Lisa 2/10, which is what Nugget expects there.
 
@@ -67,3 +67,13 @@ skater), Snow corrected:
 | 2-on-2 as played, repeated pictures left out | 21.6 | 21.0 | 21.9 |
 
 The goal, save and other tones are in the recordings from all three, at the right pitch.
+
+The Lisa, 2027-01-02, by the game's own speed test (the goal is 15):
+
+| | Lisa 2/10 |
+| --- | --- |
+| The speed test, 2-on-2 | 18.2 |
+| The speed test, 1-on-1 | 31.0 |
+| Memory free with the game in play | 32 KB |
+
+Snow's Lisa has had no correction here, and its memory timing hasn't been compared with a real one's.

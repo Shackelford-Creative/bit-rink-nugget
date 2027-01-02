@@ -48,6 +48,7 @@ int plat_closed(void);			/* the desktop wants us gone */
 #ifdef LISA
 void plat_play(int on);			/* a game is in play: its keys are for holding down. Else, for typing */
 int plat_lost(void);			/* 1, once: something was over the window, so it has to be drawn again */
+int plat_free(void);			/* KB of memory the machine has left */
 #else
 #define plat_play(on)	((void)0)	/* (the Mac's are always both, and the whole screen is ours) */
 #define plat_lost()	0
