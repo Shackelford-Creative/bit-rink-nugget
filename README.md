@@ -4,7 +4,7 @@ Bit Rink, the retro hockey game, in black and white for 1980s Macintoshes runnin
 [Nugget Linux](https://github.com/ActionRetro/nugget-linux). Bit Rink was created by Shackelford
 Creative.
 
-**Play the full game today:** [on the web](https://bitrinkhockey.com) or
+**Play the full game today on current generation hardware:** [on the web](https://bitrinkhockey.com) or
 [on the App Store](https://apps.apple.com/app/bit-rink/id6834994766) for iPhone, iPad, Mac, Apple Watch and
 Apple TV.
 
