@@ -8,7 +8,6 @@ None of these is needed to change the rules, the drawing or the menu: `tests/run
 | [plus](plus/README.md) | A small Macintosh Plus that starts Nugget Linux without Apple's ROM | Musashi |
 | [snow](snow/README.md) | The same with Snow's Macintosh Plus, for realistic speed | Rust |
 | [nugget](nugget/README.md) | Builds Nugget Linux from source, and the game and its floppy | Docker |
-| [onedisk](onedisk/README.md) | One disk that starts straight into the game | Docker, genromfs, zopfli |
 | [art](art/README.md) | The letters, and Nugget Hockey's free pictures (Bit Rink's are in [../art](../art/README.md)) | Python |
 | `game.sh` | Says what the game is called, for the other scripts ([../FORKING.md](../FORKING.md)) | |
 | `release-notes.sh` | Writes a release's text ([../RELEASING.md](../RELEASING.md)) | |

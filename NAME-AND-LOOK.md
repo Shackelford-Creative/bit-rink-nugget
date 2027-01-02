@@ -54,6 +54,6 @@ the game is Nugget Hockey, whose name, teams and pictures are all open source.
 
 ## Other people's work
 
-Nugget Linux's name and code belong to its author, and nothing here changes its license. A disk of ours that
-holds Nugget Linux itself (the one-disk version) holds Linux, BusyBox and uClibc-ng too, each under its own
-license. [RELEASING.md](RELEASING.md) says how every release points to their source.
+Nugget Linux's name and code belong to its author, and nothing here changes its license. The game has
+Nugget Linux's app library and uClibc-ng built into it, each under its own license.
+[RELEASING.md](RELEASING.md) says how every release carries their source.

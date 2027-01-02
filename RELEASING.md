@@ -29,8 +29,8 @@ These numbers are this repository's own. The web and App Store versions of Bit R
 1. Put the date in the changelog's newest heading: `## 0.1.0 (2027-01-31)`.
 2. Merge that by pull request, with the "Tests" and "Nugget Linux" checks passing.
 3. Check the first thing under "Before any release" below.
-4. On GitHub, open **Actions**, then **Release**, and press **Run workflow** on `main`. It takes the floppies that
-   the "Nugget Linux" check built and played from that commit, packs their source, and drafts a release with both and
+4. On GitHub, open **Actions**, then **Release**, and press **Run workflow** on `main`. It takes the floppy that
+   the "Nugget Linux" check built and played from that commit, packs their source, and drafts a release with them and
    the changelog's text. It stops if a check hasn't passed or the changelog has no date.
 5. Read the draft under **Releases** and press **Publish**. That also makes the tag, such as `v0.1.0`.
 
@@ -43,14 +43,8 @@ Nugget Linux's app library, which every build of the game contains, is. A progra
 shared on both sets of terms. So the pictures are a file of their own that the program reads
 (`art/bit-rink.art`). Check that nothing since has compiled one in.
 
-**Every disk points to its source.** The GPL asks that whoever gets a program can get the source it was built
-from. The release's text carries a source note:
-
-| Disk | What is on it | The source note names |
-| --- | --- | --- |
-| The plain floppy | The game, built with Nugget Linux's app library and uClibc-ng | This repository at the release's tag, and the Nugget Linux commit it was built with (`tools/nugget/pins.sh` has it) |
-| The one-disk version | The same, with Linux, BusyBox and Nugget Linux's desktop | All of that, and a source archive attached to the release: the kernel, BusyBox and uClibc-ng as built, with Nugget Linux's changes and ours (`tools/onedisk`) |
-
-A link to someone else's repository is not enough for the one-disk version, because that repository can change or
-go away. The archive is attached to our release. `tools/nugget/sources.sh` makes it, for both disks, from the versions in
-`tools/nugget/pins.sh` that the disks are built from, and `tools/release-notes.sh` writes the note.
+**The release carries its source.** The GPL asks that whoever gets a program can get the source it was built
+from. The game on the floppy has Nugget Linux's app library and uClibc-ng built in. A link to someone else's
+repository is not enough, because that can change or go away. So a source archive is attached to the release: this
+repository, Nugget Linux and uClibc-ng. `tools/nugget/sources.sh` makes it from the versions in
+`tools/nugget/pins.sh` that the floppy is built from, and `tools/release-notes.sh` writes the release's source note.

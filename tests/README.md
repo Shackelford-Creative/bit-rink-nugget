@@ -76,9 +76,6 @@ With `MAC=build/snowplus` it plays on [Snow's](../tools/snow/README.md) Macintos
 or `MODEL=Classic` on that one. There it has no hard disk, but it does have an unlocked floppy: the record has to be
 on it after a game, and read from it the next time.
 
-`tests/onedisk.py build/bit-rink-one-disk.dsk SCREENS` starts from the [one-disk version](../tools/onedisk/README.md)
-by its own loader, plays a period, quits to the desktop and opens the game again.
-
 [tools/nugget](../tools/nugget/README.md) makes the image and the floppy. GitHub Actions does all of it on every
 push (`.github/workflows/nugget.yml`) and keeps the floppy and the screens with the run.
 
