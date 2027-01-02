@@ -56,10 +56,12 @@ docker run --rm -e NET=1 -e CROSS=m68k-macplus-uclinux-uclibc- \
     /scripts/mkimage.sh /home/build/work/rootfs-desktop /image/image.bin
     # the Lisa, as Nugget'"'"'s lisa/make-lisa.sh does (without its floppies)
     unset NET
-    # (its root starts from the one without the network)
+    # (its root starts from the one without the network, and its loader takes that kernel'"'"'s headers)
     /userland/build-userland.sh 2>&1 | tail -20
-    export LISA=1
-    /scripts/kbuild.sh > /tmp/kernel.log 2>&1 || { tail -40 /tmp/kernel.log; exit 1; }
+    for LISA in "" 1; do
+      export LISA
+      /scripts/kbuild.sh > /tmp/kernel.log 2>&1 || { tail -40 /tmp/kernel.log; exit 1; }
+    done
     /lisa/mkrootfs.sh
     /scripts/mkimage.sh /home/build/work/rootfs-lisa /lisa/build/image.bin
     python3 -I /lisa/prereloc.py /lisa/build/image.bin /home/build/work/kbuild-lisa/System.map

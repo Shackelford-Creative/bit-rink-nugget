@@ -32,7 +32,7 @@ python3 tools/nugget/room.py "$D/src/sdk/mkdisk.py" "$DISK" "$GAME"
 L=build/lisa/$(tools/game.sh GAME_FILE)-lisa
 rm -rf build/lisa
 mkdir -p "$L/Games"
-mv build/program-lisa "$L/Games/$GAME"
+cp build/program-lisa "$L/Games/$GAME"	# (the container's user made it, which needn't be this one)
 chmod 755 "$L/Games/$GAME"
 cp "$(tools/game.sh ART_LISA)" "$L/Games/$GAME Art"
 cp tools/lisa/add.py "$L/"
